@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function valid(data) {
+      return data.keys().hasOnly(['title','created','schema','mode','count','bpm','tone','duration','payload'])
+        && data.schema == 1 && data.created == request.time
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.mode in ['mujoco','browser']
+        && data.bpm is int && data.bpm >= 35 && data.bpm <= 210
+        && data.tone in ['glass','dry','drive','ambient']
+        && data.duration is number && data.duration > 0 && data.duration < 31
+        && data.count is int && data.count >= 1 && data.count <= 180
+        && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 400000;
+    }
+    match /users/{uid}/lessons/{lessonId} {
+      allow get, delete: if owner(uid);
+      allow list: if owner(uid) && request.query.limit <= 20;
+      allow create: if owner(uid) && valid(request.resource.data);
+      allow update: if false;
+    }
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "DexGuitar"
+  short_description: "Build playable 3D guitar lessons from timed notes"
+  default_prompt: "Use $dexguitar to turn this guitar performance into a playable 3D lesson."

@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!requirements.txt
+!service.py
+!planner.py
+!lesson.py
+!engine/
+!engine/*.py
+!engine/*.cjs
+!engine/strings.js
+!engine/shadow_hand/
+!engine/shadow_hand/*.xml
+!engine/shadow_hand/LICENSE
+!engine/shadow_hand/assets/
+!engine/shadow_hand/assets/*.obj
+**/__pycache__
+**/*.pyc

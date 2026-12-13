@@ -1,0 +1,234 @@
+"""Finite, bounded guitar search. Inputs are observations, never paths or meshes."""
+from itertools import groupby, product
+import math
+
+OPEN = (64,59,55,50,45,40)
+TONES = ("glass","dry","drive","ambient")
+FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique"}
+
+
+class Invalid(ValueError):
+    pass
+
+
+def check(cond, msg):
+    if not cond:
+        raise Invalid(msg)
+
+
+def number(v,lo,hi,field,whole=False):
+    check(type(v) in (int,float) and lo<=v<=hi and (not whole or type(v) is int),
+          f"{field} must be {'an integer' if whole else 'a number'} in [{lo},{hi}]")
+    return v
+
+
+def validate(body):
+    check(type(body) is dict and not set(body)-{"notes","bpm","tone","title"}, "Use only notes, bpm, tone and title")
+    title=body.get('title','Practice session')
+    check(type(title) is str and 0<len(title.strip()) and len(title)<=80 and title.isprintable(), 'Invalid title')
+    bpm=number(body.get('bpm',85),35,210,'bpm',True)
+    tone=body.get('tone','glass')
+    check(tone in TONES,'Unknown tone')
+    raw=body.get("notes")
+    check(type(raw) is list and 1<=len(raw)<=180,"Supply 1 to 180 notes")
+    notes=[]
+    for i,row in enumerate(raw):
+        msg=f"note {i+1}"
+        check(type(row) is dict and not set(row)-FIELDS, msg+' has unsupported fields')
+        t=round(number(row.get('time'),0,30,'time'),3)
+        d=round(number(row.get('duration'),.03,6,'duration'),3)
+        check(t+d<=30.00001,"Use a clip of at most 30 s")
+        s,f,k=row.get('string'),row.get('fret'),row.get('finger')
+        if s is not None:number(s,1,6,'string',True)
+        if f is not None:number(f,0,22,'fret',True)
+        if k is not None:number(k,0,4,'finger',True)
+        p=row.get('midi')
+        if p is None:
+            check(s is not None and f is not None,msg+" requires midi or string and fret")
+            p=OPEN[s-1]+f
+        number(p,40,86,'midi',True)
+        to=row.get('slide_to')
+        if to is not None:
+            number(to,1,22,'slide_to',True)
+            check(s is not None and d>=.2, msg+' slide requires string and at least 0.20 s')
+        vib=row.get('vibrato',False)
+        check(type(vib) is bool,'vibrato must be boolean')
+        stroke=row.get('stroke','down')
+        check(stroke in ('down','up'),'Use down or up')
+        tech=row.get('technique','pick')
+        check(tech in ('pick','hammer','pull','mute','slide'),'Unsupported technique')
+        if tech=='mute':
+            check(s and f is not None and not k and not to and not vib,msg+' mute needs string and fret without finger')
+        if tech=='slide':
+            check(not to,msg+' use one slide format at a time')
+        notes.append(dict(time=t,end=round(t+d,3),midi=p,s=s,f=f,k=k,to=to,vib=vib,
+                          stroke=-1 if stroke=='down' else 1,tech=tech))
+    groups=[list(g) for _,g in groupby(sorted(notes,key=lambda e:e['time']),lambda e:e['time'])]
+    prev=-1
+    for group in groups:
+        n=group[0]
+        check(len(group)<=4,'Maximum four notes per attack')
+        check(n['time']-prev>=.05999,'Separate attacks by at least 60 ms or use the same time for a chord')
+        check(len({x['stroke'] for x in group})==1,'Use one stroke direction per chord')
+        if len(group)>1:
+            check(all(x['end']-x['time']>=.07999 for x in group),'Chord durations must be at least 80 ms')
+            check(n['tech'] in ('pick','mute') and all(x['to'] is None and x['tech']==n['tech'] for x in group),'Choose a picked or muted chord')
+        if n['tech'] not in ('pick','mute'):check(prev>=0,'Begin with a picked note')
+        prev=n['time']
+    return title,bpm,tone,groups
+
+
+def shapes(group):
+    layers=[]
+    for n in group:
+        options=[]
+        for s,tune in enumerate(OPEN,1):
+            f=n['midi']-tune
+            if n['s'] not in (None,s) or n['f'] not in (None,f) or not 0<=f<=22:continue
+            if n['to'] is not None and (not f or f==n['to']):continue
+            for k in (range(1,5) if f and n['tech']!='mute' else (0,)):
+                if n['k'] in (None,k):options.append((s,f,k))
+        layers.append(options)
+    # A single finger may cover several adjacent strings at the same fret.
+    found=[]
+    for grip in product(*layers):
+        if len(set(s for s,f,k in grip))!=len(grip):continue
+        fretted=[x for x in grip if x[2]]
+        if any((f!=g and (f-g)*(k-h)<=0) for s,f,k in fretted for t,g,h in fretted):continue
+        if any( min(others)<s<max(others) and f<bar
+                for _,bar,i in fretted for others in [[x for x,y,z in fretted if z==i]]
+                for s,f,k in grip):continue
+        fret=[f for _,f,k in fretted] or [1]
+        if max(fret)-min(fret)>5:continue
+        bases=[f-k+1 for s,f,k in fretted] or [grip[0][1] or 1]
+        base=max(1,round(sum(bases)/len(bases)))
+        outbase=base+(group[0]['to']-grip[0][1] if group[0]['to'] else 0)
+        barre=len(fretted)-len(set(k for s,f,k in fretted))
+        cost=sum(abs(a-base) for a in bases)*.68+.17*(max(fret)-min(fret))+.65*barre
+        cost+=sum(.12*(k==4)+.04*(k==3) for s,f,k in fretted)+base*.019
+        found.append((cost,base,max(1,outbase),grip))
+    check(found, f"No compatible hand shape at {group[0]['time']} s. Check tuning and hints.")
+    return sorted(found)[:64]
+
+
+def choose(groups):
+    # Layered shortest path over candidate hand positions. Preserve explicit observations.
+    frontier=[(0.,None,())]
+    for i,g in enumerate(groups):
+        next_layer=[]
+        for cost,base,out,grip in shapes(g):
+            best=None
+            for score,last,path in frontier:
+                total=score+cost
+                if last is not None:
+                    _,_,old,prev=last
+                    dt=g[0]['time']-groups[i-1][0]['time']
+                    total+=abs(base-old)*min(1.8,.46/dt)
+                    if len(grip)==len(prev)==1:
+                        s,f,k=grip[0];ps,pf,pk=prev[0]
+                        pf=groups[i-1][0]['to'] or pf
+                        total+=abs(s-ps)*.31+.31*(k==pk and (s,f)!=(ps,pf))
+                        if g[0]['tech']=='slide':
+                            if s!=ps or not k or k!=pk or f==pf: continue
+                        if g[0]['tech'] in ('hammer','pull'):
+                            if groups[i-1][0]['tech']=='mute':continue
+                            direction=1 if g[0]['tech']=='hammer' else -1
+                            if s!=ps or (f-pf)*direction<=0 or (k-pk)*direction<=0:continue
+                    elif g[0]['tech'] not in ('pick','mute'):continue
+                if best is None or total<best[0]:best=(total,path)
+            if best:
+                item=(cost,base,out,grip)
+                next_layer.append((best[0],item,best[1]+(item,)))
+        check(next_layer,f"Incompatible legato at {g[0]['time']} s")
+        frontier=next_layer
+    return min(frontier,key=lambda row:row[0])[2]
+
+
+def anchors(base,grip):
+    target=next((s for s,f,k in grip if k),3)
+    hand=[[max(1,min(22,base+i)),max(1,min(6,target+1-i)),7+i*.45,0] for i in range(4)]
+    for k in range(1,5):
+        pressed=[(s,f) for s,f,i in grip if i==k]
+        if pressed:
+            hand[k-1]=[pressed[0][1],max(s for s,f in pressed),0,max(s for s,f in pressed)-min(s for s,f in pressed)]
+    for j,(f,s,l,span) in enumerate(hand):
+        if span:
+            for i in range(j+1,4):
+                if hand[i][2]>0:
+                    hand[i]=[min(22,f+i-j+.32),max(1,s-i+j),9.0,0]
+    return hand+[[max(1,base-.3),6,9,0]]
+
+
+def plan(body):
+    title,bpm,tone,groups=validate(body)
+    path=choose(groups)
+    frames={};events=[]
+    def frame(t,a):frames[round(max(0,t),5)]=a
+    for j,(g,(_,base,exitbase,grip)) in enumerate(zip(groups,path)):
+        t=g[0]['time']; end=max(x['end'] for x in g)
+        next_t=groups[j+1][0]['time'] if j+1<len(groups) else end+.08
+        # Use short hold intervals, with a small lead for changing position.
+        hold=min(end-.012,next_t-min(.07,(next_t-t)*.35))
+        a=anchors(base,grip)
+        # For a partial strum, avoid releasing fingers from a chord unnecessarily.
+        if j and len(grip)>=2 and len(path[j-1][3])>=2 and g[0]['tech']=='pick':
+            prior=path[j-1][3]
+            if set(grip).issubset(prior) and t-max(e['end'] for e in groups[j-1])<.25:
+                a=anchors(path[j-1][1],prior)
+            elif len(grip)==2:
+                for s,f,k in grip:
+                    if k==1 and (s+1,f,k) in prior:
+                        a[0]=[f,s+1,0,1]
+                        for ps,pf,pk in prior:
+                            if pk>1 and a[pk-1][2]>0 and ps>s and abs(pf-f)<=1:
+                                a[pk-1]=[pf,ps,0,0]
+        if g[0]['tech']=='mute':
+            a[0]=[max(1,base),max(s for s,_,_ in grip),2.2,1]
+        if g[0]['tech']=='slide':
+            previous=events[-1]
+            start=round(previous['time']+.50*(t-previous['time']),4)
+            # Hold the first position, then move without a second pick attack.
+            pred=frames[max(frames)]
+            for key in list(frames):
+                if key>start: del frames[key]
+            frame(start,pred)
+        if g[0]['tech']=='hammer' and path[j-1][3][0][2]:
+            ps,pf,pk=path[j-1][3][0]
+            a[pk-1]=[groups[j-1][0]['to'] or pf,ps,0,0]
+        if j==0:frame(0,a)
+        frame(t-.008,a)
+        order=sorted(zip(g,grip),key=lambda x:x[0]['stroke']*x[1][0])
+        for i,(n,(s,f,k)) in enumerate(order):
+            # An active string's earlier note ends on re-attack.
+            for e in reversed(events):
+                if e['string']==s:
+                    e['end']=min(e['end'],t)
+                    break
+            ev=dict(time=t,end=n['end'],string=s,fret=f,finger=k,midi=n['midi'],
+                    technique=n['tech'],stroke=n['stroke'] if n['tech'] in ('pick','mute') else 0,
+                    rakeOffset=round(i*.014,4),muted=n['tech']=='mute')
+            vibstart=t
+            if n['tech']=='slide':
+                ev['slide']=[[start,previous.get('slide',[[0,previous['fret']]])[-1][1]],[t,f]]
+            if n['to'] is not None:
+                check(next_t>=n['end']-.0001,"Finish the slide before the next attack")
+                start=round(t+.16*(end-t),4)
+                arrival=round(t+.66*(end-t),4)
+                ev['slide']=[[start,f],[arrival,n['to']]]
+                frame(start,a);a=anchors(exitbase,[(s,n['to'],k)])
+                frame(arrival,a)
+                vibstart=arrival
+            if n['vib']:
+                count=max(1,math.ceil((n['end']-vibstart)*32))
+                ev['vibrato']=[[round(vibstart+x*(n['end']-vibstart)/count,5),
+                               round(14*math.sin(33*x*(n['end']-vibstart)/count),2)] for x in range(count+1)]
+            events.append(ev)
+        frame(hold,a)
+        if next_t-end>.20:
+            relaxed=[[f,s,6+i*.3,0] for i,(f,s,_,_) in enumerate(a[:4])]+a[4:]
+            frame(end+.06,relaxed);frame(next_t-.085,relaxed)
+    length=round(max(e['end'] for e in events)+.22,3)
+    frame(length,frames[max(frames)])
+    return dict(title=title,bpm=bpm,tone=tone,events=events,
+                poses=[dict(time=t,anchors=frames[t]) for t in sorted(frames)],
+                sourceClip=dict(durationSeconds=length))

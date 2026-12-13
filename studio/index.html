@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101311">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="./mark.svg"><link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<title>DexGuitar Studio</title>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="./mark.svg" width="33" height="33" alt="">DexGuitar <span>Studio</span></div>
+  <div class="right">
+    <select id="language" aria-label="Language / 语言"><option value="en">English</option><option value="zh">简体中文</option></select>
+    <small id="environment" hidden>Local test</small>
+    <a href="https://github.com/Xiaoman521/DexGuitar" rel="noopener noreferrer" target="_blank">Source ↗</a>
+    <span id="emailUser"></span><button class="ghost" id="signOut" hidden>Sign out</button>
+  </div>
+</header>
+<main>
+<p id="notice" role="status" class="notice">Connecting to your studio…</p>
+<section class="welcome" id="welcome" hidden>
+  <div class="hero">
+    <div class="eyebrow"><i></i> Interactive guitar lessons</div>
+    <h1>See the fingering.<br><em>Play the phrase.</em></h1>
+    <p>Turn a timed score into a 3D practice session. Rotate the neck, slow down tricky shifts and loop a few notes at a time.</p>
+    <div class="art"><img src="./fretboard.svg" alt="A maple fretboard with three highlighted finger positions"><div><span>01 / 03</span><span>STANDARD E &nbsp; · &nbsp; 85 BPM</span></div></div>
+  </div>
+  <section class="panel auth">
+    <div class="eyebrow">Your workspace</div>
+    <h2 id="authHeading">Welcome back</h2>
+    <div class="providers">
+      <button id="google" class="ghost"><span>Continue with Google</span></button>
+      <button id="github" class="ghost"><span>Continue with GitHub</span></button>
+    </div>
+    <div class="divider">or use email</div>
+    <form id="authForm">
+      <label>Email<input id="email" type="email" autocomplete="username" required placeholder="you@example.com" maxlength="254"></label>
+      <label>Password<span class="inputbox"><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required maxlength="256"><button type="button" id="reveal">Show</button></span></label>
+      <button class="text" type="button" id="resetPass">Forgot password?</button>
+      <div id="rules" hidden>Use at least 10 characters. Your scores and generated lessons will sync to your account. Reference videos stay on this device.</div>
+      <button type="submit" class="primary" id="authSubmit">Sign in</button>
+    </form>
+    <div id="authStatus" role="status"></div>
+    <div class="switch"><span id="prompt">New to DexGuitar?</span> <button id="switch" class="text">Create account</button></div>
+  </section>
+</section>
+<section id="studio" hidden>
+  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><button class="ghost" id="import">↑ Import score</button></div>
+  <input type="file" id="upload" accept=".json,application/json" hidden>
+  <div class="workspace">
+    <section class="panel composer">
+      <div class="lined"><h2>New lesson</h2><button class="text" id="demo">Load example</button></div>
+      <div class="fields">
+        <label>Title<input id="title" maxlength="80" required></label>
+        <label>BPM<input id="bpm" type="number" min="35" max="210" required step="1"></label>
+        <label>Tone<select id="tone"><option value="glass">Glass clean</option><option value="dry">Dry</option><option value="drive">Blues drive</option><option value="ambient">Ambient</option></select></label>
+      </div>
+      <div class="scoreHead lined"><h3>Score <span id="total"></span></h3><div><button class="text" id="clear">Clear</button><button class="ghost" id="add">＋ Note</button></div></div>
+      <div class="scroll">
+        <table><thead><tr><th>Start</th><th>Length</th><th>String / Fret</th><th>Finger</th><th>Technique</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+        <p id="emptyScore" hidden>Add a note or import a timed JSON score.</p>
+      </div>
+      <div class="generate"><p>Up to 30 seconds · 180 notes · Standard tuning</p><button id="generate" class="primary">Generate &amp; save ↗</button></div>
+      <p class="privacy">Saves the score, fingerings and sound settings to your private library. Original video stays local.</p>
+    </section>
+    <aside class="panel library">
+      <div class="lined"><h2>My lessons</h2><button class="text" id="refresh">Refresh</button></div>
+      <div class="libList" id="lessons"></div>
+      <button id="more" class="ghost" hidden>Show older lessons</button>
+      <div class="hint"><div class="eyebrow">Starting with a video?</div><p>Ask the DexGuitar Skill to produce a timed score. Import its JSON here, then add your reference clip in the player.</p></div>
+    </aside>
+  </div>
+</section>
+<section id="viewer" hidden>
+  <div class="intro bar"><button id="back" class="ghost">← Studio</button>
+    <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>
+    <div class="right"><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><button id="downloadLesson" class="primary">Save HTML ↓</button></div>
+  </div>
+  <iframe id="lesson" title="DexGuitar lesson" sandbox="allow-scripts allow-downloads"></iframe>
+</section>
+</main>
+<dialog id="note">
+<form id="noteForm">
+  <div class="lined"><h2 id="noteTitle">Edit note</h2><button type="button" class="ghost" id="cancel">Close</button></div>
+  <div class="pairs">
+    <label>Start (s)<input type="number" name="time" step="0.001" min="0" max="29.97" required></label>
+    <label>Length (s)<input type="number" name="duration" step="0.001" min=".03" max="6" required></label>
+    <label>String<select name="string"><option value="">Auto</option><option value="1">1 · high E</option><option value="2">2 · B</option><option value="3">3 · G</option><option value="4">4 · D</option><option value="5">5 · A</option><option value="6">6 · low E</option></select></label>
+    <label>Fret<input type="number" name="fret" min="0" max="22" placeholder="Auto"></label>
+    <label>MIDI note<input type="number" name="midi" min="40" max="86" placeholder="Auto"></label>
+    <label>Finger<select name="finger"><option value="">Auto</option><option value="0">Open / mute</option><option value="1">Index</option><option value="2">Middle</option><option value="3">Ring</option><option value="4">Little</option></select></label>
+    <label>Technique<select name="technique"><option value="pick">Pick</option><option value="hammer">Hammer-on</option><option value="pull">Pull-off</option><option value="mute">Mute</option><option value="slide">Continue slide</option></select></label>
+    <label>Stroke<select name="stroke"><option value="down">Down</option><option value="up">Up</option></select></label>
+    <label>Slide to fret<input name="slide_to" type="number" min="1" max="22" placeholder="Optional"></label>
+    <label class="check"><input type="checkbox" name="vibrato"> Vibrato</label>
+  </div>
+  <p>Specify a string and fret or a MIDI note. Leave unknown positions blank.</p>
+  <div id="noteError" role="status"></div>
+  <div class="lined"><button id="removeNote" class="text warning" type="button">Remove</button><button type="submit" class="primary">Apply note</button></div>
+</form>
+</dialog>
+<footer><span>DexGuitar &nbsp; / &nbsp; <a href="./LICENSE" target="_blank" rel="noopener">AGPL v3</a></span><a href="https://github.com/Xiaoman521/DexGuitar/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Data &amp; privacy ↗</a></footer>
+<script type="module" src="./app.js"></script>
+</body></html>
