@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {initializeApp} from 'firebase/app';
 import {initializeAuth, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser} from 'firebase/auth';
 import {getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, deleteDoc,
-  getDocs, collection, query, limit, serverTimestamp} from 'firebase/firestore/lite';
+  getDocs, collection, query, limit, serverTimestamp, writeBatch, Bytes} from 'firebase/firestore/lite';
 
 function setup(){
   const app=initializeApp({projectId:'demo-dexguitar',appId:'1:123:web:test',apiKey:'demo-key'},randomUUID());
@@ -77,6 +77,7 @@ try{
   const preview=await B.lookup(id);
   assert.equal(preview.tone,'glass');assert.ok(preview.created>0);
   assert.equal(preview.clip,false);
+  assert.equal(preview.cover,'');assert.equal(preview.official,false);
   assert.ok(!('payload' in preview)&&!('uid' in preview));
   const result=await B.open(id);
   assert.equal(result.meta.title,form.title);
@@ -86,8 +87,31 @@ try{
   assert.deepEqual(await A.status(id),{published:false,granted:true});
   await denied(getDoc(doc(b.db,'performances',id)));
   await A.consent(id,false);
-  await A.publish(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3)}});
-  assert.equal((await B.lookup(id)).clip,true);
+  const jpeg=Uint8Array.of(255,216,7,255,217),cover=Bytes.fromUint8Array(jpeg);
+  const rawPublish=async extra=>{
+    const batch=writeBatch(a.db);
+    const post={...form,terms:[],created:serverTimestamp(),bpm:85,duration:1,count:1,clip:true,...extra};
+    batch.set(doc(a.db,'owners',id),{uid:uidA});
+    batch.set(doc(a.db,'community',id),post);
+    batch.set(doc(a.db,'performances',id),{payload:'{}'});
+    if(post.clip)batch.set(doc(a.db,'clips',id),{mime:'video/mp4',media:Bytes.fromUint8Array(Uint8Array.of(1))});
+    return batch.commit();
+  };
+  await denied(rawPublish({cover,clip:false}));
+  await denied(rawPublish({cover:'https://example.com/cover.jpg'}));
+  await denied(rawPublish({cover:Bytes.fromUint8Array(new Uint8Array(49153))}));
+  await denied(rawPublish({cover,official:true}));
+  // Legacy clips without covers remain valid.
+  await rawPublish({});
+  assert.equal((await B.lookup(id)).cover,'');
+  await A.remove(id);
+  await A.publish(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3),cover:jpeg}});
+  const card=await B.lookup(id);
+  assert.equal(card.clip,true);assert.equal(card.official,false);
+  assert.equal(card.cover,'data:image/jpeg;base64,'+cover.toBase64());
+  assert.equal((await B.list('Cloud')).items.find(x=>x.id===id).cover,card.cover);
+  await denied(getDoc(doc(visitor.db,'community',id)));
+  console.log('PASS: cover limits, authenticated thumbnails, legacy videos and reserved official flag');
   assert.deepEqual((await B.clip(id)).bytes,Uint8Array.of(1,2,3));
   assert.deepEqual(await A.status(id),{published:true,granted:false});
   await A.consent(id,true);

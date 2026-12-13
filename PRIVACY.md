@@ -20,9 +20,9 @@ In the browser, **Continue in Codex** opens a short draft. Your provider process
 
 Community bookmarks store public lesson IDs on this device, grouped by account. The browser uses local storage and the Mac app also keeps these preferences across launches. Grid or list view and language are local preferences. Recent practice history resets on sign-out or reload. Opening Saved checks which bookmarked lessons are still available. Removing a bookmark does not affect the shared lesson.
 
-Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings, simulated joint motion, review and optional video. Studio uploads only the compressed video preview you choose, including its sound. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
+Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings, simulated joint motion, review and optional video. When you attach a video, Studio picks a still on your device from the excerpt you share. Review or replace it before posting. The post includes the compressed excerpt with sound and an optional JPEG cover (up to 48 KiB). Removing the video clears the cover. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
 
-**Unpublish** removes the community entry, playback data and optional video. Your private lesson stays. **Delete** in your library removes the saved lesson, its community post and any research permission. Copies saved by you or other members are independent. Records persist until removed. Sign out on shared devices.
+**Unpublish** removes the community entry, playback data, cover and optional video. Your private lesson stays. **Delete** in your library removes the saved lesson, its community post and any research permission. Copies saved by you or other members are independent. Records persist until removed. Sign out on shared devices.
 
 ### Research permission · research-v1
 
@@ -52,9 +52,9 @@ Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 As
 
 公开的互动课程包含仿真轨迹和核对报告。发布前会移除私人指板标记和音量包络。
 
-发布需要单独操作并确认。登录用户可以搜索、查看或保存公开标题、自选昵称、关键词、3D 课程、六线谱、声音合成参数及可选视频。只会上传你选择并预览过的压缩视频片段，包含声音。发布前请检查画面、声音和个人信息。作品归属记录单独保存账号标识，社区作品不含账号邮箱或私人乐谱文档。
+发布需要单独操作并确认。登录用户可以搜索、查看或保存公开标题、自选昵称、关键词、3D 课程、六线谱、声音合成参数及可选视频。附上视频后，应用会在本机从分享片段中自动选取一帧作为卡片背景，发布前可预览或更换。发布时会上传带声音的压缩片段和可选的 JPEG 封面（最大 48 KiB）。移除视频会同时清除封面。发布前请检查画面、声音和个人信息。作品归属记录单独保存账号标识，社区作品不含账号邮箱或私人乐谱文档。
 
-「下架作品」移除社区记录、播放数据和所附视频，私人课程会保留。从私人曲库「删除」课程时，社区作品和研究授权也会一起移除。已下载的副本不受影响。记录保留到你主动移除为止。在共用设备上请退出账号。
+「下架作品」移除社区记录、播放数据、封面和所附视频，私人课程会保留。从私人曲库「删除」课程时，社区作品和研究授权也会一起移除。已下载的副本不受影响。记录保留到你主动移除为止。在共用设备上请退出账号。
 
 ### 研究授权 · research-v1
 

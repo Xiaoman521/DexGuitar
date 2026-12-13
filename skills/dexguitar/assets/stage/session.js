@@ -15,6 +15,10 @@ rig.attacks=Object.fromEntries(sound.events.flatMap((x,i)=>x.pick?[[i,{at:x.star
 const anchors=Array.from({length:Math.ceil(duration*sourceTempo/120)+1},(_,i)=>120*i/sourceTempo);
 document.title=lesson.title+' · DexGuitar';
 document.querySelector('h1').textContent=lesson.title;
+if(session.showcase?.credit){
+  const credit=document.querySelector('.song > div');
+  credit.textContent=session.showcase.credit+' · '+credit.textContent;
+}
 document.querySelector('#bpm').value=sourceTempo;
 document.querySelector('#position').max=duration;
 const checks=lesson.checks;
@@ -43,7 +47,7 @@ const sections=[0];
 for(const g of groups){
   if(g[0].t-sections.at(-1)>=240/sourceTempo-.10 && duration-g[0].t>.55)sections.push(g[0].t);
 }
-const segments=sections.map((start,i)=>{
+const segments=session.showcase?.segments??sections.map((start,i)=>{
   const end=sections[i+1]??duration;
   const phrase=events.filter(e=>e.t>=start&&e.t<end);
   const lead=phrase.find(e=>!e.muted)||phrase[0]||events[0];

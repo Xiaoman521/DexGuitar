@@ -81,7 +81,11 @@ export function createPlaza({studies,getFeed,open,explain}){
     const article=el('article','publicCard frost');
     const launch=()=>openItem(item),cover=action('sleeve',launch);
     title(cover,label('Practice ','练习 ')+item.title);
-    cover.append(sleeve(id));
+    if(item.cover){
+      const img=el('img','performanceStill');img.alt='';img.decoding='async';img.loading='lazy';
+      img.onerror=()=>{article.classList.remove('withStill');img.replaceWith(sleeve(id))};
+      article.classList.add('withStill');img.src=item.cover;cover.append(img);
+    }else cover.append(sleeve(id));
     const format=el('span','format',clip?label('With video','含原片'):'3D · TAB');
     if(clip)format.prepend(icon('video'));
     cover.append(format);
@@ -90,17 +94,18 @@ export function createPlaza({studies,getFeed,open,explain}){
     const art=el('div','art');art.append(cover,bookmark);
     const info=el('div','info'),byline=el('div','artist');
     const name=action('lessonName',launch,item.title);name.title=item.title;name.dir='auto';
-    const avatar=el('span','avatar',study?'':Array.from(alias)[0].toLocaleUpperCase());
-    if(study){avatar.classList.add('official');avatar.setAttribute('aria-hidden','true')}
+    const official=study||item.official;
+    const avatar=el('span','avatar',official?'':Array.from(alias)[0].toLocaleUpperCase());
+    if(official){avatar.classList.add('official');avatar.setAttribute('aria-hidden','true')}
     const artist=el('span','author',alias);artist.dir='auto';artist.title=alias;
     byline.append(avatar,artist);
-    if(study)byline.append(el('span','origin',label('Official','官方示范')));
+    if(official)byline.append(el('span','origin',label('Official','官方示范')));
     else if(item.created){
       const time=el('time','',new Date(item.created).toLocaleDateString(chinese()?'zh-CN':'en',{month:'short',day:'numeric'}));
       time.dateTime=new Date(item.created).toISOString();byline.append(time);
     }
     const tags=el('div','tags');
-    const words=visibleTags(item.tags,chinese());
+    const words=visibleTags(item.tags,chinese()).filter(word=>!official||!['官方示例','Official demo'].includes(word));
     for(const word of words.slice(0,2))tags.append(tag(word));
     if(words.length>2){
       const more=action('tagMore',()=>tags.replaceChildren(...words.map(tag)),'+'+(words.length-2));

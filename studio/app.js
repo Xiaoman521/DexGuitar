@@ -14,6 +14,7 @@ import {visibleTags} from './catalog.js';
 import {createPlaza} from './plaza.js';
 import {community} from './community.js';
 import {agentDialog} from './agent.js';
+import {snapshot,jpegFrame,coverUrl} from './cover.js';
 import {prepareClip} from './clip.js';
 
 const revision=new URL(import.meta.url).search;
@@ -262,7 +263,7 @@ function base64(bytes){
   for(let i=0;i<bytes.length;i+=16384)chunks.push(String.fromCharCode(...bytes.subarray(i,i+16384)));
   return btoa(chunks.join(''));
 }
-async function buildPage(result){
+async function buildPage(result,showcase){
   previewWorker?.terminate();
   previewWorker=new Worker('./audio-worker.js'+revision);
   const get=async file=>{
@@ -271,7 +272,7 @@ async function buildPage(result){
   if(result.replay){
     const [page,three]=await Promise.all([get('performance.html'),get('three.js')]);
     const {lesson,sound,replay,review}=result;
-    return page.replace('<html lang="en">',chinese()?'<html lang="zh-CN">':'<html lang="en">').replace('__DG_PROJECT__',base64(new TextEncoder().encode(JSON.stringify({lesson,sound,replay,review}))))
+    return page.replace('<html lang="en">',chinese()?'<html lang="zh-CN">':'<html lang="en">').replace('__DG_PROJECT__',base64(new TextEncoder().encode(JSON.stringify({lesson,sound,replay,review,showcase}))))
       .replace('/*__THREE__*/',()=>three.replaceAll(/<\/script/gi,'<\\/script'));
   }
   const [template,three,{audio}]=await Promise.all([get('player.html'),get('three.js'),runWorker(previewWorker,result.sound)]);
@@ -307,11 +308,19 @@ async function showLesson(data,key,saved,id,meta=null){
   if(!validSession(id))return;
   notice('Building the player…');
   const ticket=++renderTicket;
-  const result=await buildPage(data);
+  // Only curated examples open with a paired reference automatically.
+  // For member posts, fetching the video remains a separate gesture.
+  const [result,reference]=await Promise.all([
+    buildPage(data,meta?.showcase),
+    meta?.official&&meta.clip?shared.clip(key).catch(()=>null):null
+  ]);
   if(!validSession(id)||ticket!==renderTicket)return;
   publicMeta=meta;privateSaved=saved&&!meta;
   active=data;html=result;saveId=key;showActions();
-  $('lesson').srcdoc=html.replace('__DG_REFERENCE__','');page('viewer');hide('retry');notice();
+  const source=reference?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
+  $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
+  if(reference)hide('watchClip');
+  page('viewer');hide('retry');notice();
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
   if(meta){text('syncState','Community');return}
   if(saved)text('syncState',settings.emulators?'Emulated library':'Cloud library');
@@ -485,13 +494,64 @@ async function grant(on){
   }
 }
 click('grant',()=>grant(true));click('revoke',()=>grant(false));
+let choosingCover=false;
+function drawCover(){
+  hide('coverPreview',!excerpt);
+  if(!excerpt){
+    $('coverStill').removeAttribute('src');$('clipPreview').removeAttribute('poster');return;
+  }
+  const custom=excerpt.cover!==excerpt.automatic;
+  hide('coverStill',!excerpt.cover);
+  if(excerpt.cover)$('coverStill').src=coverUrl(excerpt.cover);
+  else $('coverStill').removeAttribute('src');
+  text('coverMode',custom?'Custom cover':excerpt.cover?'Automatic cover':'Default artwork');
+  hide('restoreStill',!custom);
+}
+click('pickStill',async()=>{
+  const current=excerpt;
+  if(!current||working||choosingCover)return;
+  choosingCover=true;$('agreeShare').checked=false;updatePublish();
+  try{
+    const player=$('clipPreview');player.pause();
+    const canvas=!player.seeking&&snapshot(player,true);
+    const bytes=canvas&&await jpegFrame(canvas);
+    if(!bytes)throw Error();
+    if(excerpt!==current)return;
+    current.cover=bytes;drawCover();
+    text('clipState','Review the clip and its audio before publishing.');
+  }catch{
+    if(excerpt===current)text('clipState','Choose another frame once the preview is ready.');
+  }finally{
+    if(excerpt===current){choosingCover=false;updatePublish()}
+  }
+});
+click('restoreStill',()=>{
+  if(!excerpt||working||choosingCover)return;
+  excerpt.cover=excerpt.automatic;drawCover();
+  $('agreeShare').checked=false;updatePublish();
+});
 function updatePublish(){
   $('publish').querySelector('[data-dismiss]').disabled=working;
   for(const field of $('publishForm').elements)field.disabled=working;
-  $('publishAction').disabled=working||!$('agreeShare').checked||!!($('clipFile').files.length&&!excerpt);
+  for(const id of ['pickStill','restoreStill','agreeShare'])$(id).disabled=working||choosingCover;
+  $('publishAction').disabled=working||choosingCover||!$('agreeShare').checked||!!(attachedFile&&!excerpt);
 }
+// Start Web Audio while the file input still has a user gesture on Safari.
+let primedAudio=null,attachedFile=null;
+function releaseAudio(){
+  primedAudio?.close().catch(()=>{});primedAudio=null;
+}
+$('clipFile').onclick=()=>{
+  releaseAudio();
+  if(window.AudioContext){
+    try{primedAudio=new AudioContext();primedAudio.resume().catch(()=>{})}catch{releaseAudio()}
+  }
+};
+$('clipFile').oncancel=releaseAudio;
 function clearClip(){
-  clipAbort?.abort();clipAbort=null;excerpt=null;
+  releaseAudio();hide('retryClip');attachedFile=null;
+  hide('attachOriginal',!localOriginals.has(saveId));hide('clipFile',false);
+  clipAbort?.abort();clipAbort=null;excerpt=null;choosingCover=false;drawCover();
   if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';
   $('clipPreview').pause();$('clipPreview').removeAttribute('src');$('clipPreview').load();
   hide('clipPreview');hide('clearClip');$('clipFile').value='';$('agreeShare').checked=false;
@@ -504,26 +564,37 @@ $('publishForm').oninput=e=>{
   if(e.target!==$('agreeShare'))$('agreeShare').checked=false;
   updatePublish();
 };
-$('clipFile').onchange=async e=>{
-  const file=e.target.files[0];if(!file)return clearClip();
-  clipAbort?.abort();excerpt=null;
+$('clipFile').onchange=()=>prepareSelectedClip($('clipFile').files[0]);
+click('attachOriginal',()=>{
+  if(privateSaved&&$('publish').open&&!publicMeta)prepareSelectedClip(localOriginals.get(saveId));
+});
+click('retryClip',()=>prepareSelectedClip(attachedFile));
+async function prepareSelectedClip(file){
+  if(!file)return clearClip();
+  attachedFile=file;hide('retryClip');hide('attachOriginal');hide('clipFile',file===localOriginals.get(saveId));
+  const audio=primedAudio;primedAudio=null;
+  clipAbort?.abort();excerpt=null;choosingCover=false;drawCover();
   if(previewURL)URL.revokeObjectURL(previewURL);
   $('clipPreview').pause();hide('clipPreview');hide('clearClip',false);
   const task=clipAbort=new AbortController();$('agreeShare').checked=false;updatePublish();
   text('clipState','Preparing preview locally… Keep this tab visible.');
   try{
-    const data=await prepareClip(file,active.lesson.duration,task.signal);
+    const data=await prepareClip(file,active.lesson.duration,task.signal,audio);
     if(task.signal.aborted)return;
-    excerpt=data;previewURL=URL.createObjectURL(data.blob);
+    excerpt={...data,automatic:data.cover};drawCover();previewURL=URL.createObjectURL(data.blob);
+    if(data.cover)$('clipPreview').poster=$('coverStill').src;
     $('clipPreview').src=previewURL;hide('clipPreview',false);text('clipState','Review the clip and its audio before publishing.');
     $('agreeShare').checked=false;updatePublish();
   }catch(err){
-    if(!task.signal.aborted){text('clipState',err instanceof DOMException?'Cannot read this clip.':err.message);updatePublish()}
+    if(!task.signal.aborted){
+      hide('retryClip',false);
+      text('clipState',err instanceof DOMException?'Cannot read this clip.':err.message);updatePublish();
+    }
   }
-};
+}
 $('publishForm').onsubmit=async e=>{
   e.preventDefault();
-  if(!privateSaved||!$('publish').open||working||!$('agreeShare').checked||($('clipFile').files.length&&!excerpt))return;
+  if(!privateSaved||!$('publish').open||working||choosingCover||!$('agreeShare').checked||(attachedFile&&!excerpt))return;
   const rev=dialogRev;
   try{
     working=true;updatePublish();text('publishState','Publishing…');

@@ -1,6 +1,7 @@
 import {collection,doc,getDocs,getDoc,query,orderBy,where,limit,startAfter,serverTimestamp,Bytes,
   writeBatch,deleteDoc,setDoc} from 'firebase/firestore/lite';
 import {keywords,normalizeTerm,publicPerformance,checkPerformance,validId} from './exchange.js';
+import {isCover,coverUrl} from './cover.js';
 import {indexedTone,postTerms} from './catalog.js';
 
 export const clipLimit=900*1024;
@@ -9,6 +10,22 @@ const requireValid=value=>{if(!value)throw new Error('Invalid community lesson.'
 function clean(s,length){
   requireValid(typeof s==='string'&&s.trim().length>0&&s.length<=length&&!/[\p{C}<>@]/u.test(s));
   return s.trim();
+}
+
+// Optional, bounded, human-labelled chapters for a project-managed performance.
+// Old posts and imperfect annotations still work with the automatic phrase map.
+export function readShowcase(data,duration){
+  try{
+    requireValid(Array.isArray(data.segments)&&data.segments.length>0&&data.segments.length<=64);
+    let next=0;
+    const segments=data.segments.map(({start,end,title,chord,guide})=>{
+      requireValid(start===next&&Number.isFinite(end)&&end>start&&end<=duration);
+      next=end;
+      return {start,end,title:clean(title,64),chord:clean(chord,32),guide:clean(guide,300)};
+    });
+    requireValid(next===duration);
+    return {credit:clean(data.credit,80),segments};
+  }catch{return null}
 }
 
 export function community(db,uid){
@@ -35,7 +52,11 @@ export function community(db,uid){
     const {bpm,duration,events}=data.lesson;
     const post={title,alias,tags,terms:postTerms(title,alias,tags,data.lesson.tone),created:serverTimestamp(),bpm,duration,count:events.length,clip:!!form.clip};
     if(form.clip){
-      const {mime,bytes}=form.clip;
+      const {mime,bytes,cover}=form.clip;
+      if(cover){
+        requireValid(isCover(cover));
+        post.cover=Bytes.fromUint8Array(cover);
+      }
       requireValid(['video/webm','video/mp4'].includes(mime)&&bytes.length<=clipLimit);
       batch.set(ref.clip,{mime,media:Bytes.fromUint8Array(bytes)});
     }
@@ -55,7 +76,10 @@ export function community(db,uid){
     const d=snapshot.data();
     requireValid(d&&validId(snapshot.id));
     const tags=keywords(d.tags);
-    return {id:snapshot.id,title:clean(d.title,80),alias:clean(d.alias,32),tags,
+    // Only project-managed examples can have the official flag. A member
+    // cannot assert it via their alias, title, tags, or a normal post write.
+    const cover=d.clip===true&&d.cover instanceof Bytes?coverUrl(d.cover.toUint8Array()):'';
+    return {id:snapshot.id,cover,official:d.official===true,title:clean(d.title,80),alias:clean(d.alias,32),tags,
       created:d.created?.toMillis()||0,tone:indexedTone(d.terms),bpm:d.bpm,duration:d.duration,count:d.count,clip:d.clip===true};
   }
   async function list(term,cursor){
@@ -77,9 +101,11 @@ export function community(db,uid){
     const ref=item(id);
     const [post,body]=await Promise.all([getDoc(ref.post),getDoc(ref.body)]);
     const meta=metadata(post);
-    const raw=JSON.parse(body.data().payload);
+    const contents=body.data();
+    const raw=JSON.parse(contents.payload);
     const result=checkPerformance({mode:raw.mode,lesson:raw.lesson,sound:raw.sound,replay:raw.replay,...(raw.review?{review:raw.review}:{})});
     requireValid(result.lesson.title===meta.title);
+    if(meta.official&&contents.showcase)meta.showcase=readShowcase(contents.showcase,result.lesson.duration);
     return {meta,result};
   }
   async function clip(id){

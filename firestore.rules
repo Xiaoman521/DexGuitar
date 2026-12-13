@@ -44,7 +44,9 @@ service cloud.firestore {
         && !existsAfter(/databases/$(database)/documents/owners/$(id));
     }
     function validPost(d) {
-      return d.keys().hasOnly(['title','alias','tags','terms','created','bpm','duration','count','clip'])
+      return d.keys().hasOnly(['title','alias','tags','terms','created','bpm','duration','count','clip','cover'])
+        && (!('cover' in d) || (d.clip == true && d.cover is bytes
+            && d.cover.size() >= 4 && d.cover.size() <= 49152))
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
         && d.alias is string && d.alias.size() >= 1 && d.alias.size() <= 32
         && d.tags is list && d.tags.size() <= 10 && d.terms is list && d.terms.size() <= 384

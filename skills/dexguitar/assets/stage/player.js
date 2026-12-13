@@ -787,7 +787,8 @@ const notes=events.map(e=>{
 });
 const bars=segments.map((s,i)=>{
   const btn=document.createElement('button');
-  btn.innerHTML='<b>'+s.chord+'</b><small>'+s.title+'</small>';
+  const chord=document.createElement('b'),label=document.createElement('small');
+  chord.textContent=s.chord;label.textContent=s.title;btn.append(chord,label);
   btn.title=s.guide;
   btn.onclick=()=>{if(loop>=0)loop=i;seek(s.start+.001);};
   $('phrases').append(btn);

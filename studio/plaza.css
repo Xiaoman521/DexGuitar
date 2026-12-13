@@ -292,3 +292,42 @@ html[lang^=zh] .heroCopy h1{font-size:clamp(32px,2.8vw,43px);letter-spacing:.02e
 @media(prefers-reduced-transparency:reduce){
   .frost,.panel,dialog,.finder,#pulse,.auth,.library,.publicCard{background:#1b2320;backdrop-filter:none}
 }
+
+/* Keep the source frame visible through the whole tile, including the text area. */
+#plaza .withStill .sleeve{overflow:visible;background:#101616}
+.performanceStill{
+  display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  object-position:50% 49%;pointer-events:none
+}
+#plaza:not(.asList) .withStill .art{height:clamp(146px,16.5cqw,177px)}
+#plaza:not(.asList) .withStill .performanceStill,
+#plaza:not(.asList) .withStill .sleeve::after{height:calc(100% + 200px)}
+#plaza:not(.asList) .withStill .sleeve::after{
+  background:linear-gradient(to bottom,#0206095e,transparent 27%,#060c0c24 35%,#07100eb8 53%,#07100eef 76%,#0b1412 100%);
+  box-shadow:none
+}
+#plaza:not(.asList) .withStill .format{top:12px;bottom:auto}
+#plaza:not(.asList) .withStill .soundName{display:none}
+#plaza:not(.asList) .withStill .info,#plaza:not(.asList) .withStill .lessonFoot{position:relative;z-index:1}
+#plaza:not(.asList) .withStill .lessonName{
+  color:#fff;text-shadow:0 1px 5px #000a;display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;white-space:normal;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere
+}
+#plaza:not(.asList) .withStill .lessonName:hover{color:var(--lime)}
+#plaza:not(.asList) .withStill .artist,#plaza:not(.asList) .withStill .lessonFoot{color:#e4eee7}
+#plaza:not(.asList) .withStill .origin{color:#d1dfd8}
+#plaza:not(.asList) .withStill .keyword{color:#e5efe9;background:#d7ffe511;border-color:#dffff015}
+#plaza:not(.asList) .withStill .keyword:hover{color:var(--lime);background:#c5ff8b26}
+#plaza.asList .withStill .sleeve::after{background:linear-gradient(transparent 50%,#04080892)}
+#coverPreview{
+  display:flex;gap:16px;align-items:center;border-top:1px solid var(--line);margin-top:12px;
+  padding-top:12px;font-size:14px
+}
+#coverStill{height:90px;width:90px;object-fit:cover;object-position:center 49%;border-radius:10px;border:1px solid var(--line)}
+#coverPreview p{font-size:12px;margin:3px 0}
+.coverControls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.coverControls button{padding:3px 0;font-size:13px}
+@media(max-width:590px){
+  #plaza:not(.asList) .withStill .art{height:clamp(162px,48vw,235px)}
+  #coverPreview{gap:10px}
+}

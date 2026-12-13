@@ -264,12 +264,24 @@
     <p id="tagHelp"></p>
     <div class="mediaPanel">
       <div class="lined"><strong>Performance video</strong><button type="button" class="text" id="clearClip" hidden>Remove</button></div>
-      <p>Optional. Select a clip starting at the first beat. Studio compresses up to 30 seconds with sound on this device. Only the preview below will be shared.</p>
+      <p>Optional. Select up to 30 seconds starting on the first beat. Studio will choose a cover from the shared clip on this device.</p>
+      <button id="attachOriginal" type="button" class="ghost" hidden>Attach this lesson’s video</button>
       <input type="file" id="clipFile" accept="video/*">
+      <button id="retryClip" type="button" class="ghost" hidden>Prepare preview</button>
       <video id="clipPreview" hidden controls playsinline></video>
+      <div id="coverPreview" hidden>
+        <img id="coverStill" alt="">
+        <div><strong id="coverMode">Automatic cover</strong>
+          <p>Shown on your community card.</p>
+          <div class="coverControls">
+            <button class="text" type="button" id="pickStill">Use current frame</button>
+            <button class="text" type="button" id="restoreStill" hidden>Restore auto</button>
+          </div>
+        </div>
+      </div>
       <p id="clipState" role="status"></p>
     </div>
-    <p>Members can search, play and copy the shared 3D lesson, TAB, sound settings, keywords, public title, alias and optional video. Your email stays private. Sharing does not grant research permission.</p>
+    <p>Members can search, play and copy the shared 3D lesson, TAB, sound settings, keywords, public title, alias and optional video with its cover. Your email stays private. Sharing does not grant research permission.</p>
     <label class="check"><input type="checkbox" id="agreeShare" required><span>I have the rights and permissions to publish this material to the community.</span></label>
     <button class="primary" id="publishAction" disabled>Publish to community</button>
   </form>
