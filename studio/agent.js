@@ -108,7 +108,7 @@ export function agentDialog({acceptLesson,acceptTags,recovery}){
     $('agentExplain').textContent=waiting?t('Keep this tab open. If the browser asks, allow local network access on this computer.'):'';
     if(!waiting){
       $('agentReturn').textContent=p.source.hasBacking?
-        t('The backing is local to this tab. Select Include backing when downloading to keep it offline.'):
+        t('The backing will load into your lesson automatically.'):
         t('Keep this tab open for progress and the finished lesson. Uses your Codex quota. Only a lesson you confirm is saved privately.');
     }
     const error=['expired','invalid','failed','unreadable'].includes(stage);

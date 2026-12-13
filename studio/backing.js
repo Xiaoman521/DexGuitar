@@ -133,18 +133,22 @@ export function backingPlayer($,video){
     $('backingControls').hidden=true;
   }
   function load(data,seconds,audioOnly){
+    // Automatic separation can finish while the player is previewing a section.
+    const resume=!video.paused&&!video.ended;
+    const point=video.ended?0:clamp(video.currentTime,0,seconds);
     pause();result=data;master=track;click=true;manual=false;
     track.src=$('backingSave').href=url=URL.createObjectURL(data.blob);
     $('justGuitar').hidden=!data.guitar;
     if(data.guitar)guitar.src=guitarUrl=URL.createObjectURL(data.guitar);
     duration=seconds;seek.max=duration;
-    video.muted=true;video.controls=false;video.hidden=audioOnly;video.currentTime=0;
+    video.muted=true;video.controls=false;video.hidden=audioOnly;
     warning=({quiet:'Very little accompaniment detected. A solo guitar may leave only the click.',
       weak:'Little guitar detected. Compare with the original mix.'})[data.warning]||'';
     hint=data.grid?'Estimated tempo. Adjust BPM or align the click to a beat.':'Tempo unclear. Set BPM and align the first beat.';
     tempo.value=data.grid?.bpm??85;offset.value=data.grid?.offsetMs??0;
-    $('bandRate').value='1×';rate();fullRange();time();
+    $('bandRate').value='1×';rate();fullRange();jump(point);
     $('backingControls').hidden=false;
+    if(resume)play();
   }
   // Keep audio and the listening preference local, separate from saved lesson data.
   function snapshot(forRecovery=false){

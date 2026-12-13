@@ -129,12 +129,14 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     $('backingEntry').hidden=!enabled;
     $('backing').hidden=!valid;
     $('backingStart').hidden=ready;
-    $('backingStart').disabled=busy||!!task;
-    $('backingHint').textContent=t(web?'Video or audio · 5 min · 250 MiB · First use downloads a 44 MiB model.':
+    $('backingStart').textContent=t(task&&web?'Cancel separation':error?'Retry separation':'Remove guitar & practice');
+    $('backingStart').disabled=busy||!!task&&!web;
+    $('backingHint').textContent=t(web?'Backing starts automatically on this device. First use downloads 44 MiB. Video or audio up to 5 min and 250 MiB.':
       'Video or audio · 5 min · 250 MiB · First use downloads a 105 MiB model.');
     const progress=percent!==null?t(phase)+' '+percent+'%':
       t(web?'Preparing the separation model in your browser…':'Separating guitar on this Mac… Keep Studio open.');
-    $('backingStatus').textContent=error?t(error):task?progress:ready?'':t(web?
+    $('backingStatus').textContent=error?t(error):task?progress+
+      (web&&!audioOnly?' · '+t('You can start your lesson now. The backing will load automatically.'):''):ready?'':t(web?
       'Local processing · First use downloads a 44 MiB model.':'Local processing · First use downloads a 105 MiB model.');
     $('backingStatus').classList.toggle('warning',!!error);
     go.hidden=$('movieHelp').hidden=$('guitarChoice').hidden=practiceOnly;
@@ -152,7 +154,8 @@ export function videoInput({submit,skill,separate,identify,recovery}){
       (multi?(step+1)+' / '+ranges.length+' · ':'')+t(preparing?'Preparing the section on this Mac…':'Reconstructing…')):
       !desktop?t('Continue in Codex ↗'):t(multi?(done?'Resume the 3D lesson ↗':'Generate one continuous 3D lesson ↗'):
         long?'Generate a 3D lesson from this section ↗':'Generate a 3D lesson with Astra ↗');
-    go.disabled=busy||!!task||!!probe||!!previewTimer||practiceOnly||!!warning||(long&&!range)||
+    // Only the native renderer shares a single job slot with separation.
+    go.disabled=busy||(!!task&&desktop&&!web)||!!probe||!!previewTimer||practiceOnly||!!warning||(long&&!range)||
       !current||(desktop&&!model)||!video.duration;
     $('movieFile').disabled=busy;
     $('chooseMovie').disabled=busy;
@@ -172,7 +175,7 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     pending=null;step=0;mode.value='single';count.replaceChildren();
     cancelPreview();preparing=false;rangeNotice='';from.value='0';length.value='30';
     if(current)$('videoInstrument').value='auto';
-    task?.abort();task=null;ready=false;auto=false;error='';audioOnly=false;
+    task?.controller.abort();task=null;ready=false;auto=false;error='';audioOnly=false;
     band.reset();video.hidden=false;video.classList.remove('audioOnly');$('backingFile').value='';
     video.pause();video.removeAttribute('src');video.load();
     if(url)URL.revokeObjectURL(url);
@@ -180,7 +183,7 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     $('movieChosen').hidden=true;zone.hidden=false;status();
   }
   function reset(){clearInterval(clock);busy=false;clear()}
-  function choose(file,practice=false,resume=null){
+  function choose(file,resume=null){
     if(!file||busy)return;
     clear();
     audioOnly=enabled&&/\.(wav|mp3|m4a|aac|aiff?|flac)$/i.test(file.name);
@@ -188,7 +191,8 @@ export function videoInput({submit,skill,separate,identify,recovery}){
       warning=enabled?'Choose MP4, MOV, WebM, WAV, MP3, M4A, AAC, AIFF or FLAC up to 250 MiB.':'Choose an MP4, MOV, M4V or WebM up to 250 MiB.';status();return;
     }
     restoring=resume;
-    auto=resume?resume.form.separating:practice||audioOnly;video.classList.toggle('audioOnly',audioOnly);
+    auto=enabled&&(!resume||resume.form.separating);
+    video.classList.toggle('audioOnly',audioOnly);
     current=file;
     url=URL.createObjectURL(file);video.src=url;
     $('movieName').textContent=file.name;$('movieChosen').hidden=false;zone.hidden=true;status();
@@ -207,31 +211,49 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     }
     unitChoices();
     status();
-    if(saved&&!warning)saved.loaded({file:current,duration:video.duration,hasBacking:ready});
-    if(!saved&&!auto)remember();
     if(auto&&!warning){auto=false;generate()}
-    else previewInstrument();
+    else if(!saved)remember();
+    if(saved&&!warning)saved.loaded(source());
+    previewInstrument();
   };
   video.onerror=()=>{if(current){warning=audioOnly?'Cannot decode audio. Try MP4 or WAV up to 5 minutes.':'This video cannot be decoded. Try an H.264 MP4.';status()}};
-  async function generate(){
+  const backing=()=>band.snapshot()||task?.done;
+  function source(){
+    return {file:current,duration:video.duration,hasBacking:ready||!!task};
+  }
+  function generate(){
     if(!enabled||!current||busy||task||warning||ready)return;
     video.pause();error='';percent=null;
-    const controller=task=new AbortController();status();remember();
+    const job=task={controller:new AbortController()};
+    status();remember();
+    job.done=extract(job);
+  }
+  async function extract(job){
+    const {controller}=job;
     try{
       const data=await separate(current,controller.signal,(label,p)=>{
-        if(task===controller){phase=label;percent=p;status()}
+        if(task===job){phase=label;percent=p;status()}
       });
-      if(controller.signal.aborted)return;
+      if(task!==job||controller.signal.aborted)return null;
       band.load(data,video.duration,audioOnly);ready=true;
+      return band.snapshot();
     }catch(e){
       if(!controller.signal.aborted)error=e instanceof TypeError?'Could not separate the guitar. Try another recording.':e.message;
     }finally{
-      if(task===controller){task=null;status();remember();if(!previewTimer)previewInstrument()}
+      if(task===job){
+        task=null;status();
+        // The lesson may have saved and cleared recovery before the audio arrived.
+        if(recovery?.active)remember();
+        if(!previewTimer)previewInstrument();
+      }
     }
   }
   $('chooseBacking').onclick=()=>$('backingFile').click();
-  $('backingFile').onchange=e=>choose(e.target.files[0],true);
-  $('backingStart').onclick=generate;
+  $('backingFile').onchange=e=>choose(e.target.files[0]);
+  $('backingStart').onclick=()=>{
+    if(!task)return generate();
+    if(web){task.controller.abort();task=null;status();remember()}
+  };
   $('chooseMovie').onclick=()=>$('movieFile').click();
   $('movieFile').onchange=e=>choose(e.target.files[0]);
   $('movieClear').onclick=clear;
@@ -246,7 +268,7 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     const ranges=selection(),multi=ranges.length>1;
     const range=ranges.length?{from:ranges[0].from,to:ranges.at(-1).to}:null;
     if(longVideo()&&!range)return;
-    if(!desktop){remember();skill(instrument,range&&{...range,units:ranges.length},{file:current,duration:video.duration,hasBacking:ready});return}
+    if(!desktop){remember();skill(instrument,range&&{...range,units:ranges.length},source());return}
     const file=current;
     const done=resumable(ranges)||0;
     const message=multi?spanLabel(range)+' · '+ranges.length+' '+t('sections')+'\n'+
@@ -261,12 +283,12 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     busy=true;rangeNotice='';preparing=!!range;start=Date.now();status();clock=setInterval(status,1000);
     let failure='';
     try{
-      await submit(file,instrument,ranges,band.snapshot(),pending,(index,cutting)=>{
+      await submit(file,instrument,ranges,backing(),pending,(index,cutting)=>{
         if(current===file){step=index;preparing=cutting;status()}
       });
       if(current===file)pending=null;
       // Returning from a section should restore the source and full-length backing.
-      if(current===file&&!range)reset();
+      if(current===file&&!range&&!task)reset();
     }catch(e){failure=e.message}
     finally{
       if(current===file){
@@ -285,6 +307,6 @@ export function videoInput({submit,skill,separate,identify,recovery}){
     status();
   },reset,status,pause:band.pause,file:range=>audioOnly||warning||(video.duration>30.05&&!range)?null:current,
     processing:()=>!!(task||busy||restoring),
-    restore(saved,loaded){if(!current&&!desktop)choose(saved.file,false,{...saved,loaded})},
-    backing:file=>file===current?band.snapshot():null};
+    restore(saved,loaded){if(!current&&!desktop)choose(saved.file,{...saved,loaded})},
+    backing:file=>file===current?backing():null};
 }

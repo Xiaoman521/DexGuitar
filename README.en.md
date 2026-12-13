@@ -109,7 +109,7 @@ Acoustic lessons use a cutaway steel-string body, bridge and soundboard synthesi
 
 ## Practice with a backing track
 
-Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guitar & practice**. Choose audio or video up to 5 minutes and 250 MiB, or use the same button below a video preview. Separation runs on your device without Astra. On first use, the browser downloads a 44 MiB model and its runtime. It uses WebGPU when available and can run more slowly on the CPU. The Mac model is about 105 MiB. Browser support for media formats varies.
+Choose or drop a video in Studio to start extracting the backing automatically. On the web you can select **Continue in Codex** while it runs. For practice alone, choose **Remove guitar & practice** and select audio or video up to 5 minutes and 250 MiB. Separation runs on your device without Astra. On first use, the browser downloads a 44 MiB model and its runtime. It uses WebGPU when available and can run more slowly on the CPU. The Mac model is about 105 MiB. Browser support for media formats varies.
 
 1. Press **Play**, then compare **Backing**, **Guitar only** and **Original mix**. The click follows the playback speed.
 2. If needed, enter the original BPM, pause on a downbeat, choose **Set beat here** and fine-tune the offset in milliseconds. The estimate assumes a steady tempo.
@@ -117,7 +117,7 @@ Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guit
 
 In the 3D player, use the recording menu and **Synth** independently. **Full mix** plays the original guitar and accompaniment together. After separation, turn on **Synth** with **Backing** to hear the simulated guitar play with the band. Turn it off with **Guitar only** to study the recorded part. **Track off** leaves the synthesized guitar and the optional metronome under their own controls.
 
-Once a community 3D lesson loads its reference clip, you can also select **Remove guitar & practice** there. For your own video, separate first and then confirm Astra generation to enable **Backing** in the live 3D lesson. The player uses the lesson tempo to resolve half-time and double-time estimates.
+Studio aligns the backing with the selected section and loads it directly into the 3D lesson. If the lesson finishes first, you can practice while the tracks load. If separation fails, you can retry it without regenerating the lesson. When you load a community video on the web, Studio uses its prepared backing if available and extracts one locally otherwise. The player uses the lesson tempo to resolve half-time and double-time estimates.
 
 ### Generating one 3D lesson from a longer video
 
@@ -131,7 +131,7 @@ The private library shows one continuous lesson with a single timeline, includin
 
 The [Take 02 demo](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3) comes with both stems ready to play. Choose **Full mix**, **Backing**, **Guitar only** or **Track off** and toggle **Synth** independently. No separation step is needed.
 
-The player aligns your backing to the selected section and keeps it selected if you were practicing with it. Select **Include backing** and **Include guitar stem** independently before downloading interactive HTML. Both stems together can reconstruct the original mix. Each included track is extractable. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
+Studio selects **Backing** by default and respects your track choice. Interactive HTML downloads include the backing by default. Uncheck **Include backing** to omit it. **Include guitar stem** remains opt-in. Both stems together can reconstruct the original mix. Each included track is extractable. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
 
 ## Development
 

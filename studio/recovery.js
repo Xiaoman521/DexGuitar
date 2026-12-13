@@ -179,7 +179,7 @@ export function createRecovery({build,notify}){
       if(saved.track)try{
         track={...saved.track,blob:(await read('backing')).slice(0,undefined,'audio/wav'),
           guitar:saved.guitar?(await read('guitar')).slice(0,undefined,'audio/wav'):null};
-      }catch{delete saved.track;partial=true}
+      }catch{delete saved.track;saved.form.separating=true;partial=true}
       if(saved.ready)try{packet=JSON.parse(await (await read('result')).text())}
       catch{saved.ready=false;partial=true}
       if(entry!==saved||owner!==uid)return;
