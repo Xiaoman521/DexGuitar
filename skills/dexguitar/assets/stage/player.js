@@ -600,21 +600,30 @@ function makeStage(mount, overlay) {
     el.hidden=!show;
     if(show)el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';
   }
+  // A finger can lift, stretch or jump to an open string between attacks.
+  // Frame the entire played range once so none of those gestures moves the guitar.
+  const frets=lesson.events.flatMap(e=>[e.fret,e.slide_to]).filter(f=>f>0);
+  const nutSide=-slot(frets.length?Math.min(...frets):1);
+  const bridgeSide=-slot(frets.length?Math.max(...frets):4);
+  const fretCenter=(nutSide+bridgeSide)/2;
+  const fretWidth=Math.max(235,nutSide-bridgeSide+145);
+  // In the angled view the length of the neck also spans screen height.
+  const angleHeight=158+.55*(nutSide-bridgeSide);
+  const pickingEdge=-387,frettingEdge=nutSide+80;
+  const bothCenter=(pickingEdge+frettingEdge)/2;
+  const bothWidth=Math.max(540,frettingEdge-pickingEdge);
   function refresh(){
     switchStick.rotation.y=(pickupMode-1)*.43;
     if(!width||!height)return;
-    const t=tNow,e=currentEvent(t),region=t=>{
-      const a=samplePose(t);return -(slot(a[1][0])+slot(a[2][0]))*.5;
-    };
-    const center=(region(t-.20)+2*region(t)+region(t+.20))*.25;
+    const e=currentEvent(tNow);
     const all=view===4,both=view===0;
-    const area=all?Math.max(acoustic?440:379,(acoustic?1170:1120)*height/width):both?Math.max(246,Math.max(636,center+536)*height/width):
-               view===2?Math.max(151,260*height/width):Math.max(158,235*height/width);
+    const area=all?Math.max(acoustic?440:379,(acoustic?1170:1120)*height/width):both?Math.max(246,bothWidth*height/width):
+               view===2?Math.max(151,260*height/width):Math.max(view===3?angleHeight:158,fretWidth*height/width);
     const dist=area/(2*Math.tan(camera.fov*Math.PI/360))/zoom;
     if(all)aim.set(acoustic?-24:1,acoustic?0:-8,acoustic?-41:-5);
-    else if(both)aim.set(-153+center*.41,-4,3);
+    else if(both)aim.set(bothCenter,-4,3);
     else if(view===2)aim.set(-253,0,13);
-    else aim.set(center,-6,1);
+    else aim.set(fretCenter,-6,1);
     camera.far=Math.max(1650,dist+1000);camera.updateProjectionMatrix();
     camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
     camera.position.multiplyScalar(dist).add(aim);
@@ -642,42 +651,23 @@ function makeStage(mount, overlay) {
   }
   new ResizeObserver(resize).observe(mount);
   const presets=[[.15,.23],[-.23,.21],[.47,.62],[.78,.64],[.02,.13]];
-  function setView(i=0){
-    direct(false);view=i;[yaw,pitch]=presets[i];zoom=1;
-    mount.dispatchEvent(new CustomEvent('view',{detail:i}));refresh();
+  function preset(i){
+    view=i;[yaw,pitch]=presets[i];zoom=1;
+    mount.dispatchEvent(new CustomEvent('view',{detail:i}));
   }
-  // Camera cuts in seconds on the source clock. Each shot moves in 3D.
-  const sequence=[
-    [0,acoustic?4:0,-.26,.26, .17,.20, .93,1.03],
-    [1.40,acoustic?0:4,.11,.23, -.08,.08,.94,1.015],
-    [2.795,3,.72,.56, .21,.19,.98,1.07],
-    [4.240,1,-.26,.13, -.49,.34,1.02,.94],
-    [5.627,2,.64,.55, -.23,.32,.92,1.08],
-    [7.038,0,.35,.51, .08,.30,.9,1.01],
-    [8.815,1,.32,.30, -.18,.09,.95,1.075],
-    [10.055,1,-.50,.34, -.14,.17,.90,1.04],
-    [11.266,2,-.22,.32, .40,.59,1.05,1.12],
-    [12.680,0,-.34,.16, .14,.38,.98,1.04],
-    [14.084,3,-.64,.70, -.35,.29,.96,1.02],
-    [15.355,1,.11,.23, -.20,.12,.93,1.12],
-    [16.890,2,.54,.43, .13,.22,1.12,.95],
-    [18.290,0,.29,.34, -.13,.09,.95,1.01],
-    [20.405,4,-.24,.27, .012,.05,1.045,.965]
-  ];
-  // Fit the shot sequence to this phrase and keep the 3D camera live.
-  while(sequence.length>Math.max(3,Math.round(duration/1.45)))sequence.splice(-2,1);
-  const lastCut=sequence.at(-1)[0]+1.6;
-  for(const cut of sequence)cut[0]*=duration/lastCut;
+  function setView(i=0){
+    direct(false);preset(i);refresh();
+  }
+  // Optional automatic cuts use fixed cameras. The source clock makes seeking,
+  // looping and changing playback rate independent of the previous frame.
+  const sequence=[0,1,0,2,0,3,0,2,4];
+  const shotCount=Math.max(2,Math.floor(duration/8));
   let directed=false,lastShot=-1;
   function shot(t){
-    const i=Math.max(0,sequence.findLastIndex(v=>v[0]<=t)),a=sequence[i];
-    let u=clamp((t-a[0])/((sequence[i+1]?.[0]??duration)-a[0]),0,1);
-    u=u*u*(3-2*u);
-    view=a[1];yaw=a[2]+u*(a[4]-a[2]);pitch=a[3]+u*(a[5]-a[3]);zoom=a[6]+u*(a[7]-a[6]);
-    if(lastShot!==i){
-      lastShot=i;
-      mount.dispatchEvent(new CustomEvent('view',{detail:view}));
-    }
+    const i=clamp(Math.floor(t*shotCount/duration),0,shotCount-1);
+    if(lastShot===i)return;
+    lastShot=i;
+    preset(sequence[i%sequence.length]);
   }
   function direct(enabled){
     directed=enabled;lastShot=-1;
@@ -1518,4 +1508,4 @@ window.addEventListener('keydown',e=>{
 frameVideo();layoutScore();paint(origin);
 $('autoCam').onclick=()=>stage?.direct($('autoCam').getAttribute('aria-pressed')!=='true');
 $('phraseChip').onclick=()=>document.body.classList.toggle('showPhrases');
-stage?.direct(true);setRack(true);
+setRack(true);
