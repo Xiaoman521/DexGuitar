@@ -20,13 +20,28 @@ On the sign-in screen, drag to orbit the left Shadow Hand, pause the movement or
 
 To see the player first, download [Driftwood.html](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/Driftwood.html) and open it in a WebGL browser. The demo contains a 6.16-second exercise rendered with the local MuJoCo engine.
 
+## Make a lesson with your own Astra account
+
+1. Download the [Skill + CPU engine](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.1.0/DexGuitar-Setup.zip). Extract the whole archive. Run `Install.command` on macOS or Linux, or `Install.cmd` on Windows (experimental). Setup needs Python 3.9+ with pip and internet access. It installs a user-scoped Python 3.12 environment and the Skill. See the [installer notes](desktop/README.md).
+2. Choose **Use my Astra → Open in Codex**. If the link does not open, use **Copy request** in a fresh local Codex chat. Select Astra if available to your account, attach the clip there, review the request and send it. Your agent handles the video and uses your quota. The website cannot select a model or submit a request for you.
+3. Leave Studio open. The Skill asks for a timed score and 2–4 pairs of Chinese and English keywords in the same task. MuJoCo runs on your computer. Studio saves the returned lesson and keywords to your private library. Check the notes, particularly around occlusions and slides.
+4. If your browser blocks loopback access or the three-minute return window closes, import the `.dglesson` file. You can also import a timed JSON score and generate a browser preview.
+
+## Share, find and practice
+
+- In **My lessons**, open a saved lesson and choose **Share**. Review the public title, alias and keywords. A lesson from Astra already has suggestions. For an older score, Studio proposes terms from the score and **Use Astra for keywords** requests a fresh bilingual set using musical facts only. Import a `.dgtags` file if automatic return is unavailable.
+- Optionally choose a video that starts on the first beat. Check the locally compressed preview and its audio. Studio limits it to the lesson duration, 30 seconds and 900 KiB. A shorter clip or a video-free lesson also works. Confirm you have permission to publish the content.
+- **Community** lets signed-in learners search by title, alias or keyword, including terms such as `Slide` or `滑音`. Open a lesson to rotate the hand and practice with TAB. Select **Play with video** to fetch the clip, then switch between synthesized and original sound. A shared link requires sign-in.
+- **Unpublish** removes the shared lesson and video while keeping the private lesson. **Research permission** is a separate, per-lesson opt-in. It starts off and can be withdrawn. See [data and privacy](PRIVACY.md).
+
 ## Pick a runtime
 
 | Runtime | Runs on | What it does |
 |---|---|---|
+| Studio + Astra | Your agent and CPU | Transcribes a clip, proposes keywords, simulates contacts locally and returns the result to Studio. |
 | Browser Studio | Your browser | Runs the Python fingering planner in Pyodide and synthesizes audio locally. No physics contact test. |
 | Local Studio | Your CPU | Fits two Shadow Hands in MuJoCo, measures contacts and pick release, and uses them for synthesis. Same cloud library as Studio. |
-| Skill and CLI | Your agent and the local engine | Creates an editable score and a portable HTML lesson. This developer path has no account dependency and no automatic cloud uploads. |
+| Standalone HTML CLI | Your agent and the local engine | Creates an editable score and a portable HTML lesson. This developer path has no account dependency and no automatic cloud uploads. |
 
 The app requires an account. Authentication protects the hosted library and the local Studio render endpoint. Anyone can run the open-source engine separately.
 
@@ -42,13 +57,11 @@ cd DexGuitar
 
 The launcher installs dependencies into `core/.venv` and `node_modules` on first use, builds the app and opens the loopback website. Set `PYTHON` to your Python 3.12 executable if needed. Use an email/password account to access the same cloud library from both local and hosted Studio. The official project accepts Google and GitHub sign-in on the hosted site only. For local-only test accounts or a separate Firebase project, see [Run your own Studio](docs/hosting.md).
 
-### From a performance video
+### Standalone HTML with a local worker
 
-Install the [DexGuitar Skill](skills/dexguitar/SKILL.md) into a compatible agent using the [Skill ZIP](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/dexguitar.zip) or the commands below. The host agent inspects the audio and visible fretting hand, then writes timed events. The quality of that transcription depends on the host and source recording. Review uncertain notes before using the result. Studio imports the resulting JSON and can display a local video beside the player.
+For the separate offline HTML workflow, start the local worker with Python 3.12 and Node.js 22+. Install the [Skill ZIP](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/dexguitar.zip) once, or use the repository copy if you already have the Studio Skill. The host agent inspects the audio and visible fretting hand, then writes timed events. The quality of that transcription depends on the host and source recording. Review uncertain notes before using the result. Studio imports the resulting JSON and can display a local video beside the player.
 
 ```sh
-mkdir -p "$HOME/.codex/skills"
-cp -R skills/dexguitar "$HOME/.codex/skills/"
 core/ops/setup.sh
 core/ops/serve.sh
 ```

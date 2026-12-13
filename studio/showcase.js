@@ -13,7 +13,7 @@ const stringY=(s,x)=>(s-3.5)*(6.96+(324-x)*3.44/648);
 function loadThree(){
   return new Promise((resolve,reject)=>{
     const lib=document.createElement('script');
-    lib.src='./player/three.js';
+    lib.src='./player/three.js'+new URL(import.meta.url).search;
     lib.onload=()=>resolve(window.THREE);
     lib.onerror=reject;
     document.head.appendChild(lib);
@@ -345,7 +345,7 @@ const start=new IntersectionObserver(async entries=>{
   if(!entries[0].isIntersecting)return;
   start.disconnect();
   try{
-    const [T,model]=await Promise.all([loadThree(),fetch('./hand.json').then(r=>r.json())]);
+    const [T,model]=await Promise.all([loadThree(),fetch('./hand.json'+new URL(import.meta.url).search).then(r=>r.json())]);
     playback(build(T,model),model.chords);
   }catch(error){
     console.warn('3D chord preview unavailable',error);

@@ -1,11 +1,11 @@
 // This worker shares the Python planner with the desktop engine.
-import {loadPyodide} from './python/pyodide.mjs';
+import {loadPyodide} from './__PYODIDE__/pyodide.mjs';
 let ready;
 async function initialize() {
-  const root = new URL('python/',self.location.href).href;
+  const root = new URL('__PYODIDE__/',self.location.href).href;
   const py = await loadPyodide({indexURL:root});
   for (const f of ['planner.py','lesson.py']) {
-    const res=await fetch(root+f);
+    const res=await fetch(new URL('./python/'+f,self.location.href).href+self.location.search);
     if (!res.ok) throw new Error('Planner assets unavailable.');
     py.FS.writeFile(f,await res.text());
   }

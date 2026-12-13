@@ -25,7 +25,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def score_bytes(file):
     if not file.is_file() or file.suffix.lower() != ".json" or file.stat().st_size > 65536:
         raise ValueError("Use a JSON score smaller than 64 KiB.")
-    body = json.loads(file.read_text(encoding="utf-8"))
+    return encode_score(json.loads(file.read_text(encoding="utf-8")))
+
+
+def encode_score(body):
     if type(body) is not dict or set(body)-{"notes","title","bpm","tone"}:
         raise ValueError("Only a title, bpm, tone and notes can be submitted.")
     if not isinstance(body.get("notes"),list) or not 1<=len(body["notes"])<=180:

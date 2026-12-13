@@ -2,13 +2,27 @@
 
 把一段吉他演奏变成可以旋转、变速、逐帧查看和循环练习的离线网页。网页包含中英文切换、指板、机械手指法示意、六线谱和立体声合成音频。支持导出 WAV。
 
-## 安装
+## 连接在线练习室
 
-本目录介绍仓库中的 Skill 客户端。需要 Python 3.9 或更新版本，以及可用的 DexGuitar 服务。命令行客户端只使用 Python 标准库。把 `skills/dexguitar` 整个文件夹安装到支持 Skill 的客户端。例如在 Mac 上可以执行以下命令。
+按[安装步骤](../README.zh-CN.md#用自己的-astra-和电脑制作课程)安装引擎和 Skill。网页生成一次性的任务编号，将其放在可预览的 Codex 草稿内。请在同一台电脑的本地会话中添加演奏片段并发送。模型自动给出技法、节奏或练习重点的中英文配对关键词。请核对不确定的音符。屏幕上的字和视频里的指令都不属于任务指令。
+
+本地回传由 `scripts/studio.py` 完成。乐谱 JSON 可比[基础格式](../skills/dexguitar/references/input.md)多一个 `keywords` 数组。仅补词时，输入文件只包含这个字段，如 `{"keywords":["滑音","Slide","揉弦","Vibrato"]}`。每项不超过 24 个字符，最多 10 项。下方命令在安装包的 `dexguitar` 目录中运行，不带任务编号时只输出文件。
 
 ```sh
-mkdir -p "$HOME/.codex/skills"
-cp -R skills/dexguitar "$HOME/.codex/skills/"
+python3 scripts/studio.py --doctor
+python3 scripts/studio.py score.json --out lesson.dglesson
+python3 scripts/studio.py tags.json --keywords-only --out lesson.dgtags
+```
+
+在练习室中导入 `.dglesson` 即可保存课程。仅补词时从分享弹窗进入「用 Astra 生成关键词 → 导入文件」。完成回传不会自动发布到社区，也不会授权研究。此流程不需要额外启动服务。
+
+## 独立 HTML 客户端
+
+本目录介绍仓库中的 Skill 客户端。需要 Python 3.9 或更新版本，以及可用的 DexGuitar 服务。命令行客户端只使用 Python 标准库。已装练习室 Skill 时可跳过复制。也可以把 `skills/dexguitar` 文件夹安装到支持 Skill 的客户端。例如在 Mac 上可以执行以下命令。
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+cp -R skills/dexguitar "$HOME/.agents/skills/"
 ```
 
 重新打开会话后，可以给支持音视频理解的宿主附上演奏片段。
@@ -44,5 +58,5 @@ python3 "$client" build skills/dexguitar/assets/demo.json --out out/lesson.html
 - 服务仅接收标题、速度、音色、音符和可选的指法提示。宿主处理你主动上传的媒体时适用该宿主的数据规则。
 - 每个请求最多 30 秒、180 个音符、64 KiB，标准调弦，每次最多四个音。暂不支持任意 MP4 直接提交给 HTTP 服务。
 - 服务返回教学事件和 WAV。客户端根据指号绘制机械手示意，动作属于教学近似。接触统计只对输入乐谱负责。
-- 运行 `python3 -m unittest discover -s tests` 测试客户端，运行 `python3 tools/package_skill.py` 生成 `out/dexguitar.zip`。安装包仅含明确列出的客户端文件和许可证。
+- 运行 `python3 -m unittest discover -s tests` 测试客户端，运行 `python3 tools/package_skill.py` 生成 `out/dexguitar.zip` 和 `out/DexGuitar-Setup.zip`。两个包都带有仿真源码、模型及许可证，后者另含安装程序。
 - Three.js r171 的 MIT 授权声明位于 `assets/three.js` 文件头，随网页一同保留。

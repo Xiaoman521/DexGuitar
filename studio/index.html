@@ -59,7 +59,7 @@
       <label>Email<input id="email" type="email" autocomplete="username" required placeholder="you@example.com" maxlength="254"></label>
       <label>Password<span class="inputbox"><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required maxlength="256"><button type="button" id="reveal">Show</button></span></label>
       <button class="text" type="button" id="resetPass">Forgot password?</button>
-      <div id="rules" hidden>Use at least 10 characters. Your scores and generated lessons will sync to your account. Reference videos stay on this device.</div>
+      <div id="rules" hidden>Use at least 10 characters. Your scores and generated lessons will sync to your account. Your private library excludes videos.</div>
       <button type="submit" class="primary" id="authSubmit">Sign in</button>
     </form>
     <div id="authStatus" role="status"></div>
@@ -67,8 +67,8 @@
   </section>
 </section>
 <section id="studio" hidden>
-  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><button class="ghost" id="import">↑ Import score</button></div>
-  <input type="file" id="upload" accept=".json,application/json" hidden>
+  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="browse">Community</button><button class="ghost" id="import">↑ Import</button><button class="primary" id="useAstra">Use my Astra ↗</button></div></div>
+  <input type="file" id="upload" accept=".json,.dglesson,application/json" hidden>
   <div class="workspace">
     <section class="panel composer">
       <div class="lined"><h2>New lesson</h2><button class="text" id="demo">Load example</button></div>
@@ -83,24 +83,104 @@
         <p id="emptyScore" hidden>Add a note or import a timed JSON score.</p>
       </div>
       <div class="generate"><p>Up to 30 seconds · 180 notes · Standard tuning</p><button id="generate" class="primary">Generate &amp; save ↗</button></div>
-      <p class="privacy" id="privacy">Saves the score, fingerings and sound settings to your private library. Original video stays local.</p>
+      <p class="privacy" id="privacy">Saves the score, fingerings and sound settings to your private library. Only community sharing can publish a clip.</p>
     </section>
     <aside class="panel library">
       <div class="lined"><h2>My lessons</h2><button class="text" id="refresh">Refresh</button></div>
       <div class="libList" id="lessons"></div>
       <button id="more" class="ghost" hidden>Show older lessons</button>
-      <div class="hint"><div class="eyebrow">Starting with a video?</div><p>Ask the DexGuitar Skill to produce a timed score. Import its JSON here, then add your reference clip in the player.</p></div>
+      <div class="hint"><div class="eyebrow">Starting with a video?</div><p>Use your own Astra account to transcribe a clip. The local engine simulates both hands and sends the finished lesson back here.</p><button class="text" id="videoStart">Start with a video ↗</button></div>
     </aside>
   </div>
+</section>
+<section id="plaza" hidden>
+  <div class="intro"><div><div class="eyebrow"><i></i> DexGuitar</div><h1>Community</h1></div>
+    <button id="returnStudio" class="ghost">← Studio</button></div>
+  <form id="findForm" class="actions">
+    <input id="query" type="search" maxlength="80" placeholder="Search lessons, creators and keywords" aria-label="Search / 搜索">
+    <button type="submit" class="primary">Search</button><button type="button" class="ghost" id="recent">Latest</button>
+  </form>
+  <div class="actions" id="tagBar"></div>
+  <p id="resultInfo" role="status"></p>
+  <div class="cards" id="publicList"></div>
+  <button id="morePosts" class="ghost" hidden>Load more</button>
 </section>
 <section id="viewer" hidden>
   <div class="intro bar"><button id="back" class="ghost">← Studio</button>
     <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>
-    <div class="right"><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><button id="downloadLesson" class="primary">Save HTML ↓</button></div>
+    <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><button id="downloadLesson" class="primary">Save HTML ↓</button></div>
   </div>
+  <div id="byline" hidden></div>
   <iframe id="lesson" title="DexGuitar lesson" sandbox="allow-scripts allow-downloads"></iframe>
 </section>
 </main>
+<dialog id="agent" class="sheet">
+  <div class="lined"><h2 id="agentTitle">Use my Astra</h2><button class="text" data-dismiss>Close</button></div>
+  <div class="flow">
+    <div><b>1</b><div><strong>Install once on this computer</strong>
+      <p>Unzip and run Install.command on Mac or Linux, or Install.cmd on Windows. Requires Python 3.9+ and pip. Start a fresh local Codex chat.</p>
+      <a class="text" href="https://github.com/Xiaoman521/DexGuitar/releases/download/v1.1.0/DexGuitar-Setup.zip" target="_blank" rel="noopener noreferrer">Download Skill + CPU engine ↓</a>
+    </div></div>
+    <div><b>2</b><div><strong>Choose Astra in Codex</strong>
+      <p id="agentExplain"></p>
+      <p>Uses your own Codex account and quota. Review the draft and send it yourself.</p>
+    </div></div>
+    <div><b>3</b><div><strong>Return to this tab</strong>
+      <p id="agentReturn"></p>
+      <p>Allow local network access to receive the result. You can also import the result file.</p>
+    </div></div>
+  </div>
+  <details><summary>Review the request</summary><pre id="taskPreview"></pre></details>
+  <div class="actions">
+    <a id="launch" class="primary">Open in Codex ↗</a>
+    <button class="ghost" id="copyTask">Copy request</button>
+    <button class="text" id="taskImport">Import file</button>
+  </div>
+  <p id="agentState" role="status"></p>
+  <input id="taskFile" type="file" hidden>
+</dialog>
+<dialog id="rights" class="sheet">
+  <div class="lined"><h2>Research permission</h2><button class="text" data-dismiss>Close</button></div>
+  <strong id="rightsTitle" class="subject"></strong>
+  <p id="rightsState" role="status"></p>
+  <div id="rightsBody" hidden>
+    <p>Optional and off by default. This choice applies only to this saved lesson. It does not publish your work or affect access.</p>
+    <p>DexGuitar may use note timing, pitch, string, fret, finger, technique and contact counts to train and evaluate guitar fingering models. Research samples exclude your account, title, video, audio and prompts.</p>
+    <p>You can withdraw here at any time. This stops future use. It cannot undo completed training or published findings.</p>
+    <a href="https://github.com/Xiaoman521/DexGuitar/blob/main/PRIVACY.md" class="text" target="_blank" rel="noopener noreferrer">Data &amp; privacy ↗</a>
+    <label class="check" id="grantChoice"><input type="checkbox" id="agreeResearch"><span>I have the rights to share this data and consent to research and model training for this lesson.</span></label>
+    <button id="grant" class="primary" disabled>Allow for this lesson</button>
+    <button id="revoke" class="ghost" hidden>Withdraw permission</button>
+  </div>
+</dialog>
+<dialog id="publish" class="sheet">
+  <div class="lined"><h2>Community sharing</h2><button class="text" data-dismiss>Close</button></div>
+  <p id="publishState" role="status"></p>
+  <form id="publishForm" hidden>
+    <div class="publishMeta">
+      <label>Public title<input id="publicName" required maxlength="80"></label>
+      <label>Artist alias<input id="alias" required maxlength="32" autocomplete="off" placeholder="Choose a pen name"></label>
+    </div>
+    <div class="lined"><label for="tags">Search keywords</label><button id="generateTags" class="text" type="button">Use Astra for keywords ↗</button></div>
+    <input id="tags" placeholder="Slide, Indie, Chords" autocomplete="off" maxlength="270">
+    <p id="tagHelp"></p>
+    <div class="mediaPanel">
+      <div class="lined"><strong>Performance video</strong><button type="button" class="text" id="clearClip" hidden>Remove</button></div>
+      <p>Optional. Select a clip starting at the first beat. Studio compresses up to 30 seconds with sound on this device. Only the preview below will be shared.</p>
+      <input type="file" id="clipFile" accept="video/*">
+      <video id="clipPreview" hidden controls playsinline></video>
+      <p id="clipState" role="status"></p>
+    </div>
+    <p>Members can search, play and copy the shared 3D lesson, TAB, sound settings, keywords, public title, alias and optional video. Your email stays private. Sharing does not grant research permission.</p>
+    <label class="check"><input type="checkbox" id="agreeShare" required><span>I have the rights and permissions to publish this material to the community.</span></label>
+    <button class="primary" id="publishAction" disabled>Publish to community</button>
+  </form>
+  <div id="posted" hidden>
+    <p>Anyone signed in with the link can study this lesson. Removing it from the community keeps your private lesson. Others may have saved copies.</p>
+    <input id="permalink" readonly aria-label="Lesson link">
+    <div class="actions"><button id="copyLink" class="primary">Copy link</button><button id="retract" class="ghost">Unpublish</button></div>
+  </div>
+</dialog>
 <dialog id="note">
 <form id="noteForm">
   <div class="lined"><h2 id="noteTitle">Edit note</h2><button type="button" class="ghost" id="cancel">Close</button></div>

@@ -1,0 +1,150 @@
+// The browser never sends an account token, score or video to the loopback listener.
+const fail=()=>{throw new Error('Invalid lesson or keywords.')};
+const ensure=v=>{if(!v)fail()};
+const numeric=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
+const integer=(x,min,max)=>Number.isInteger(x)&&numeric(x,min,max);
+const obj=(value,keys)=>ensure(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k)));
+const time=x=>numeric(x,0,31);
+export const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9]{20}$/.test(id);
+export function keywords(raw){
+  ensure(Array.isArray(raw)&&raw.length<=10);
+  const result=[],seen=new Set();
+  for(const s of raw){
+    ensure(typeof s==='string');
+    const word=s.trim().normalize('NFKC');
+    ensure(word&&word.length<=24&&!/[@<>/,:，#\p{C}]/u.test(word));
+    const key=word.toLowerCase();
+    if(!seen.has(key)){seen.add(key);result.push(word)}
+  }
+  return result;
+}
+export function splitTags(value){return keywords(value.split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean))}
+export function normalizeTerm(text){
+  return text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu,' ').trim().replace(/\s+/g,' ');
+}
+// Index title words, keyword phrases, CJK substrings and short Latin prefixes.
+// Both reads and the number of generated index entries are bounded.
+export function searchIndex(title,alias,tags){
+  const fields=[title,alias,...tags].map(normalizeTerm).filter(Boolean);
+  const terms=new Set(fields);
+  const words=fields.flatMap(s=>s.split(' '));
+  for(const word of words)terms.add(word);
+  for(const word of words){
+    const letters=Array.from(word);
+    const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(word);
+    for(let n=1;n<=Math.min(letters.length,8);n++){
+      for(let i=0;i+n<=letters.length&&(cjk||i===0);i++){
+        if(terms.size>=384)return [...terms].slice(0,384);
+        terms.add(letters.slice(i,i+n).join(''));
+      }
+    }
+  }
+  return [...terms].slice(0,384);
+}
+
+export function suggestedTags(lesson){
+  const set=new Set();
+  const add=(a,b)=>{set.add(a);set.add(b)};
+  const events=lesson.events;
+  if(events.some((e,i)=>i&&e.onset===events[i-1].onset))add('和弦','Chords');
+  if(events.some(e=>e.slide_to||e.technique==='slide'))add('滑音','Slide');
+  if(events.some(e=>e.vibrato))add('揉弦','Vibrato');
+  if(events.some(e=>['hammer','pull'].includes(e.technique)))add('击勾弦','Legato');
+  if(events.some(e=>e.technique==='mute'))add('闷音','Mute');
+  if(!set.size)add('指法','Fingering');
+  return [...set];
+}
+
+// Treat every file and every community record as untrusted. Only numeric
+// performance controls and bounded enums can reach the synthesizer / player.
+export function checkPerformance(data){
+  obj(data,['mode','score','lesson','sound','keywords']);
+  const {mode,lesson:l,sound:s}=data;
+  ensure(['mujoco','browser'].includes(mode));
+  obj(l,['title','duration','tone','bpm','events','checks']);
+  ensure(typeof l.title==='string'&&l.title.trim()&&l.title.length<=80&&numeric(l.duration,.03,30.3));
+  ensure(integer(l.bpm,35,210)&&['ambient','drive','dry','glass'].includes(l.tone));
+  ensure(Array.isArray(l.events)&&integer(l.events.length,1,180));
+  if(l.checks!=null){
+    obj(l.checks,['targets','fretted','strokes','releases']);
+    for(const key of ['targets','fretted','strokes','releases'])ensure(integer(l.checks[key],0,180));
+    ensure(l.checks.fretted<=l.checks.targets&&l.checks.releases<=l.checks.strokes);
+  }
+  ensure(mode==='mujoco'?!!l.checks:!l.checks);
+  obj(s,['length','bpm','events','pickup','fx']);
+  ensure(s.length===l.duration&&s.bpm===l.bpm&&s.pickup===1&&Array.isArray(s.events)&&s.events.length===l.events.length);
+  obj(s.fx,['off','params']);
+  ensure(typeof s.fx.off==='boolean'&&Array.isArray(s.fx.params)&&s.fx.params.length===5&&s.fx.params.every(p=>numeric(p,0,100)));
+  let last=-1;
+  for(const [i,e] of l.events.entries()){
+    obj(e,['string','fret','finger','midi','end','technique','time','onset','stroke','vibrato','slide_to','slide_start','slide_end']);
+    ensure(integer(e.string,1,6)&&integer(e.fret,0,22)&&integer(e.finger,0,4)&&integer(e.midi,40,86));
+    ensure(time(e.onset)&&e.onset>=last&&numeric(e.time,e.onset,l.duration)&&numeric(e.end,e.time,l.duration));
+    last=e.onset;
+    ensure(['pick','mute','hammer','pull','slide'].includes(e.technique)&&['up','down',null].includes(e.stroke)&&typeof e.vibrato==='boolean');
+    if('slide_to' in e||'slide_start' in e||'slide_end' in e)
+      ensure(integer(e.slide_to,0,22)&&time(e.slide_start)&&time(e.slide_end)&&e.slide_end>e.slide_start);
+    const x=s.events[i];
+    obj(x,['s','f','pitch','start','end','slide','vibrato','muted','pick','stroke','deflection','glide']);
+    ensure(x.s===e.string&&x.f===e.fret&&x.pitch===e.midi&&time(x.start)&&time(x.end)&&numeric(x.deflection,-20,20));
+    ensure(integer(x.stroke,-1,1)&&[x.muted,x.pick,x.glide].every(v=>typeof v==='boolean'));
+    for(const points of [x.slide,x.vibrato]){
+      if(points===null)continue;
+      ensure(Array.isArray(points)&&integer(points.length,2,210));
+      let prior=-1;
+      for(const point of points){
+        ensure(Array.isArray(point)&&point.length===2&&time(point[0])&&point[0]>=prior&&numeric(point[1],-100,100));
+        prior=point[0];
+      }
+    }
+  }
+  return data;
+}
+export function decodePacket(packet,tagsOnly=false){
+  obj(packet,['format','keywords',...(tagsOnly?[]:['result'])]);
+  const tags=keywords(packet.keywords);
+  if(tagsOnly){ensure(packet.format==='dexguitar-tags-v1'&&tags.length);return tags}
+  ensure(packet.format==='dexguitar-lesson-v1'&&packet.result?.mode==='mujoco');
+  const data=checkPerformance(packet.result);
+  ensure(data.score&&data.score.notes?.length===data.lesson.events.length);
+  return {...data,keywords:tags};
+}
+
+export function publicPerformance(data,title){
+  const {lesson,sound,mode}=checkPerformance(data);
+  return JSON.stringify({mode,lesson:{...lesson,title},sound});
+}
+
+export function musicSummary(lesson){
+  const facts={bpm:lesson.bpm,tone:lesson.tone,duration:lesson.duration,
+    techniques:[...new Set(lesson.events.map(e=>e.technique))],
+    vibrato:lesson.events.some(e=>e.vibrato),slide:lesson.events.some(e=>e.slide_to),
+    chord:lesson.events.some((e,i)=>i&&e.onset===lesson.events[i-1].onset),
+    frets:[Math.min(...lesson.events.map(n=>n.fret)),Math.max(...lesson.events.map(n=>n.fret))]};
+  return JSON.stringify(facts);
+}
+const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
+export function newJob(){return hex(crypto.getRandomValues(new Uint8Array(16)))}
+export function instruction(job,summary='',zh=false){
+  ensure(/^[a-f0-9]{32}$/.test(job));
+  const request=summary
+    ? (zh?'仅根据以下音乐特征生成 2–4 组中英文成对的检索关键词，不猜歌名或身份。使用 --keywords-only。':'Generate 2–4 pairs of Chinese and English search keywords only from these musical facts. Do not guess titles or identities. Use --keywords-only. ')+summary
+    : (zh?'分析我附上的吉他演奏视频前 30 秒以内的一个乐句，按音频和画面转谱。标注不确定的音，自动生成 2–4 组中英文成对的检索关键词。用本机 MuJoCo 生成 .dglesson 并回传给等待中的练习室。没有附件请先提醒我添加。':'Transcribe one phrase up to 30 seconds from the attached guitar video, using audio and visible fingerings. Flag uncertainty separately. Automatically generate 2–4 pairs of Chinese and English search keywords. Run MuJoCo on this computer and return the .dglesson to the waiting tab. Ask for the attachment if missing.');
+  return '$dexguitar · Studio\n'+request+'\nStudio task ID '+job+'\nUse the installed Skill scripts/studio.py with --pair '+job+'. No publication or research consent.';
+}
+export async function receive(job,signal){
+  ensure(/^[a-f0-9]{32}$/.test(job));
+  const key=Uint8Array.from(job.match(/../g),x=>parseInt(x,16));
+  const challenge=hex(await crypto.subtle.digest('SHA-256',key));
+  const r=await fetch('http://127.0.0.1:8769/v1/receive',{method:'POST',body:challenge,
+    headers:{'Content-Type':'application/octet-stream'},cache:'no-store',credentials:'omit',
+    referrerPolicy:'no-referrer',redirect:'error',signal});
+  const mac=r.headers.get('X-DexGuitar-Mac')||'';
+  if(!r.ok||!/^[0-9a-f]{64}$/.test(mac)||Number(r.headers.get('Content-Length'))>400000)return null;
+  const bytes=await r.arrayBuffer();
+  if(bytes.byteLength>400000)return null;
+  const k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['verify']);
+  const sig=Uint8Array.from(mac.match(/../g),x=>parseInt(x,16));
+  if(!await crypto.subtle.verify('HMAC',k,sig,bytes))return null;
+  return JSON.parse(new TextDecoder().decode(bytes));
+}

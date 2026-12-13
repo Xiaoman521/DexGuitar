@@ -31,3 +31,8 @@ dist/
 *.sqlite*
 *.egg-info/
 __pycache__/
+*.dglesson
+*.dgtags
+*.webm
+*.m4v
+*.mp3

@@ -16,10 +16,79 @@ service cloud.firestore {
         && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 400000;
     }
     match /users/{uid}/lessons/{lessonId} {
-      allow get, delete: if owner(uid);
+      allow get: if owner(uid);
+      allow delete: if owner(uid)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/grants/$(lessonId))
+        && !existsAfter(/databases/$(database)/documents/owners/$(lessonId));
       allow list: if owner(uid) && request.query.limit <= 20;
       allow create: if owner(uid) && valid(request.resource.data);
       allow update: if false;
+    }
+    // A grant always refers to a private, immutable lesson. No copy is created.
+    match /users/{uid}/grants/{id} {
+      allow get, delete: if owner(uid);
+      allow list: if owner(uid) && request.query.limit <= 20;
+      allow create: if owner(uid) && exists(/databases/$(database)/documents/users/$(uid)/lessons/$(id))
+        && request.resource.data.keys().hasOnly(['policy','purpose','granted'])
+        && request.resource.data.policy == 'research-v1'
+        && request.resource.data.purpose == 'guitar-fingering-training-evaluation'
+        && request.resource.data.granted == request.time;
+    }
+    function signedIn() { return request.auth != null; }
+    function publishes(id) {
+      return signedIn() && id.matches('[a-zA-Z0-9]{20}')
+        && getAfter(/databases/$(database)/documents/owners/$(id)).data.uid == request.auth.uid;
+    }
+    function retracts(id) {
+      return signedIn() && get(/databases/$(database)/documents/owners/$(id)).data.uid == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/owners/$(id));
+    }
+    function validPost(d) {
+      return d.keys().hasOnly(['title','alias','tags','terms','created','bpm','duration','count','clip'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+        && d.alias is string && d.alias.size() >= 1 && d.alias.size() <= 32
+        && d.tags is list && d.tags.size() <= 10 && d.terms is list && d.terms.size() <= 384
+        && d.created == request.time && d.clip is bool
+        && d.bpm is int && d.bpm >= 35 && d.bpm <= 210
+        && d.duration is number && d.duration > 0 && d.duration < 31
+        && d.count is int && d.count >= 1 && d.count <= 180;
+    }
+    // UID is only in the private owner binding. Publication and retraction are atomic.
+    match /owners/{id} {
+      allow get: if signedIn() && (!exists(/databases/$(database)/documents/owners/$(id))
+        || resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/lessons/$(id))
+        && existsAfter(/databases/$(database)/documents/community/$(id));
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/community/$(id))
+        && !existsAfter(/databases/$(database)/documents/performances/$(id))
+        && !existsAfter(/databases/$(database)/documents/clips/$(id));
+    }
+    match /community/{id} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 20;
+      allow create: if publishes(id) && validPost(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/performances/$(id))
+        && request.resource.data.clip == existsAfter(/databases/$(database)/documents/clips/$(id));
+      allow delete: if retracts(id);
+    }
+    match /performances/{id} {
+      allow get: if signedIn() && exists(/databases/$(database)/documents/community/$(id));
+      allow create: if publishes(id) && request.resource.data.keys().hasOnly(['payload'])
+        && request.resource.data.payload is string && request.resource.data.payload.size() > 0
+        && request.resource.data.payload.size() <= 400000;
+      allow delete: if retracts(id);
+    }
+    match /clips/{id} {
+      allow get: if signedIn() && get(/databases/$(database)/documents/community/$(id)).data.clip == true;
+      allow create: if publishes(id) && getAfter(/databases/$(database)/documents/community/$(id)).data.clip == true
+        && request.resource.data.keys().hasOnly(['media','mime'])
+        && request.resource.data.mime in ['video/mp4','video/webm']
+        && request.resource.data.media is bytes && request.resource.data.media.size() > 0
+        && request.resource.data.media.size() <= 921600;
+      allow delete: if retracts(id);
     }
   }
 }

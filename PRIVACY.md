@@ -4,18 +4,50 @@
 
 Studio uses Firebase Authentication for accounts. Email registration sends your email and password directly to Firebase Authentication. Google and GitHub sign-in share your account identity and email with Firebase. Studio does not request repository access. The app uses a session in this browser tab and stores your language choice locally.
 
-**Generate & save** uploads a lesson to Cloud Firestore under your account ID. It contains your title, timed score, fingerings, techniques, audio synthesis events, tone, tempo, creation time, rendering mode and contact counts when available. These parameters let Studio regenerate audio without uploading a WAV. This application does not upload reference video, raw recording audio, passwords to Firestore or hand meshes. There is no analytics or model-training pipeline in Studio.
+### Private library
 
-Firestore rules restrict library access to the signed-in owner. Cloud infrastructure operators with administrative permissions can access project data. This is not end-to-end encryption. The hosted project uses the US central Firestore region. Hosting and identity providers may retain service or security logs under their own policies.
+**Generate & save** and receiving a simulated lesson in Studio save the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode and available contact counts to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
 
-Use **Delete** on a lesson to remove its cloud record. Saved records persist until deleted. An exported copy remains on the computer that downloaded it. Sign out on shared devices. Do not put private information in public GitHub issues. Your agent's handling of attachments is governed separately by the service you choose.
+The official database is in the US central region. Firestore rules restrict private library access to the owner. Authorized project administrators can access stored data. It is not end-to-end encrypted. Hosting and identity providers may retain operational and security logs.
+
+### Your agent
+
+**Use my Astra** opens a draft. Video you attach and send in Codex is handled under your agent provider's terms and quota. A keywords-only draft includes tempo, duration, tone, fret range and techniques. Both drafts include a one-time task code. Keep it private. The Skill runs on your computer and saves a local result file. Studio can receive that result through a temporary loopback connection. DexGuitar does not request your agent credentials.
+
+### Community sharing
+
+Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings and optional video. Studio uploads only the compressed video preview you choose, including its sound. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
+
+**Unpublish** removes the community entry, playback data and optional video. Your private lesson stays. **Delete** in your library removes the saved lesson, its community post and any research permission. Copies saved by you or other members are independent. Records persist until removed. Sign out on shared devices.
+
+### Research permission · research-v1
+
+Permission is optional, off by default and per saved lesson. It is independent of publication. If you opt in, Studio stores the policy version, purpose and time alongside your lesson. This permits DexGuitar to use timing, pitch, string, fret, finger, technique and simulated contact counts to train and evaluate guitar fingering models. Research samples exclude your account, title, keywords, media and prompts. This version records permission only. It has no automatic research export or training job.
+
+Withdraw through **Research permission** at any time. This removes the permission record and stops future use. It cannot undo completed training or published findings.
 
 ## 简体中文
 
 应用通过 Firebase Authentication 管理账号。邮箱密码直接交给身份认证服务。使用 Google 或 GitHub 登录时，相应平台会向 Firebase 提供账号身份资料和邮箱。练习室不会申请代码仓库访问权限。登录会话保留在当前浏览器标签页，语言偏好保存在本机。
 
-点击「生成并保存」会将标题、带时间的乐谱、指法、技法、音色、速度、生成时间、运行模式、音频合成参数及可用的接触统计存入本人账号下的 Cloud Firestore。原视频、原始音频和模型网格不会上传，密码不会写入曲库。应用没有内置用户分析或模型训练流程。
+### 私人曲库
 
-曲库限制为账号本人访问。有相应权限的云项目管理员也可以访问这些数据。数据没有做端到端加密。官方项目的 Firestore 数据库位于美国中部。托管和认证服务可能按各自政策保留运行或安全日志。
+「生成并保存」或接收仿真课程时，练习室会将标题、带时间的乐谱、指法、技法、建议关键词、音色、速度、生成时间、运行模式、声音合成参数和可用的接触统计存入本人账号下的 Cloud Firestore。私人曲库不保存原始录音、视频、密码或 Agent 对话。播放器里的本地参考视频留在设备上。
 
-课程会保留到你从曲库中删除为止。已导出的文件不随云端删除。请在共用电脑上退出账号。不要在公开的 GitHub Issue 里提交个人信息。你主动上传给 Agent 的附件由相应的服务处理。
+数据库位于美国中部。应用通过规则限制私人曲库仅供账号本人访问。具有相应权限的云项目管理员可访问数据，数据没有做端到端加密。托管和身份认证服务可能按各自政策保留运行及安全日志。
+
+### 个人 Agent
+
+「用我的 Astra」会打开任务草稿。你在 Codex 主动附上并发送的视频由所选服务按其规则和额度处理。仅补关键词的草稿包含速度、时长、音色、品位范围和技法。两类草稿均包含一次性任务码，请勿公开。Skill 在本机生成文件，可通过临时本机连接回传结果。DexGuitar 不要求提供 Agent 账号凭据。
+
+### 社区分享
+
+发布需要单独操作并确认。登录用户可以搜索、查看或保存公开标题、自选昵称、关键词、3D 课程、六线谱、声音合成参数及可选视频。只会上传你选择并预览过的压缩视频片段，包含声音。发布前请检查画面、声音和个人信息。作品归属记录单独保存账号标识，社区作品不含账号邮箱或私人乐谱文档。
+
+「下架作品」移除社区记录、播放数据和所附视频，私人课程会保留。从私人曲库「删除」课程时，社区作品和研究授权也会一起移除。已下载的副本不受影响。记录保留到你主动移除为止。在共用设备上请退出账号。
+
+### 研究授权 · research-v1
+
+研究授权按课选择，默认关闭，与社区分享相互独立。开启后系统会记录授权版本、用途和时间。你允许 DexGuitar 使用音符时间、音高、弦号、品位、指号、技法和仿真接触统计，用于吉他指法模型的训练与评估。研究样本不包含账号、标题、关键词、视频、音频或提示词。当前版本仅记录授权，没有自动导出研究数据或训练模型的任务。
+
+可随时在「研究授权」里撤回。撤回会删除授权记录并停止后续使用，已完成的训练和已发表的成果无法追溯撤销。

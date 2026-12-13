@@ -1,3 +1,4 @@
+import {keywords} from './exchange.js';
 const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato']);
 const tones=['glass','dry','drive','ambient'];
 function check(value,msg) { if (!value) throw new Error(msg); }
@@ -33,12 +34,13 @@ export function checkedResult(data) {
   for(const e of sound.events)check(Number.isFinite(e.start)&&e.start>=0&&e.start<=31&&Number.isFinite(e.end)&&e.end<=31&&e.end>=0&&Number.isInteger(e.pitch)&&e.pitch>=40&&e.pitch<=86,'Invalid note.');
   check(lesson.duration===sound.length && typeof lesson.title==='string','Invalid lesson.');
   data.score=normalize(data.score);
+  data.keywords=keywords(data.keywords??[]);
   return data;
 }
 export function record(data,created) {
   checkedResult(data);
   const {title,bpm,tone,duration,events}=data.lesson;
-  const payload=JSON.stringify({mode:data.mode,score:data.score,lesson:data.lesson,sound:data.sound});
+  const payload=JSON.stringify({mode:data.mode,score:data.score,lesson:data.lesson,sound:data.sound,keywords:data.keywords});
   check(payload.length<=400000,'The lesson is too large. Split the phrase and try again.');
   return {title,created,schema:1,mode:data.mode,count:events.length,bpm,tone,duration,payload};
 }

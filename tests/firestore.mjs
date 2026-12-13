@@ -40,3 +40,57 @@ try{
   await deleteUser(owner);
   await deleteUser(guest);
 }
+
+// A second simulation exercises the exact Studio publication / revocation methods.
+const {community}=await import('../studio/community.js');
+const {getDoc:read}=await import('firebase/firestore/lite');
+const uidA=(await signup(a)).uid,uidB=(await signup(b)).uid;
+const A=community(a.db,uidA),B=community(b.db,uidB);
+const id=doc(collection(a.db,'community')).id;
+const privateRef=doc(a.db,'users',uidA,'lessons',id);
+const sample={
+  mode:'browser',score:{title:'personal'},keywords:['民谣'],
+  lesson:{title:'Private title',duration:1,tone:'glass',bpm:85,checks:null,events:[
+    {time:0,onset:0,end:.7,fret:3,string:1,midi:67,finger:1,technique:'pick',stroke:'down',vibrato:false}]},
+  sound:{length:1,bpm:85,pickup:1,events:[{pitch:67,s:1,f:3,start:0,end:.7,deflection:0,slide:null,vibrato:null,muted:false,pick:true,stroke:-1,glide:false}],fx:{off:false,params:[8,72,75,19,66]}}};
+const form={title:'岸边练习',alias:'Cloud',tags:['摇滚乐','Guitar']};
+try{
+  await denied(A.consent(id,true));
+  await setDoc(privateRef,{...example,created:serverTimestamp()});
+  assert.deepEqual(await A.status(id),{published:false,granted:false});
+  await A.consent(id,true);
+  await denied(read(doc(b.db,'users',uidA,'grants',id)));
+  assert.equal((await read(doc(b.db,'community',id))).exists(),false);
+  await denied(deleteDoc(privateRef));
+  await A.publish(id,sample,form);
+  assert.deepEqual(await A.status(id),{published:true,granted:true});
+  await denied(B.publish(id,sample,form));
+  await denied(B.remove(id));
+  await denied(getDoc(doc(b.db,'owners',id)));
+  await denied(getDoc(doc(visitor.db,'community',id)));
+  await denied(getDoc(doc(b.db,'clips',id)));
+  await denied(deleteDoc(doc(a.db,'community',id)));
+  await denied(deleteDoc(doc(a.db,'owners',id)));
+  for(const word of ['练习','摇滚','Guitar','guit','cloud','']){
+    assert.ok((await B.list(word)).items.some(x=>x.id===id));
+  }
+  const result=await B.open(id);
+  assert.equal(result.meta.title,form.title);
+  assert.ok(!JSON.stringify(result).includes('Private title')&&!result.result.score);
+  await A.remove(id);
+  assert.deepEqual(await A.status(id),{published:false,granted:true});
+  await denied(getDoc(doc(b.db,'performances',id)));
+  await A.consent(id,false);
+  await A.publish(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3)}});
+  assert.deepEqual((await B.clip(id)).bytes,Uint8Array.of(1,2,3));
+  assert.deepEqual(await A.status(id),{published:true,granted:false});
+  await A.consent(id,true);
+  await A.remove(id,true);
+  assert.equal((await read(privateRef)).exists(),false);
+  assert.deepEqual(await A.status(id),{published:false,granted:false});
+  assert.equal((await read(doc(b.db,'community',id))).exists(),false);
+  await denied(getDoc(doc(b.db,'clips',id)));
+  console.log('PASS: grants, publication, keyword search, clip access, retraction and atomic removal');
+}finally{
+  await deleteUser(a.auth.currentUser);await deleteUser(b.auth.currentUser);
+}

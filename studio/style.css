@@ -103,3 +103,51 @@ html[lang^=zh] h1,html[lang^=zh] h2{letter-spacing:0;line-height:1.2}
 @media(max-width:950px){.showcase{aspect-ratio:1.32}.demoTools,.demoInfo{left:12px;right:12px}.demoTools{top:12px}.demoInfo{bottom:12px}}
 @media(max-width:720px){.showcase{margin-top:18px;aspect-ratio:1.65;border-radius:15px}.demoTools,.demoInfo{left:10px;right:10px}.demoTools{top:10px}.demoInfo{bottom:10px;font-size:12px}
   .voicings button{min-width:32px;font-size:12px;padding:3px 9px}#motion{width:32px;height:32px}.grip{font-size:11px;gap:2px;padding:3px 6px}.orbitHint{gap:4px}}
+
+/* Creation, lesson permissions and community */
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.actions a.primary{cursor:pointer;border-radius:9px;display:inline-flex;align-items:center;padding:10px 16px}
+.sheet{width:min(94vw,570px);max-height:91dvh;overflow:auto}
+.sheet h2{font-size:22px;letter-spacing:-.02em}
+.sheet strong{font-weight:580}
+.sheet p{margin:10px 0;line-height:1.6}
+.sheet p[role=status]:not(:empty),#resultInfo{color:var(--lime);font-size:14px}
+.sheet p[role=status].warning{color:var(--warn)}
+.sheet p:empty{margin:0}
+.sheet input[type=file]{height:auto;padding:9px;font-size:13px}
+.sheet .text{padding-inline:0;font-size:13px}
+.sheet label.check{align-items:start;line-height:1.6;display:flex;gap:10px;margin:15px 0}
+.sheet label.check input{flex:none;margin:2px 0 0}
+.flow{display:grid;gap:14px;margin:22px 0}
+.flow>div{display:flex;gap:14px;align-items:start}
+.flow b{display:grid;place-items:center;flex:none;background:#273724;color:var(--lime);border-radius:50%;height:29px;width:29px;font:600 13px ui-monospace,monospace}
+.flow p{margin:4px 0}.sheet summary{cursor:pointer;color:#b4c2bc;font-size:13px}
+.sheet details{margin:12px 0}.sheet pre{padding:12px 16px;border-radius:8px;background:#101311;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;user-select:text}
+.sheet .actions{margin-top:18px}.sheet button:disabled{opacity:.5}
+.subject{margin-top:12px;display:block;overflow-wrap:anywhere;color:#c4d4cb}
+.publishMeta{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;margin:17px 0 12px}
+.mediaPanel{border:1px solid var(--line);padding:14px 16px;border-radius:12px;margin:16px 0}
+.mediaPanel video{width:100%;max-height:165px;border-radius:9px;background:#0b0e0d}
+#byline{margin-bottom:11px;font-size:14px;color:#c1cec7;overflow-wrap:anywhere}
+.bar{flex-wrap:wrap}.readerActions{margin-left:auto}
+.readerActions button{font-size:13px;padding:9px 11px}
+#findForm{padding:7px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+#findForm input{flex:1;min-width:140px;background:transparent;border:0}
+#tagBar{margin:14px 0 23px;gap:8px}
+.keyword{border:1px solid #36423c;font-size:12px;color:#bccbc2;padding:5px 11px;border-radius:20px;line-height:18px}
+.keyword:hover,.keyword:focus-visible{color:var(--lime);border-color:var(--lime)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:18px;margin:14px 0 22px}
+.publicCard{overflow:hidden;min-width:0;background:#171f1c;border-radius:16px;border:1px solid var(--line);transition:border-color .15s}
+.publicCard:hover{border-color:#687a6b}
+.publicCard .launchLesson{display:block;padding:0;text-align:left;width:100%}
+.publicCard .track{margin:16px 18px 9px}.publicCard .track b{font-size:19px}
+.publicCard .actions{margin:12px 18px 17px;gap:6px}
+.cover{display:flex;align-items:center;gap:14px;background:linear-gradient(115deg,#30463955,#5277471c),repeating-linear-gradient(172deg,#41534550 0 1px,transparent 1px 12px);padding:24px 18px}
+.cover .play{background:var(--lime);color:#172013;width:42px;height:42px}
+.cover small{font-size:11px;letter-spacing:.6px}
+#videoStart{margin-top:7px;padding-left:0}
+@media(max-width:720px){.actions{gap:7px}.actions button,.actions a.primary{font-size:12px;padding:9px 11px}
+  .intro{flex-wrap:wrap}.bar{padding:13px 0}.readerActions{width:100%;margin-left:0}
+  .publishMeta{grid-template-columns:1fr}.sheet{padding:18px}.sheet h2{font-size:20px}.flow{gap:9px;margin:14px 0}.flow>div{gap:9px}
+  #findForm{gap:2px}#findForm input{min-width:100px;padding:4px 7px;font-size:14px}#findForm button{padding:9px}
+  .cards{gap:13px}.sheet .actions{margin-top:12px}}

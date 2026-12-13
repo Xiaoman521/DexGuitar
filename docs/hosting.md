@@ -40,3 +40,19 @@ Firebase Hosting provides `/__/firebase/init.json`. A separate static host needs
 ## Local CPU service
 
 Run `./Studio.command` from the repository root. The local Studio server binds to 127.0.0.1, checks the request host and origin, and verifies Firebase ID tokens with the project before invoking MuJoCo. Keep the CLI worker on its own loopback port. The optional private Cloud Run worker has a separate Google IAM access boundary. Never expose a development worker or emulator directly to the internet.
+
+## Skill return and community storage
+
+The desktop Skill relays one result on `127.0.0.1:8769` for up to three minutes. A new 128-bit task ID binds the waiting Studio tab to that result. Keep the draft private. The tab sends a SHA-256 challenge and verifies an HMAC over the response. It never sends a Firebase token or the original clip to this endpoint. The web page polls for up to 30 minutes to allow time for transcription. A blocked or expired connection can be replaced by manual file import.
+
+For your own domain, replace the allowed origins in `skills/dexguitar/scripts/connector.py` and the installer and policy links in `studio/index.html`. Repackage with `python3 tools/package_skill.py`. Use an explicit HTTPS origin and keep the listener on loopback. Custom sites can use file import without changing the listener.
+
+| Data | Location | Access from Studio |
+|---|---|---|
+| Score and player parameters | `users/{uid}/lessons/{id}` | Owner |
+| Optional research grant | `users/{uid}/grants/{id}` | Owner |
+| Ownership binding | `owners/{id}` | Owner |
+| Search fields | `community/{id}` | Signed-in members |
+| Public performance and optional excerpt | `performances/{id}` and `clips/{id}` | Signed-in members with a published lesson ID |
+
+The app pages through 12 search records at a time and fetches video on demand. Search uses Firestore array membership for indexed terms, including title words, short Latin prefixes and CJK fragments. It does not rank results by similarity. The official deployment uses Firestore for short compressed clips. Storage, bandwidth and read quotas are shared across accounts. Monitor usage before opening a large community. Plan object storage, moderation and per-user rate controls for higher traffic or longer video. This release has no automated moderation or training job.
