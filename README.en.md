@@ -100,43 +100,11 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 </details>
 
-## Identify the guitar in a video
+## Key Features
 
-Choose a video in Studio and leave **Guitar type** on **Auto-detect from video**. The Mac app checks several frames locally and downloads an approximately 12 MiB model from Apple on first use. Review the result or choose **Acoustic guitar** or **Electric guitar** before confirming generation with Astra. On the web, update the DexGuitar Skill and choose the video in Studio. The Skill identifies the lead guitar before transcription. Choose manually for a close-up of a neck or several guitars in one shot.
-
-During transcription the model compares frames around attacks and selects fingerstyle, flat picking or hybrid picking per passage. Choose **Pluck** for the right hand. The letters p, i, m, a and c stand for thumb, index, middle, ring and little finger. A plus sign means simultaneous releases, a roll staggers the fingers and arrows show brush direction. A worn thumb pick frees the index. The ≈ symbol marks estimated actions. Older scores keep their original picking motion until you analyze the video again.
-
-Acoustic lessons use a cutaway steel-string body, bridge and soundboard synthesis and support five- and six-string strums. Electric lessons retain the virtual pickups and effects. Both share standard tuning and the fretboard contact model. Ambiguous footage gets another check during transcription. If evidence remains insufficient, Studio flags the electric fallback. Existing lessons keep their original sound.
-
-## Practice with a backing track
-
-Choose or drop a video in Studio to start extracting the backing automatically. On the web you can select **Continue in Codex** while it runs. For practice alone, choose **Remove guitar & practice** and select audio or video up to 5 minutes and 250 MiB. Separation runs on your device without Astra. On first use, the browser downloads a 44 MiB model and its runtime. It uses WebGPU when available and can run more slowly on the CPU. The Mac model is about 105 MiB. Browser support for media formats varies.
-
-1. Press **Play**, then compare **Backing**, **Guitar only** and **Original mix**. The click follows the playback speed.
-2. If needed, enter the original BPM, pause on a downbeat, choose **Set beat here** and fine-tune the offset in milliseconds. The estimate assumes a steady tempo.
-3. Mark **A** and **B** to loop a passage. **Save backing WAV** saves the stereo accompaniment at original speed without the click.
-
-In the 3D player, use the recording menu and **Synth** independently. **Full mix** plays the original guitar and accompaniment together. After separation, turn on **Synth** with **Backing** to hear the simulated guitar play with the band. Turn it off with **Guitar only** to study the recorded part. **Track off** leaves the synthesized guitar and the optional metronome under their own controls.
-
-Studio aligns the backing with the selected section and loads it directly into the 3D lesson. If the lesson finishes first, you can practice while the tracks load. If separation fails, you can retry it without regenerating the lesson. When you load a community video on the web, Studio uses its prepared backing if available and extracts one locally otherwise. The player uses the lesson tempo to resolve half-time and double-time estimates.
-
-### Generating one 3D lesson from a longer video
-
-Choose a video up to 5 minutes and 250 MiB. Use **Choose a 3D section** beside the file name for a custom section, a specific number of 30-second sections, or the whole recording. Selecting three sections starting at 15 seconds covers seconds 15 through 105. The last section ends at the end of the file if necessary.
-
-On the web, use DexGuitar Skill 1.0.1 or later. Send the draft in local Codex. It shows text only. The Skill receives the full source video over a temporary local connection and processes the requested sections. Keep the tab open for transfer, transcription, simulation and return status. If interrupted, import the .dglesson in the same dialog to keep the selected range and backing. **Import lesson (.dglesson)** on the main page opens a previously exported lesson on its own.
-
-Studio fits up to 360 notes per simulation, then automatically splits denser passages between complete attacks, preferring rests. It reuses the transcription and keeps every chord voice. A 408-note phrase still counts as one 30-second selection.
-
-The private library shows one continuous lesson with a single timeline, including in offline HTML exports. Its sections are saved as individual private records. Earlier clients may display them separately. Both audio tracks follow that continuous timeline. Community submissions still use a single section of up to 30 seconds.
-
-The [Take 02 demo](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3) comes with both stems ready to play. Choose **Full mix**, **Backing**, **Guitar only** or **Track off** and toggle **Synth** independently. No separation step is needed.
-
-Studio syncs the backing and isolated guitar with your private lesson, including tempo and beat offset. Wait for **Backing and guitar synced** before closing Studio. Opening the lesson on another device under the same account restores both tracks. Full mix combines those two compressed stems. You can toggle Synth independently. Both stems together use about 1.44 MB per minute. Deleting a private lesson deletes its cloud tracks.
-
-If an older lesson has only a backing, choose **Add guitar stem** and select the matching guitar WAV, offline lesson HTML containing the guitar, or video of that same section. Studio processes video locally and adds only the missing guitar. If neither track exists, **Add backing** accepts a matching backing WAV or an offline lesson HTML and syncs both available stems.
-
-Studio selects **Backing** by default and respects your track choice. Interactive HTML downloads include the backing by default. Uncheck **Include backing** to omit it. **Include guitar stem** remains opt-in. Both stems together can reconstruct the original mix. Each included track is extractable. Your private tracks stay out of community posts and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
+- **Automatic guitar & right-hand recognition**: Detects **acoustic** or **electric** guitar (with manual override) and analyzes fingerstyle (`p/i/m/a/c`), flat picking, and hybrid picking per passage. Switch to **Pluck** in the 3D player to inspect picking motion; occluded details are marked with `≈`.
+- **Local backing track separation**: Separate **Backing** and **Guitar only** stems locally from audio or video up to 5 minutes / 250 MiB (no model quota used), with speed control, A/B looping, beat-aligned metronome, and WAV export. Mix recording stems and **Synth** independently in the 3D player—try the dual-stem demo [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3).
+- **Multi-section 3D lessons for longer videos**: For videos over 30 seconds, choose a **Custom section**, **30-second sections**, or the **Whole video** (during beta, we recommend trying a section under 30s first). Sections merge into one continuous timeline with synced stems in your private library and optional stem embedding for offline HTML exports.
 
 ## Development
 
