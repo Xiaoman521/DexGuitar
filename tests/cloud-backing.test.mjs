@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeBacking,decodeBacking} from '../studio/backing-codec.js';
-import {readSavedBacking} from '../studio/cloud-backing.js';
+import {readSavedBacking,readSavedGuitar} from '../studio/cloud-backing.js';
 import {wav} from '../studio/wav.js';
 
 test('cloud compression preserves both channels and exact beat timing across a chunk boundary',async()=>{
@@ -22,16 +22,22 @@ test('cloud compression preserves both channels and exact beat timing across a c
   await assert.rejects(decodeBacking({...stream,bytes:stream.bytes.slice(1)}));
 });
 
-test('older offline export restores only matching accompaniment and click',async()=>{
+test('older exports restore matched stereo stems without using the video',async()=>{
   const channel=new Float32Array(44100),pcm=wav(44100,channel,channel);
   const audio='data:audio/wav;base64,'+Buffer.from(pcm).toString('base64');
   const settings={bpm:91,manual:true,click:true,level:.7,offset:-4.5};
   const html=data=>new File(['<script id="dg-backing" type="application/octet-stream">',
     JSON.stringify({...settings,...data}),'</script>'],'lesson.html');
-  const track=await readSavedBacking(html({audio,guitar:'ignored'}),1,120);
+  const track=await readSavedBacking(html({audio,video:'ignored'}),1,120);
   assert.equal(track.blob.size,pcm.byteLength);
   assert.equal(track.blob.type,'audio/wav');
   assert.equal(track.guitar,undefined);
+  const both=await readSavedBacking(html({audio,guitar:audio}),1,120);
+  assert.equal(both.guitar.size,track.blob.size);
+  assert.equal((await readSavedGuitar(html({guitar:audio}),track.blob,1)).size,pcm.byteLength);
+  await assert.rejects(readSavedGuitar(html({audio}),track.blob,1));
+  await assert.rejects(readSavedBacking(html({audio,guitar:'bad'}),1,120));
+  await assert.rejects(readSavedGuitar(new File([pcm.slice(0,800)],'bad.wav'),track.blob,1));
   for(const [key,value] of Object.entries(settings))assert.equal(track[key],value);
   const source=new File([pcm],'backing.wav');
   assert.equal((await readSavedBacking(source,1,120)).bpm,120);

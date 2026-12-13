@@ -1,7 +1,7 @@
 import {saveRows,releaseQuota} from './quota.js';
 import {videoInput} from './video.js';
 import {lessonBacking} from './lesson-range.js';
-import {compressBacking,storeBacking,restoreBacking,removeBacking,readSavedBacking} from './cloud-backing.js';
+import {compressBacking,storeBacking,restoreBacking,restoreGuitar,removeBacking,readSavedBacking,readSavedGuitar,alignGuitar} from './cloud-backing.js';
 import {backingRow,decodeStudioPacket,joinSong,renderResult,songInfo,songRecords} from './song.js';
 import {webBacking,preparedTracks} from './web-backing.js';
 import {lessonTempo} from './pulse.js';
@@ -299,7 +299,10 @@ function paintLibrary(id){
             const sharedUid=session.uid,shelf=library();
             await runTransaction(db,async tx=>{
               await removeBacking(tx,db,sharedUid,doc(shelf,song.ids.find(Boolean)));
-              for(const key of song.ids)if(key)tx.delete(doc(shelf,key));
+              for(const key of song.ids)if(key){
+                tx.delete(doc(shelf,key));
+                tx.delete(doc(db,'users',sharedUid,'grants',key)); // Clean up any legacy records.
+              }
             });
             await releaseQuota(db,sharedUid,song.ids.filter(Boolean));
           }else await shared.remove(d.id,true);
@@ -418,47 +421,69 @@ function clearPlayer(){
 }
 // Keep saves independent of the currently displayed lesson. Only the
 // originating account and lesson may receive a late result or a retry.
-const syncBusy=()=>Array.from(cloudTracks.values()).some(job=>job.state==='saving');
+const syncBusy=()=>Array.from(cloudTracks.values()).some(job=>job.state==='saving'||job.state==='savingGuitar');
 function trackStatus(state){
-  const label={empty:'Select the matching backing WAV or offline lesson HTML.',saving:'Syncing backing…',synced:'Backing synced',loading:'Loading backing…',
+  const label={
+    empty:'Choose a backing WAV or offline lesson HTML. Both included tracks will sync.',
+    saving:'Syncing backing…',savingGuitar:'Backing saved. Syncing guitar…',
+    synced:'Backing and guitar synced',
+    backingOnly:viewerFile?'Backing synced':'Backing synced. Add a guitar WAV, lesson HTML or matching video.',
+    loading:'Loading backing…',loadingGuitar:'Loading guitar…',
     failed:'Backing not synced',full:'Backing not synced. Cloud space is full (64 MiB).',
-    unavailable:'Could not load backing',invalid:'Choose a backing WAV or lesson HTML of the same duration.'}[state];
+    guitarFailed:'Backing saved. Guitar not synced.',
+    guitarFull:'Backing saved. Free up cloud space to sync the guitar.',
+    unavailable:'Could not load backing',guitarUnavailable:'Guitar unavailable. Backing ready.',
+    invalid:'Choose a backing WAV or lesson HTML of the same duration.',
+    invalidGuitar:'Choose a matching guitar WAV, lesson HTML with guitar or video of this section.'
+  }[state];
   $('trackSync').dataset.state=state;
   text('trackSync',label||'');hide('trackSync',!label);
-  const retry=['failed','full','unavailable'].includes(state);
-  $('trackSync').classList.toggle('warning',retry||state==='invalid');
+  const retry=['failed','full','unavailable','guitarFailed','guitarFull','guitarUnavailable'].includes(state);
+  $('trackSync').classList.toggle('warning',retry||state==='invalid'||state==='invalidGuitar');
   hide('trackRetry',!retry);
   hide('addBacking',state!=='empty'&&state!=='invalid');
+  hide('addGuitar',!!viewerFile||(state!=='backingOnly'&&state!=='invalidGuitar'));
 }
-async function syncPrivate(key,data,id,imported=null,retry=false){
+async function syncPrivate(key,data,id,{imported=null,retry=false}={}){
   if(!validSession(id))return;
   const prior=cloudTracks.get(key),file=localOriginals.get(key);
   const display=state=>{
     if(validSession(id)&&key===saveId&&!publicMeta){trackStatus(state);backingActions()}
   };
-  if(prior&&!retry){display(prior.state);return}
   const source=imported||localBacking.get(file)||waitingTracks.get(file);
+  if(prior&&!retry&&!(prior.state==='backingOnly'&&source?.guitar)){display(prior.state);return}
   const done=()=>{if(recovery.lesson===key)recovery.discard()};
   if(!source||!data.replay){
     if(data.replay&&!file)display('empty');
     done();return;
   }
-  const job={state:'saving',imported},uid=session.uid;
+  const job={state:'saving',imported,backingSaved:!!prior?.backingSaved},uid=session.uid;
   const current=()=>validSession(id)&&cloudTracks.get(key)===job;
   cloudTracks.set(key,job);display(job.state);
   try{
     const track=await Promise.resolve(source).catch(()=>null);
     if(!current())return;
     if(!track){cloudTracks.delete(key);display('');done();return}
-    const encoded=await compressBacking(track,data.lesson.duration,data.lesson.bpm);
-    if(!current())return;
-    await storeBacking(db,uid,backingRow(key,data),encoded);
-    if(!current())return;
-    libraryDirty=true;job.state='synced';job.imported=null;
+    // One stem at a time limits peak memory for long lessons. A retry after
+    // the first commit skips that stem, including when upgrading old lessons.
+    const anchor=backingRow(key,data);
+    for(const stem of ['backing','guitar']){
+      if(stem==='backing'&&job.backingSaved)continue;
+      if(stem==='guitar'){
+        if(!track.guitar)break;
+        job.state='savingGuitar';display(job.state);
+      }
+      const encoded=await compressBacking(track,data.lesson.duration,data.lesson.bpm,stem);
+      if(!current())return;
+      await storeBacking(db,uid,anchor,encoded,stem);
+      if(!current())return;
+      libraryDirty=true;job.backingSaved=true;
+    }
+    job.state=track.guitar?'synced':'backingOnly';job.imported=null;
     done();
   }catch(err){
     if(!current())return;
-    job.state=err.full?'full':'failed';
+    job.state=job.backingSaved?(err.full?'guitarFull':'guitarFailed'):(err.full?'full':'failed');
   }
   display(job.state);
 }
@@ -469,46 +494,75 @@ async function loadPrivate(){
   if(job?.imported){
     viewerTrack=job.imported;trackStatus(job.state);backingActions();sendBacking(viewerTrack);return;
   }
-  trackStatus('loading');backingActions();
+  const attach=(track,state)=>{
+    viewerTrack=track;
+    if(viewerFile)localBacking.set(viewerFile,track);
+    trackStatus(state);backingActions();sendBacking(track);
+  };
+  let track=currentBacking();
+  trackStatus(track?'loadingGuitar':'loading');backingActions();
   try{
     const anchor=backingRow(key,active),row=doc(library(),anchor);
     const cached=libraryRows.find(d=>d.id===anchor);
-    const manifest=cached?.get('backing')||(await getDoc(row)).get('backing');
+    const entry=cached?.get('guitar')?cached:await getDoc(row);
     if(!current())return;
+    const manifest=entry.get('backing'),guitar=entry.get('guitar');
     if(!manifest){
       trackStatus(viewerFile?'':'empty');
       if(recovery.lesson===key)recovery.discard();
       return;
     }
-    const track=await restoreBacking(row,manifest,duration);
+    track??=await restoreBacking(row,manifest,duration);
     if(!current())return;
-    viewerTrack=track;
-    if(viewerFile)localBacking.set(viewerFile,track);
-    trackStatus('synced');sendBacking(track);
+    if(guitar){
+      attach(track,'loadingGuitar');
+      const solo=await restoreGuitar(row,manifest,guitar,duration);
+      if(!current())return;
+      track={...track,guitar:solo};
+    }
+    const state=track.guitar?'synced':'backingOnly';
+    cloudTracks.set(key,{state,backingSaved:true});
+    attach(track,state);
     if(recovery.lesson===key)recovery.discard();
   }catch{
-    if(current())trackStatus('unavailable');
+    if(current())trackStatus(track?'guitarUnavailable':'unavailable');
   }finally{if(current())backingActions()}
 }
 click('trackRetry',()=>{
   if(!privateSaved||publicMeta)return;
-  if($('trackSync').dataset.state==='unavailable')loadPrivate();
-  else syncPrivate(saveId,active,epoch,cloudTracks.get(saveId)?.imported,true);
+  if(['unavailable','guitarUnavailable'].includes($('trackSync').dataset.state))loadPrivate();
+  else syncPrivate(saveId,active,epoch,{imported:cloudTracks.get(saveId)?.imported,retry:true});
 });
 click('addBacking',()=>$('privateBacking').click());
-$('privateBacking').onchange=async e=>{
-  const file=e.target.files[0],ticket=renderTicket;
+click('addGuitar',()=>$('privateGuitar').click());
+$('privateBacking').onchange=$('privateGuitar').onchange=async e=>{
+  const file=e.target.files[0],ticket=renderTicket,guitarOnly=e.target.id==='privateGuitar';
   e.target.value='';
-  if(!file||!privateSaved||publicMeta||viewerFile||currentBacking())return;
-  trackStatus('loading');backingActions();
+  const existing=currentBacking();
+  if(!file||!privateSaved||publicMeta||viewerFile||viewerTask||!!existing!==guitarOnly||existing?.guitar)return;
+  const task=viewerTask=new AbortController();
+  trackStatus(guitarOnly?'loadingGuitar':'loading');backingActions();
   try{
-    const track=await readSavedBacking(file,active.lesson.duration,active.lesson.bpm);
+    const {duration,bpm}=active.lesson;
+    let track;
+    if(!guitarOnly)track=await readSavedBacking(file,duration,bpm);
+    else{
+      let guitar;
+      if(/\.(mp4|mov|m4v|webm)$/i.test(file.name)){
+        if(!settings.webBacking||file.size>250*1048576)throw Error();
+        const stems=await webBacking(file,task.signal,(label,p)=>{
+          if(ticket===renderTicket)text('trackSync',t(label)+' '+p+'%');
+        });
+        guitar=await alignGuitar(existing.blob,stems.guitar,duration);
+      }else guitar=await readSavedGuitar(file,existing.blob,duration);
+      track={...existing,guitar};
+    }
     if(ticket!==renderTicket)return;
     viewerTrack=track;sendBacking(track);
-    syncPrivate(saveId,active,epoch,track);
+    syncPrivate(saveId,active,epoch,{imported:track});
   }catch{
-    if(ticket===renderTicket){trackStatus('invalid');backingActions()}
-  }
+    if(ticket===renderTicket)trackStatus(guitarOnly?'invalidGuitar':'invalid');
+  }finally{if(viewerTask===task){viewerTask=null;backingActions()}}
 };
 
 async function saveLesson(data,key,id){

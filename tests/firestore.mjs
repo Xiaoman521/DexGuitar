@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {storeBacking,removeBacking} from '../studio/cloud-backing.js';
 import {runTransaction,setLogLevel} from 'firebase/firestore/lite';
-import {saveRows} from '../studio/quota.js';
+import {saveRows,releaseQuota} from '../studio/quota.js';
 // Targets the two local emulators only. Never runs against a live project.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -10,9 +10,9 @@ import {initializeAuth, connectAuthEmulator, createUserWithEmailAndPassword, del
 import {getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, deleteDoc,
   getDocs, collection, query, where, limit, serverTimestamp, writeBatch, Bytes} from 'firebase/firestore/lite';
 
-function encoded(duration){
+function encoded(duration,value=0){
   const samples=duration*48000,skip=312,size=Math.ceil((samples+skip)/960)*240;
-  const bytes=new Uint8Array(size),hash=createHash('sha256').update(bytes).digest('hex');
+  const bytes=new Uint8Array(size).fill(value),hash=createHash('sha256').update(bytes).digest('hex');
   return {bytes,manifest:{hash,size,samples,skip,codec:'opus-v1',bpm:85,manual:true,click:true,level:.6,offset:-15}};
 }
 
@@ -55,6 +55,9 @@ try{
   const audio=doc(a.db,'users',owner.uid,'limits','audio');
   const segment=doc(ref,'backing','0');
   const {bytes,manifest}=encoded(.5);
+  const solo=doc(ref,'guitar','0'),guitar=encoded(.5,1);
+  await denied(setDoc(solo,{audio:Bytes.fromUint8Array(bytes)}));
+  await assert.rejects(storeBacking(a.db,owner.uid,ref.id,guitar,'guitar'));
   await denied(setDoc(segment,{audio:Bytes.fromUint8Array(bytes)}));
   await denied(setDoc(audio,{bytes:0,at:serverTimestamp(),id:ref.id}));
   for(const type of ['missing','truncated','extra','modified','overcharge']){
@@ -79,23 +82,69 @@ try{
   await denied(deleteDoc(ref));
   await denied(deleteDoc(segment));
   await denied(setDoc(segment,{audio:Bytes.fromUint8Array(bytes)}));
-  // A full timeline is kept only on the first non-empty section.
+  for(const failure of ['undercount','short','extra','metadata','missing','retitle']){
+    const batch=writeBatch(a.db);
+    batch.update(ref,{guitar:{hash:guitar.manifest.hash,at:serverTimestamp(),...(failure==='metadata'?{title:'forbidden'}:{})},
+      ...(failure==='retitle'?{title:'overwrite'}:{})});
+    batch.set(audio,{id:ref.id,at:serverTimestamp(),bytes:manifest.size*(failure==='undercount'?1:2)});
+    if(failure!=='missing')batch.set(solo,{audio:Bytes.fromUint8Array(failure==='short'?guitar.bytes.slice(1):guitar.bytes)});
+    if(failure==='extra')batch.set(doc(ref,'guitar','1'),{audio:Bytes.fromUint8Array(guitar.bytes)});
+    await denied(batch.commit());
+  }
+  await assert.rejects(storeBacking(a.db,owner.uid,ref.id,encoded(1),'guitar'));
+  await storeBacking(a.db,owner.uid,ref.id,guitar,'guitar');
+  await storeBacking(a.db,owner.uid,ref.id,guitar,'guitar');
+  await assert.rejects(storeBacking(a.db,owner.uid,ref.id,encoded(.5,2),'guitar'));
+  assert.equal((await getDoc(audio)).get('bytes'),2*manifest.size);
+  assert.equal((await getDoc(ref)).get('backing.hash'),manifest.hash);
+  assert.equal((await getDoc(ref)).get('guitar.hash'),guitar.manifest.hash);
+  assert.equal((await getDoc(solo)).get('audio').toUint8Array()[0],1);
+  for(const other of [b,visitor]){
+    await denied(getDoc(doc(other.db,solo.path)));
+    await denied(deleteDoc(doc(other.db,solo.path)));
+    await denied(setDoc(doc(other.db,solo.path),{audio:Bytes.fromUint8Array(bytes)}));
+  }
+  await denied(getDocs(collection(ref,'guitar')));
+  await denied(deleteDoc(solo));
+  await denied(setDoc(solo,{audio:Bytes.fromUint8Array(bytes)}));
+  for(const failure of ['orphan','overcredit']){
+    const batch=writeBatch(a.db);
+    batch.delete(ref);batch.delete(segment);
+    if(failure==='overcredit')batch.delete(solo);
+    batch.set(audio,{id:ref.id,bytes:failure==='orphan'?0:manifest.size,at:serverTimestamp()});
+    await denied(batch.commit());
+  }
+  // A five-minute timeline uses eight audio chunks on the first of ten sections.
   const key=doc(collection(a.db,prefix)).id;
-  const song=doc(a.db,prefix+'/song1-'+key+'-300000-0111111111-1');
-  await saveRows(a.db,owner.uid,key,[{id:song.id,value:example}]);
+  const group=Array.from({length:10},(_,i)=>doc(a.db,prefix+'/song1-'+key+'-300000-1111111111-'+i));
+  const song=group[0];
+  await saveRows(a.db,owner.uid,key,group.map(section=>({id:section.id,value:{...example,duration:30}})));
+  await denied(setDoc(doc(a.db,'users',owner.uid,'grants',song.id),{
+    policy:'research-v1',purpose:'guitar-fingering-training-evaluation',granted:serverTimestamp()}));
   const long=encoded(300);
   await storeBacking(a.db,owner.uid,song.id,long);
-  assert.equal((await getDoc(audio)).get('bytes'),manifest.size+long.bytes.length);
+  await storeBacking(a.db,owner.uid,song.id,encoded(300,1),'guitar');
+  assert.equal((await getDoc(audio)).get('bytes'),2*(manifest.size+long.bytes.length));
   assert.equal((await getDoc(doc(song,'backing','3'))).get('audio').toUint8Array().length,long.bytes.length-3*912000);
   for(const row of [song,ref]){
     await runTransaction(a.db,async tx=>{
-      await removeBacking(tx,a.db,owner.uid,row);tx.delete(row);
+      await removeBacking(tx,a.db,owner.uid,row);
+      for(const section of row===song?group:[row]){
+        tx.delete(section);
+        if(row===song)tx.delete(doc(a.db,'users',owner.uid,'grants',section.id));
+      }
     });
     assert.equal((await getDoc(doc(row,'backing','0'))).exists(),false);
   }
   assert.equal((await getDoc(audio)).get('bytes'),0);
+  assert.equal((await getDoc(group[9])).exists(),false);
+  await releaseQuota(a.db,owner.uid,group.map(row=>row.id));
+  const usage=(await getDoc(doc(a.db,'users',owner.uid,'limits','usage'))).data();
+  assert.ok(group.every(row=>!usage.small.includes(row.id)));
   assert.equal((await getDoc(doc(song,'backing','3'))).exists(),false);
-  console.log('PASS: atomic private backing, exact chunk sizes, owner-only playback, no double charge, four-part cleanup');
+  assert.equal((await getDoc(doc(song,'guitar','3'))).exists(),false);
+  assert.equal((await getDoc(solo)).exists(),false);
+  console.log('PASS: isolated private stems, exact chunk sizes, no double charge, eight-part cleanup');
 }finally{
   await deleteUser(owner);
   await deleteUser(guest);
@@ -137,7 +186,9 @@ try{
   await saveRows(a.db,uidA,id,[{id,value:example}]);
   assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
   await storeBacking(a.db,uidA,id,encoded(.5));
-  const audioRef=doc(privateRef,'backing','0');
+  const audioRef=doc(privateRef,'backing','0'),soloRef=doc(privateRef,'guitar','0');
+  await storeBacking(a.db,uidA,id,encoded(.5,1),'guitar');
+  await denied(read(doc(mod.db,soloRef.path)));
   await A.consent(id,true);
   await denied(read(doc(mod.db,audioRef.path)));
   await denied(read(doc(b.db,'users',uidA,'grants',id)));
@@ -180,6 +231,7 @@ try{
   assert.equal((await R.preview(first)).meta.title,form.title);
   await A.remove(id,false,'pending',original.version);
   assert.ok((await read(audioRef)).exists());
+  assert.ok((await read(soloRef)).exists());
   assert.equal(await mine(),undefined);
   assert.equal((await A.status(id)).granted,true);
   assert.equal((await A.status(id)).state,'private');
@@ -279,8 +331,10 @@ try{
   assert.deepEqual(await A.status(id),{state:'approved',reason:'',granted:false});
   await A.consent(id,true);
   assert.ok((await read(audioRef)).exists());
+  assert.ok((await read(soloRef)).exists());
   await A.remove(id,true);
   assert.equal((await read(audioRef)).exists(),false);
+  assert.equal((await read(soloRef)).exists(),false);
   assert.equal((await read(privateRef)).exists(),false);
   assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);

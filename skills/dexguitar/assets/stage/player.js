@@ -1371,22 +1371,32 @@ function loadPerformance(){
     if(value instanceof Blob&&value.type==='audio/wav')media.src=URL.createObjectURL(value);
     else if(typeof value==='string'&&value.startsWith('data:audio/wav;base64,'))media.src=value;
   }
+  // The original movie is optional. Offline HTML embeds data URLs and
+  // private lessons send WAV blobs. Both stems have the same gain and clock.
+  async function restoreMix(backing,guitar){
+    if(video.src||!band.src||!solo.src||combined.src)return;
+    const first=band.src,second=solo.src;
+    const read=async value=>value instanceof Blob?new Uint8Array(await value.arrayBuffer()):bytes64(value.split(',')[1]);
+    const [a,b]=await Promise.all([read(backing),read(guitar)]);
+    if(video.src||band.src!==first||solo.src!==second||combined.src||
+       a.byteLength!==b.byteLength||a.byteLength<=44||a.byteLength%4!==0)return;
+    const sum=new DataView(a.buffer,a.byteOffset,a.byteLength),other=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    if(sum.getUint32(24,true)!==other.getUint32(24,true))return;
+    for(let i=44;i<a.byteLength;i+=2){
+      sum.setInt16(i,clamp(sum.getInt16(i,true)+other.getInt16(i,true),-32768,32767),true);
+    }
+    setTrack(combined,new Blob([a],{type:'audio/wav'}));
+    updateMix();
+  }
   function setBacking(backing){
     const {blob,audio,guitar,bpm,manual,offset,click,level}=backing;
-    grid={bpm:manual?bpm:lessonTempo(bpm,sourceTempo),offset:offset||0,click:!!click,level:level??.6};
-    setTrack(band,blob||audio);setTrack(solo,guitar);
-    // Offline exports can contain both aligned stems without the original movie.
-    // Their common gain makes an exact mix possible up to PCM rounding.
-    if(!video.src&&band.src&&solo.src){
-      const a=bytes64(audio.split(',')[1]),b=bytes64(guitar.split(',')[1]);
-      if(a.byteLength===b.byteLength&&a.byteLength>44){
-        const sum=new DataView(a.buffer,a.byteOffset,a.byteLength),other=new DataView(b.buffer,b.byteOffset,b.byteLength);
-        for(let i=44;i+1<a.byteLength;i+=2){
-          sum.setInt16(i,clamp(sum.getInt16(i,true)+other.getInt16(i,true),-32768,32767),true);
-        }
-        setTrack(combined,new Blob([a],{type:'audio/wav'}));
-      }
+    // A delayed or retried guitar download must not restart a playing backing.
+    if(!band.src){
+      grid={bpm:manual?bpm:lessonTempo(bpm,sourceTempo),offset:offset||0,click:!!click,level:level??.6};
+      setTrack(band,blob||audio);
     }
+    if(!solo.src)setTrack(solo,guitar);
+    restoreMix(blob||audio,guitar).catch(()=>{}); // Individual stems remain usable.
     updateMix();
   }
   function setSource(file,backing,offset=0){
@@ -1426,10 +1436,12 @@ function loadPerformance(){
       // A private cloud backing can also arrive without a movie. Never
       // attach it to a different recording chosen manually in this iframe.
       const backing=e.data.backing;
-      const standalone=e.data.standalone===true&&!video.src&&!backing?.guitar;
-      if((!paired&&!standalone)||band.src||!(backing?.blob instanceof Blob))return;
+      const standalone=e.data.standalone===true&&!video.src;
+      if((!paired&&!standalone)||!(backing?.blob instanceof Blob))return;
+      const addingGuitar=!!band.src;
+      if(addingGuitar&&(solo.src||!(backing.guitar instanceof Blob)))return;
       setBacking(backing);
-      if(!recordingTouched)selectRecording(band);
+      if(!addingGuitar&&!recordingTouched)selectRecording(band);
       return;
     }
     if(e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;

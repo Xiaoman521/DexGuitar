@@ -87,7 +87,7 @@ export function agentDialog({acceptLesson,acceptTags,recovery}){
     p.result=result;
     $('agentTitle').textContent=t(p.tags?'Keywords ready':'Lesson ready');
     $('agentExplain').textContent=t(p.tags?'Check these suggestions before using them.':p.source?.hasBacking?
-      'Save the lesson and its backing to your private library. The original video and isolated guitar stay on this device.':
+      'Save the lesson, backing and isolated guitar to your private library. The video stays on this device.':
       'Check the lesson before saving it to your private library.');
     $('taskPreview').textContent=p.tags?result.join(' · '):result.lesson.title+' · '+result.lesson.duration.toFixed(1)+' s';
     $('agentModel').hidden=true;
@@ -110,7 +110,7 @@ export function agentDialog({acceptLesson,acceptTags,recovery}){
     $('agentExplain').textContent=waiting?t('Keep this tab open. If the browser asks, allow local network access on this computer.'):'';
     if(!waiting){
       $('agentReturn').textContent=p.source.hasBacking?
-        t('The backing will be saved with your private lesson.'):
+        t('Both audio tracks will be saved with your private lesson.'):
         t('Keep this tab open for progress and the finished lesson. Uses your Codex quota. Only a lesson you confirm is saved privately.');
     }
     const error=['expired','invalid','failed','unreadable'].includes(stage);
@@ -281,7 +281,7 @@ export function agentDialog({acceptLesson,acceptTags,recovery}){
       $('sourceName').textContent=source.file.name;
       $('sourceRange').textContent=spanLabel(range||{from:0,to:Math.round(source.duration*1000)})+
         ' · '+(source.file.size/1048576).toFixed(1)+' MiB'+(range?.units>1?' · '+range.units+' '+t('sections'):'')+
-        (source.hasBacking?' · '+t('Backing will sync with the lesson'):'');
+        (source.hasBacking?' · '+t('Backing and guitar will sync privately'):'');
       $('requestSummary').hidden=false;
       $('requestDetails').open=false;
       $('launch').textContent=t('Open in local Codex ↗');

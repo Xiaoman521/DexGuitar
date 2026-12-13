@@ -70,8 +70,8 @@ service cloud.firestore {
         && data.count is int && data.count >= 1 && data.count <= 360
         && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 400000;
     }
-    // A backing is immutable and belongs to one private lesson. The parent
-    // manifest, its exact chunks and the audio counter change atomically.
+    // Both immutable stems share a timeline and a constant packet size.
+    // The guitar may be attached later without rewriting an existing backing.
     function privateRow(uid,id) {
       return /databases/$(database)/documents/users/$(uid)/lessons/$(id);
     }
@@ -85,15 +85,31 @@ service cloud.firestore {
       let change=getAfter(audioUsage(uid)).data;
       return change.id==id && change.at==request.time;
     }
+    function addsStem(row) {
+      let before=get(row).data;
+      let after=getAfter(row).data;
+      return 'backing' in before
+        ? !('guitar' in before) && after.guitar.at==request.time
+        : after.backing.at==request.time;
+    }
+    // Check the guitar chunks here and the backing chunks on parent delete
+    // to keep each rules evaluation within its document access budget.
+    function removesStems(uid,id,row,amount) {
+      let data=get(row).data;
+      let size=data.backing.size;
+      return 'guitar' in data
+        ? amount==2*size && audioParts(uid,id,'guitar',size,false)
+        : amount==size;
+    }
     function validAudioCharge(uid,q) {
       let row=privateRow(uid,q.id);
       let old=audioBytes(uid);
       return q.keys().hasOnly(['id','at','bytes']) && q.id is string && !q.id.matches('.*/.*')
         && q.at==request.time && q.bytes is int && q.bytes>=0
         && (existsAfter(row)
-          ? !('backing' in get(row).data) && getAfter(row).data.backing.at==request.time
-            && q.bytes==old+getAfter(row).data.backing.size && q.bytes+capacity(previousUsage(uid))<=67108864
-          : q.bytes==old-get(row).data.backing.size);
+          ? addsStem(row) && q.bytes==old+getAfter(row).data.backing.size
+            && q.bytes+capacity(previousUsage(uid))<=67108864
+          : removesStems(uid,q.id,row,old-q.bytes));
     }
     match /users/{uid}/limits/audio {
       allow get: if owner(uid);
@@ -111,43 +127,59 @@ service cloud.firestore {
         && m.skip is int && m.skip>=0 && m.skip<960
         && m.size is int && m.size%240==0 && (m.size-240)*4<m.samples+m.skip && m.samples+m.skip<=m.size*4;
     }
-    function audioParts(uid,id,size,present) {
-      return existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/backing/0)==present
-        && (size<=912000 || existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/backing/1)==present)
-        && (size<=1824000 || existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/backing/2)==present)
-        && (size<=2736000 || existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/backing/3)==present);
+    function audioParts(uid,id,stem,size,present) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/$(stem)/0)==present
+        && (size<=912000 || existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/$(stem)/1)==present)
+        && (size<=1824000 || existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/$(stem)/2)==present)
+        && (size<=2736000 || existsAfter(/databases/$(database)/documents/users/$(uid)/lessons/$(id)/$(stem)/3)==present);
+    }
+    // Internal song sections cannot be posted or granted separately. Checking
+    // two unrelated documents per section would block deleting long songs.
+    function songSection(id) {
+      return id.matches('song[12]-[a-zA-Z0-9]{20}-[0-9n_-]+-[0-9]{1,3}');
     }
     match /users/{uid}/lessons/{lessonId} {
       allow get: if owner(uid);
       allow delete: if owner(uid)
         && (!('backing' in resource.data) || (audioMetered(uid,lessonId)
-          && audioParts(uid,lessonId,resource.data.backing.size,false)))
-        && !existsAfter(/databases/$(database)/documents/users/$(uid)/grants/$(lessonId))
-        && !existsAfter(/databases/$(database)/documents/owners/$(lessonId));
+          && audioParts(uid,lessonId,'backing',resource.data.backing.size,false)))
+        && (songSection(lessonId) || (
+          !existsAfter(/databases/$(database)/documents/users/$(uid)/grants/$(lessonId))
+          && !existsAfter(/databases/$(database)/documents/owners/$(lessonId))));
       allow list: if owner(uid) && request.query.limit <= 20;
       allow create: if owner(uid) && valid(request.resource.data) && charged(uid,lessonId,false);
-      allow update: if owner(uid) && !('backing' in resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['backing'])
-        && validAudio(request.resource.data.backing,lessonId) && audioMetered(uid,lessonId)
-        && audioParts(uid,lessonId,request.resource.data.backing.size,true);
-      match /backing/{index} {
+      function attachBacking(data) {
+        return !('backing' in resource.data) && data.diff(resource.data).affectedKeys().hasOnly(['backing'])
+          && validAudio(data.backing,lessonId)
+          && audioParts(uid,lessonId,'backing',data.backing.size,true);
+      }
+      function attachGuitar(data) {
+        return 'backing' in resource.data && !('guitar' in resource.data)
+          && data.diff(resource.data).affectedKeys().hasOnly(['guitar'])
+          && data.guitar.keys().hasOnly(['hash','at']) && data.guitar.at==request.time
+          && data.guitar.hash is string && data.guitar.hash.matches('[a-f0-9]{64}')
+          && audioParts(uid,lessonId,'guitar',resource.data.backing.size,true);
+      }
+      allow update: if owner(uid) && (attachBacking(request.resource.data) || attachGuitar(request.resource.data))
+        && audioMetered(uid,lessonId);
+      match /{stem}/{index} {
         function validPart() {
-          let m=getAfter(privateRow(uid,lessonId)).data.backing;
-          let remaining=m.size-int(index)*912000;
-          return m.at==request.time && remaining>0 && request.resource.data.keys().hasOnly(['audio'])
+          let data=getAfter(privateRow(uid,lessonId)).data;
+          let remaining=data.backing.size-int(index)*912000;
+          return data[stem].at==request.time && remaining>0 && request.resource.data.keys().hasOnly(['audio'])
             && request.resource.data.audio is bytes
             && request.resource.data.audio.size()==(remaining>912000?912000:remaining);
         }
-        allow get: if owner(uid);
-        allow create: if owner(uid) && index in ['0','1','2','3'] && validPart();
-        allow delete: if owner(uid) && !existsAfter(privateRow(uid,lessonId));
+        allow get: if owner(uid) && stem in ['backing','guitar'];
+        allow create: if owner(uid) && stem in ['backing','guitar'] && index in ['0','1','2','3'] && validPart();
+        allow delete: if owner(uid) && stem in ['backing','guitar'] && !existsAfter(privateRow(uid,lessonId));
       }
     }
     // A grant always refers to a private, immutable lesson. No copy is created.
     match /users/{uid}/grants/{id} {
       allow get, delete: if owner(uid);
       allow list: if owner(uid) && request.query.limit <= 20;
-      allow create: if owner(uid) && exists(/databases/$(database)/documents/users/$(uid)/lessons/$(id))
+      allow create: if owner(uid) && !songSection(id) && exists(/databases/$(database)/documents/users/$(uid)/lessons/$(id))
         && request.resource.data.keys().hasOnly(['policy','purpose','granted'])
         && request.resource.data.policy == 'research-v1'
         && request.resource.data.purpose == 'guitar-fingering-training-evaluation'
