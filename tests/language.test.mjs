@@ -8,7 +8,10 @@ test('the chosen language applies to authentication, error states and the player
     try{
       Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>lang}});
       const {t}=await import('../studio/i18n.js?locale='+lang);
-      for(const source of ['Continue with Google','Continue with GitHub','Create account','Sign in','Check your email and password.',
+      for(const source of ['Continue with Google','Continue with GitHub','Create account','Sign in','Download','Download app ↓',
+        'Select GPT-6.3-Astra in Codex. We recommend a reasoning effort of xhigh or higher.',
+        'In Codex, select GPT-6.3-Astra and attach your video. We recommend a reasoning effort of xhigh or higher.',
+        'Check your email and password.',
         'Library · The cloud service is offline. Please retry.','Save failed. Your session expired. Sign in again. Export your lesson before leaving.',
         'Edit note 3','12 notes','MuJoCo · 4/5 fretted contacts · 3/4 pick releases','Saved to cloud']){
         assert.equal(/[\u4e00-\u9fff]/.test(t(source)),lang==='zh',source);

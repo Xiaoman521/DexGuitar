@@ -20,6 +20,7 @@ export function agentDialog({acceptLesson,acceptTags}){
     pending=null;
     $('taskPreview').textContent='';
     $('acceptResult').hidden=true;
+    $('agentModel').hidden=false;
     $('agentActions').hidden=false;
     $('toggleSetup').hidden=false;
     $('launch').removeAttribute('href');
@@ -39,6 +40,7 @@ export function agentDialog({acceptLesson,acceptTags}){
     $('agentTitle').textContent=t(p.tags?'Keywords ready':'Lesson ready');
     $('agentExplain').textContent=t(p.tags?'Check these suggestions before using them.':'Check the lesson before saving it to your private library.');
     $('taskPreview').textContent=p.tags?result.join(' · '):result.lesson.title+' · '+result.lesson.duration.toFixed(1)+' s';
+    $('agentModel').hidden=true;
     $('agentActions').hidden=true;
     $('toggleSetup').hidden=true;
     $('acceptResult').textContent=t(p.tags?'Use keywords':'Save to private library');
@@ -124,7 +126,7 @@ export function agentDialog({acceptLesson,acceptTags}){
     pending={summary,tags,setup,prompt};
     if(setup){
       $('agentTitle').textContent=t('Set up DexGuitar');
-      $('agentExplain').textContent=t('Send this once to Astra on this computer.');
+      $('agentExplain').textContent=t('Send this sentence once to install DexGuitar.');
       $('agentReturn').textContent=t('After setup, start a fresh local chat and attach your video.');
     }else if(tags){
       $('agentTitle').textContent=t('Generate keywords');

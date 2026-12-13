@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c100f">
+<meta name="referrer" content="no-referrer">
+<title>Download DexGuitar</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/download/download.css">
+<script>
+  const requested=new URLSearchParams(location.search).get('lang');
+  const defaultLang=/^zh/i.test(navigator.language)?'zh':'en';
+  let saved;
+  try{saved=localStorage.getItem('dexguitar-language')}catch{}
+  const initial=['zh','en'].includes(requested)?requested:saved||defaultLang;
+  document.documentElement.lang=initial==='zh'?'zh-CN':'en';
+</script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="apple" viewBox="0 0 32 32">
+    <path d="M17 8.1c-.3-3.4 2.8-6.4 6.2-6.8.1 3.2-2.6 6.5-6.2 6.8ZM27.3 11c-4.2 2.6-4.2 8.5.9 10.8-.6 2.1-1.5 3.8-2.8 5.6-3.6 5.1-5.1 1.7-9.2 1.7-3.8 0-5.4 3.5-9.1-1.8C3 21.6.9 12.3 7.7 9c3.5-1.8 6.6.6 8.6.6 2.1 0 7.1-3.9 11 1.4Z"/>
+  </symbol>
+  <symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.3 2"/>
+  </symbol>
+  <symbol id="signal" viewBox="0 0 276 72">
+    <path d="M2 34v4m9-6v8m9-12v16m9-13v10m9-8v6m9-10v14m9-21v28m9-19v10m9-5v1m9-7v12m9-19v26m9-11v1m9-17v28m9-32v36m9-23v10m9-8v6m9-13v20m9-32v44m9-28v12m9-9v6m9-24v42m9-54v66m9-51v36m9-30v24m9-18v12m9-9v6m9-14v22m9-31v40m9-25v10m9-7v4m9-10v16m9-10v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<header>
+  <a class="brand" href="/"><img src="/mark.svg" alt="" width="32" height="32">DexGuitar</a>
+  <a class="studio" href="/" data-zh="打开练习室 ↗">Open Studio ↗</a>
+  <select id="language" aria-label="Language / 语言"><option value="en">English</option><option value="zh">简体中文</option></select>
+</header>
+<main>
+  <div class="art" aria-hidden="true">
+    <svg><use href="#signal"/></svg>
+    <img src="/download/dexguitar.png" alt="" width="1402" height="1122" fetchpriority="high">
+    <svg><use href="#signal"/></svg>
+  </div>
+  <a class="version" href="https://github.com/Xiaoman521/DexGuitar/releases/tag/v__VERSION__">v__VERSION__ · BETA ↗</a>
+  <h1 data-zh="下载 DexGuitar">Download DexGuitar</h1>
+  <p class="advice">
+    <span lang="zh-CN">在 Codex 中选择 <strong>GPT-6.3-Astra</strong>，建议将推理强度设为 <strong>xhigh</strong> 或更高。</span>
+    <span lang="en">Select <strong>GPT-6.3-Astra</strong> in Codex. We recommend a reasoning effort of <strong>xhigh</strong> or higher.</span>
+  </p>
+  <section aria-label="Platforms / 选择平台">
+    <article class="available">
+      <div class="platform">
+        <svg class="icon" aria-hidden="true"><use href="#apple"/></svg>
+        <div><h2>macOS</h2><p>Apple Silicon · macOS 14+</p></div>
+      </div>
+      <a class="action" href="https://github.com/Xiaoman521/DexGuitar/releases/download/v__VERSION__/DexGuitar-macOS-arm64.dmg" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span data-zh="下载 .dmg">Download .dmg</span>
+      </a>
+    </article>
+    <article>
+      <div class="platform">
+        <svg class="icon" aria-hidden="true"><use href="#apple"/></svg>
+        <div><h2>macOS</h2><p>Intel</p></div>
+      </div>
+      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+    </article>
+    <article>
+      <div class="platform">
+        <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h12v12H3zM17 3h12v12H17zM3 17h12v12H3zM17 17h12v12H17z"/></svg>
+        <div><h2>Windows</h2><p data-zh="桌面应用">Desktop app</p></div>
+      </div>
+      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+    </article>
+    <article>
+      <div class="platform">
+        <svg class="icon" viewBox="0 0 32 32" aria-hidden="true">
+          <path fill-rule="evenodd" d="M16 1c-5 0-6.5 4.6-6.5 9.5C9.5 14 4 17.7 4 23l3-1c0-6 5-8 5-11a2 3 0 1 1 3.7-1h.6A2 3 0 1 1 20 11c0 3 5 5 5 11l3 1c0-5.3-5.5-9-5.5-12.5C22.5 5.6 21 1 16 1Zm0 8.5 4 2.5-4 2-4-2Zm-9 13c-2 1-4 2-4 5l7 2.5c2 .7 3.1.1 3.5-1l5 0c.4 1.1 1.5 1.7 3.5 1l7-2.5c0-3-2-4-4-5-2.5-1.1-4 2.2-5.5 4a12 12 0 0 1-7 0c-1.5-1.8-3-5.1-5.5-4Z"/>
+        </svg>
+        <div><h2>Linux</h2><p data-zh="桌面应用">Desktop app</p></div>
+      </div>
+      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+    </article>
+    <article>
+      <div class="platform">
+        <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M1 24a15 15 0 0 1 30 0Zm8-7.5a1.5 1.5 0 1 0 .01 3 1.5 1.5 0 1 0-.01-3Zm14 0a1.5 1.5 0 1 0 .01 3 1.5 1.5 0 1 0-.01-3Z"/><path d="m6 5 4 7m16-7-4 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div><h2>Android</h2><p data-zh="移动应用">Mobile app</p></div>
+      </div>
+      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+    </article>
+    <article>
+      <div class="platform">
+        <svg class="icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="7" y="2" width="18" height="28" rx="4"/><path d="M14 6h4m-4 20h4"/></svg>
+        <div><h2>iOS</h2><p data-zh="移动应用">Mobile app</p></div>
+      </div>
+      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+    </article>
+  </section>
+  <p class="note" data-zh="Mac 测试版使用本地签名，尚未通过 Apple 公证。macOS 可能会阻止应用打开。">The Mac beta is signed locally and has not been notarized by Apple. macOS may block it from opening.</p>
+  <p class="web"><span data-zh="其他平台也可以直接在浏览器中练习。">You can also practice in your browser.</span> <a href="/" data-zh="打开网页版 →">Open web app →</a></p>
+</main>
+<script>
+  const language=document.querySelector('#language');
+  const labels=document.querySelectorAll('[data-zh]');
+  for(const el of labels)el.dataset.en=el.textContent;
+  function translate(lang){
+    language.value=lang;
+    document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+    for(const el of labels)el.textContent=el.dataset[lang];
+    document.title=document.querySelector('h1').textContent;
+  }
+  translate(document.documentElement.lang==='zh-CN'?'zh':'en');
+  language.onchange=()=>{
+    translate(language.value);
+    try{localStorage.setItem('dexguitar-language',language.value)}catch{}
+    history.replaceState(null,'','?lang='+language.value);
+  };
+</script>
+</body>
+</html>

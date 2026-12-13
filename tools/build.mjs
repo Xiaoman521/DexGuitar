@@ -11,6 +11,12 @@ await mkdir('dist/python',{recursive:true});
 const runtime='runtime/'+JSON.parse(await readFile('node_modules/pyodide/package.json','utf8')).version+'/';
 await mkdir('dist/'+runtime,{recursive:true});
 await mkdir('dist/player',{recursive:true});
+await mkdir('dist/download',{recursive:true});
+const {version}=JSON.parse(await readFile('package.json','utf8'));
+const downloads=await readFile('studio/download.html','utf8');
+await writeFile('dist/download/index.html',downloads.replaceAll('__VERSION__',version));
+await copyFile('studio/download.css','dist/download/download.css');
+await copyFile('docs/dexguitar.png','dist/download/dexguitar.png');
 await packHand();
 await stageTemplate();
 for (const name of ['index.html','return.html','pick.svg','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])

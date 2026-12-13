@@ -1,8 +1,8 @@
 # DexGuitar · 中文快速开始
 
-[中文主页与完整教程](README.md) · [English](README.en.md) · [打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community)
+[中文主页与完整教程](README.md) · [English](README.en.md) · [打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community) · [下载应用](https://dexguitar-b75da6e13d.web.app/download/?lang=zh)
 
-安装和制作教程时，请在 Codex 中选择 **GPT-6.3-Astra**。首次使用时，在本地对话中发送下面这句话。
+安装和制作教程时，请在 Codex 中选择 **GPT-6.3-Astra**，建议将推理强度设为 **xhigh** 或更高。首次使用时，在本地对话中发送下面这句话。
 
 ```text
 请安装或更新 https://github.com/Xiaoman521/DexGuitar 的最新正式版，配好依赖并测试示例。

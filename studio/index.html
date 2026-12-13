@@ -16,6 +16,10 @@
     <button id="returnStudio">Studio</button><button id="browse">Community</button>
   </nav>
   <div class="right">
+    <a id="downloadLink" href="./download/" target="_blank" rel="noopener" aria-label="Download DexGuitar / 下载应用">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      <span>Download</span>
+    </a>
     <select id="language" aria-label="Language / 语言"><option value="en">English</option><option value="zh">简体中文</option></select>
     <small id="environment" hidden>Local test</small>
     <a href="https://github.com/Xiaoman521/DexGuitar" rel="noopener noreferrer" target="_blank">Source ↗</a>
@@ -48,6 +52,7 @@
         <canvas id="tabScore" role="img"></canvas>
       </div>
     </div>
+    <p class="modelAdvice">Select GPT-6.3-Astra in Codex. We recommend a reasoning effort of xhigh or higher.</p>
   </div>
   <section class="panel auth">
     <div class="eyebrow">Your workspace</div>
@@ -93,7 +98,7 @@
       <button id="videoStart" class="primary" disabled>Generate with my Astra ↗</button>
       <p id="movieHelp"></p>
       <div class="actions">
-        <a id="getMac" hidden href="https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-macOS-arm64.dmg" rel="noopener">Download for Mac ↓</a>
+        <a id="getMac" hidden href="./download/" target="_blank" rel="noopener">Download app ↓</a>
         <button class="text" id="skillHelp" hidden>Set up DexGuitar</button>
       </div>
     </section>
@@ -216,6 +221,7 @@
 </main>
 <dialog id="agent" class="sheet">
   <div class="lined"><h2 id="agentTitle"></h2><button class="text" data-dismiss>Close</button></div>
+  <p id="agentModel">Select GPT-6.3-Astra in Codex. We recommend a reasoning effort of xhigh or higher.</p>
   <p id="agentExplain"></p>
   <p id="taskPreview" dir="auto"></p>
   <div class="actions" id="agentActions">

@@ -10,7 +10,7 @@
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
 
-**[打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community) · [设计理念](#设计理念) · [试弹示例](#先试试这六秒) · [下载应用](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [使用文档](#开发与文档) · [English](README.en.md)**
+**[打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community) · [设计理念](#设计理念) · [试弹示例](#先试试这六秒) · [下载应用](https://dexguitar-b75da6e13d.web.app/download/?lang=zh) · [使用文档](#开发与文档) · [English](README.en.md)**
 
 </div>
 
@@ -18,7 +18,7 @@
 
 把吉他视频变成可旋转、可慢放的 **3D 互动教程**。
 
-安装和制作教程时，请在 Codex 中选择 **GPT-6.3-Astra**。首次使用时，在本地对话中发送下面这句话。
+安装和制作教程时，请在 Codex 中选择 **GPT-6.3-Astra**，建议将推理强度设为 **xhigh** 或更高。首次使用时，在本地对话中发送下面这句话。
 
 ```text
 请安装或更新 https://github.com/Xiaoman521/DexGuitar 的最新正式版，配好依赖并测试示例。
@@ -72,7 +72,7 @@ DexGuitar 把这些线索整理成按时间排列的演奏事件，再用 MuJoCo
 | --- | --- |
 | **Astra 对话** | 直接发送视频和上面的短句。保留 HTML 离线练习，保存 `.dglesson` 以便日后导入。 |
 | **[网页练习室](https://dexguitar-b75da6e13d.web.app/)** | 用 Google、GitHub 或邮箱登录，点「在 Codex 中继续」。在对话里附上视频，保留原标签页，收到教程后确认「存入私人曲库」。 |
-| **[Mac 测试版 ↓](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-macOS-arm64.dmg)** | 把视频拖进应用，点「用我的 Astra 生成」。每次确认会使用当前 Codex 账号发起一次模型任务。 |
+| **[Mac 测试版](https://dexguitar-b75da6e13d.web.app/download/?lang=zh)** | 把视频拖进应用，点「用我的 Astra 生成」。每次确认会使用当前 Codex 账号发起一次模型任务。 |
 
 拍摄时尽量让指板和双手都在画面里，保留吉他原声。每个乐句最长 30 秒，支持标准调弦、22 品、最多 180 个演奏事件和四音同时起奏。仿真展示的是可练习的指法，实际指法请对照原片核实。
 

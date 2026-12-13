@@ -10,7 +10,7 @@
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
 
-**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Community](https://dexguitar-b75da6e13d.web.app/#community) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [Docs](#development) · [简体中文](README.md)**
+**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Community](https://dexguitar-b75da6e13d.web.app/#community) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://dexguitar-b75da6e13d.web.app/download/?lang=en) · [Docs](#development) · [简体中文](README.md)**
 
 </div>
 
@@ -18,7 +18,7 @@
 
 Turn a guitar clip into a **3D lesson** you can rotate and slow down.
 
-Select **GPT-6.3-Astra** in Codex for both setup and lesson creation. To install, send this line in a local chat.
+Select **GPT-6.3-Astra** in Codex for both setup and lesson creation. We recommend setting reasoning effort to **xhigh** or higher. To install, send this line in a local chat.
 
 ```text
 Install the latest release of https://github.com/Xiaoman521/DexGuitar and test the demo.
@@ -72,7 +72,7 @@ Click the **7** on the high E string in the TAB and choose **0.5×**. Hold fret 
 | --- | --- |
 | **Astra chat** | Attach the clip and send the short request above. Keep the HTML for offline practice and the `.dglesson` for importing later. |
 | **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose **Continue in Codex** and attach your video in chat. Keep Studio open, check the returned lesson and choose **Save to private library**. |
-| **[Mac beta ↓](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-macOS-arm64.dmg)** | Drop a clip into the app and choose **Generate with my Astra**. Each confirmation starts one model task under your Codex account. |
+| **[Mac beta](https://dexguitar-b75da6e13d.web.app/download/?lang=en)** | Drop a clip into the app and choose **Generate with my Astra**. Each confirmation starts one model task under your Codex account. |
 
 Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, four simultaneous notes, 180 events and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
 

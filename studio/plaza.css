@@ -12,6 +12,17 @@ body:not(:has(#viewer:not([hidden]))){
 }
 header{padding-block:17px;gap:clamp(16px,3.6vw,60px)}
 header .right{margin-left:auto}
+header .right #downloadLink{display:inline-flex;align-items:center;gap:6px;min-height:32px;color:var(--lime);font-weight:600;white-space:nowrap}
+#downloadLink:hover span{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:460px){
+  header:has(nav:not([hidden])) #downloadLink span{display:none}
+  #downloadLink{justify-content:center;min-width:30px}
+}
+@media(max-width:360px){
+  #downloadLink span{display:none}
+  header:has(nav:not([hidden])) .brand{font-size:15px;gap:4px}
+  header:has(nav:not([hidden])) .brand img{width:22px;height:22px}
+}
 header .brand img{border-radius:8px}
 header:has(nav:not([hidden])) .brand span{display:none}
 #mainNav{display:flex;align-items:center;gap:clamp(15px,2.4vw,36px)}
@@ -233,7 +244,7 @@ html[lang^=zh] .heroCopy h1{font-size:clamp(32px,2.8vw,43px);letter-spacing:.02e
   #glassPick{height:79%}
   #plaza{padding-top:17px}
   .heroCopy p{font-size:14px;max-width:44vw}
-  header:has(#mainNav:not([hidden])) .right a{display:none}
+  header:has(#mainNav:not([hidden])) .right a:not(#downloadLink){display:none}
 }
 @media(max-width:720px){
   header{gap:10px;padding-block:14px}

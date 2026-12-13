@@ -63,7 +63,7 @@ dialog .lined:last-child{margin-top:16px}.bar{padding:16px 0}.bar .right{margin-
 #lesson{border:1px solid #343932;border-radius:16px;width:100%;height:calc(100dvh - 170px);min-height:680px;display:block;background:#101214}
 #emailUser{max-width:225px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:950px){.workspace{grid-template-columns:1fr}.welcome{gap:24px;grid-template-columns:1fr 1fr;padding:60px 0 0}.right #emailUser{display:none}body{padding:0 22px}.library{min-width:0}.composer{min-width:0}}
-@media(max-width:720px){body{padding:0 14px}header{padding:15px 0}.brand{font-size:18px;gap:7px}.brand span,header .right a{display:none}
+@media(max-width:720px){body{padding:0 14px}header{padding:15px 0}.brand{font-size:18px;gap:7px}.brand span,header .right a:not(#downloadLink){display:none}
 header .right{gap:9px}.welcome{display:flex;flex-direction:column;padding-top:28px;gap:20px}.hero{width:100%;max-width:475px}.hero h1{font-size:38px;margin:12px 0}.auth{padding:23px}
 .auth h2{font-size:26px;margin:8px 0 16px}.auth form{gap:14px}.fields{grid-template-columns:1fr 1.5fr;gap:10px;margin:14px 0}
 .fields label:first-child{grid-column:1/-1}.composer,.library{padding:17px}.intro{padding:24px 0 18px}.lined h2{font-size:21px}
@@ -145,6 +145,8 @@ html[lang^=zh] h1,html[lang^=zh] h2{letter-spacing:0;line-height:1.2}
 .sheet label.check{align-items:start;line-height:1.6;display:flex;gap:10px;margin:15px 0}
 .sheet label.check input{flex:none;margin:2px 0 0}
 #agent{max-width:500px}
+.modelAdvice{margin:14px 0 0;font-size:13px;line-height:1.65;text-wrap:pretty}
+#agentModel{text-wrap:balance;margin:18px 0 0;padding:11px 14px;border-left:2px solid var(--lime);background:#bef5700a;color:var(--ink);font-size:14px;line-height:1.6}
 #agentExplain{margin:18px 0 12px}
 #taskPreview{padding:16px 18px;user-select:all;overflow-wrap:anywhere;color:var(--ink);
   background:#101613;border-radius:10px;font-size:16px;line-height:1.55}
