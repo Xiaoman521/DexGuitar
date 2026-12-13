@@ -186,7 +186,7 @@ const studio=async(...args)=>{
         await frame.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached',timeout:900000});
       }
       await page.waitForSelector('#trackSync[data-state="synced"]',{timeout:90000});
-      assert.equal(commits,2);
+      assert.equal(commits,3);
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
       assert.equal(workers,1);
       assert.ok(await page.isHidden('#viewerBacking'));
@@ -256,16 +256,37 @@ const studio=async(...args)=>{
       fresh.on('pageerror',err=>errors.push(err.message));
       const separation=[];
       fresh.on('request',r=>{if(r.url().includes('/separation/'))separation.push(r.url())});
+      await fresh.addInitScript(()=>{
+        const create=URL.createObjectURL.bind(URL);
+        globalThis.mediaBlobs=new Map();
+        URL.createObjectURL=blob=>{
+          const url=create(blob);
+          if(blob.type==='audio/wav')mediaBlobs.set(url,blob);
+          return url;
+        };
+      });
       await fresh.goto(root);
       await fresh.fill('#email',email);await fresh.fill('#password',password);await fresh.click('#authSubmit');
       await fresh.click('#lessons .open');
       await fresh.waitForSelector('#trackSync[data-state="synced"]');
-      assert.ok(await fresh.isHidden('#clipExport')&&await fresh.isHidden('#guitarExport'));
+      assert.ok(await fresh.isHidden('#clipExport')&&await fresh.isVisible('#guitarExport'));
+      assert.ok(!await fresh.isChecked('#embedGuitar'));
       assert.ok(await fresh.isChecked('#embedBacking'));
       const restored=fresh.frameLocator('#lesson');
       await restored.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached'});
       assert.equal(await restored.locator('#recording').inputValue(),'backing');
-      for(const name of ['mix','guitar'])assert.ok(await restored.locator('#recording option[value="'+name+'"]').evaluate(o=>o.disabled));
+      for(const name of ['mix','guitar'])await restored.locator('#recording option[value="'+name+'"]:enabled').waitFor({state:'attached'});
+      const audioCheck=await restored.locator('body').evaluate(async()=>{
+        const [a,b,m]=await Promise.all([band,solo,combined].map(async media=>
+          new Int16Array(await mediaBlobs.get(media.src).arrayBuffer(),44)));
+        let different=false,valid=a.length===b.length&&a.length===m.length;
+        for(let i=0;i<a.length;i++){
+          if(a[i]!==b[i])different=true;
+          if(m[i]!==Math.min(32767,Math.max(-32768,a[i]+b[i])))valid=false;
+        }
+        return valid&&different&&!video.src;
+      });
+      assert.ok(audioCheck,'restored mix matches both individual stems sample by sample without a video');
       await restored.locator('#play').click();
       const state=await restored.locator('body').evaluate(async()=>{
         for(let i=0;i<100&&!(band.currentTime>.1);i++)await new Promise(r=>setTimeout(r,50));
@@ -275,6 +296,20 @@ const studio=async(...args)=>{
       assert.ok(Math.abs(state.duration-(multi?60:6))<.01);
       assert.equal(state.grid.offset,track.offset);
       if(!late)assert.equal(state.grid.bpm,91);
+      await restored.locator('#synthMode').click();
+      for(const name of ['guitar','mix','backing']){
+        await restored.locator('#recording').selectOption(name);
+        assert.ok(await restored.locator('body').evaluate(async(_,name)=>{
+          const target={guitar:solo,mix:combined,backing:band}[name];
+          for(let i=0;i<120;i++){
+            if(playing&&voice&&synthOn&&sourceAudio===target&&!target.paused&&!target.muted)return true;
+            await new Promise(r=>setTimeout(r,25));
+          }
+          return false;
+        },name));
+      }
+      await restored.locator('#synthMode').click();
+      await restored.locator('#play').click();
       assert.deepEqual(separation,[]);
       if(late){
         // A lesson imported without a movie is equivalent to an older saved
@@ -285,9 +320,13 @@ const studio=async(...args)=>{
         await fresh.waitForSelector('#addBacking');
         await fresh.setInputFiles('#privateBacking',work+'/plain.html');
         await fresh.waitForSelector('#trackSync[data-state="invalid"]');
-        let lost=0,downloads=0;
+        let lost=0,downloads=0,soloWrites=0,soloDownloads=0;
         await fresh.route('**/*:commit*',async route=>{
           const request=route.request();
+          if(request.postData()?.includes('/guitar/0')&&++soloWrites===1){
+            await route.fulfill({status:403,json:{error:{code:403,status:'PERMISSION_DENIED',message:'Simulated failure'}}});
+            return;
+          }
           if(request.postData()?.includes('/backing/0')){
             lost++;
             if(lost===1){
@@ -301,15 +340,18 @@ const studio=async(...args)=>{
           }
           await route.continue();
         });
-        await fresh.setInputFiles('#privateBacking',work+'/stems.html');
+        await fresh.setInputFiles('#privateBacking',work+'/with-band.html');
         await fresh.waitForSelector('#trackSync[data-state="failed"]');
         assert.equal(lost,1);
         await fresh.click('#trackRetry');
-        await fresh.waitForSelector('#trackSync[data-state="synced"]');
+        await fresh.waitForSelector('#trackSync[data-state="backingOnly"]');
         assert.equal(lost,2);
         await fresh.click('#back');
         await fresh.waitForFunction(()=>document.querySelectorAll('#lessons .open').length===2);
         await fresh.route('**/*:batchGet*',async route=>{
+          if(!soloDownloads&&route.request().postData()?.includes('/guitar/0')){
+            soloDownloads++;await route.abort('failed');return;
+          }
           if(!downloads&&route.request().postData()?.includes('/backing/0')){
             downloads++;await route.abort('failed');return;
           }
@@ -318,16 +360,40 @@ const studio=async(...args)=>{
         await fresh.locator('#lessons .open').first().click();
         await fresh.waitForSelector('#trackSync[data-state="unavailable"]');
         await fresh.click('#trackRetry');
-        await fresh.waitForSelector('#trackSync[data-state="synced"]');
+        await fresh.waitForSelector('#trackSync[data-state="backingOnly"]');
         await restored.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached'});
         assert.ok(await restored.locator('#recording option[value="guitar"]').evaluate(o=>o.disabled));
+        await fresh.setInputFiles('#privateGuitar',work+'/with-band.html');
+        await fresh.waitForSelector('#trackSync[data-state="invalidGuitar"]');
+        await fresh.setInputFiles('#privateGuitar',work+'/stems.html');
+        await fresh.waitForSelector('#trackSync[data-state="guitarFailed"]');
+        await fresh.click('#trackRetry');
+        await fresh.waitForSelector('#trackSync[data-state="synced"]');
+        assert.equal(lost,2,'adding a guitar must not rewrite the backing');
+        assert.equal(soloWrites,2);
+        await restored.locator('#recording option[value="mix"]:enabled').waitFor({state:'attached'});
+        await fresh.click('#back');
+        await fresh.locator('#lessons .open').first().click();
+        await fresh.waitForSelector('#trackSync[data-state="guitarUnavailable"]');
+        await restored.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached'});
+        await fresh.click('#trackRetry');
+        await fresh.waitForSelector('#trackSync[data-state="synced"]');
+        await restored.locator('#recording option[value="guitar"]:enabled').waitFor({state:'attached'});
+        await restored.locator('#recording option[value="mix"]:enabled').waitFor({state:'attached'});
         await fresh.click('#back');
         await fresh.locator('#lessons .trash').first().click();
         await fresh.waitForFunction(()=>document.querySelectorAll('#lessons .open').length===1);
         console.log('PASS: older lesson, interrupted upload and download, retry and deletion');
       }
+      if(multi){
+        fresh.on('dialog',d=>d.accept());
+        await fresh.click('#back');
+        await fresh.locator('#lessons .trash').first().click();
+        await fresh.waitForFunction(()=>document.querySelectorAll('#lessons .open').length===0);
+        console.log('PASS: delete a multi-section lesson with both tracks');
+      }
       await fresh.close();
-      console.log('PASS: new session restores and plays only private backing, with beat grid',state);
+      console.log('PASS: new session plays both private stems and their mix, with beat grid',state);
     }
     steps??=await page.evaluate(()=>steps);
     assert.ok(steps.some(s=>/[1-9]\d?%/.test(s)));

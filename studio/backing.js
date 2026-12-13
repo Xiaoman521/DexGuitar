@@ -150,7 +150,7 @@ export function backingPlayer($,video){
     $('backingControls').hidden=false;
     if(resume)play();
   }
-  // Only the aligned backing and beat grid are synced with a confirmed private lesson.
+  // Both aligned stems and the beat grid sync only when a private lesson is saved.
   function snapshot(forRecovery=false){
     return result&&{blob:result.blob,guitar:result.guitar,recording:master===guitar?'guitar':master===video?'mix':'backing',bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
       ...(forRecovery?{loop,start,end,speed:$('bandRate').value}:{}),
