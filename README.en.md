@@ -16,7 +16,9 @@
 
 ## Set up with Astra
 
-Turn a guitar clip into a **3D lesson** you can rotate and slow down. To install, copy this line into a local **Astra** chat in Codex.
+Turn a guitar clip into a **3D lesson** you can rotate and slow down.
+
+Select **GPT-6.3-Astra** in Codex for both setup and lesson creation. To install, send this line in a local chat.
 
 ```text
 Install the latest release of https://github.com/Xiaoman521/DexGuitar and test the demo.
