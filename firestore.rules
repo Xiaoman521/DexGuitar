@@ -102,6 +102,8 @@ service cloud.firestore {
     // Private, immutable ownership. A decision cannot change the author.
     match /owners/{id} {
       allow get: if signedIn() && (!exists(binding(id)) || resource.data.uid == request.auth.uid);
+      // A bounded query must constrain uid to the signed-in author.
+      allow list: if signedIn() && resource.data.uid == request.auth.uid && request.query.limit <= 20;
       allow create: if validSubmission(id,request.resource.data);
       allow update: if (resource.data.uid == request.auth.uid && resource.data.state == 'rejected'
         && validSubmission(id,request.resource.data)) || validDecision(id,request.resource.data);
@@ -110,7 +112,8 @@ service cloud.firestore {
         && !existsAfter(performance(id)) && !existsAfter(video(id));
     }
     match /submissions/{id} {
-      allow get: if reviewer();
+      allow get: if (signedIn() && exists(binding(id)) && get(binding(id)).data.uid == request.auth.uid
+        && get(binding(id)).data.state == 'pending') || reviewer();
       allow list: if reviewer() && request.query.limit <= 20;
       allow create: if submits(id) && validPost(request.resource.data)
         && existsAfter(performance(id)) && request.resource.data.clip == existsAfter(video(id));

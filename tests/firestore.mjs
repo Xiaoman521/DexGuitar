@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {initializeApp} from 'firebase/app';
 import {initializeAuth, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser} from 'firebase/auth';
 import {getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, deleteDoc,
-  getDocs, collection, query, limit, serverTimestamp, writeBatch, Bytes} from 'firebase/firestore/lite';
+  getDocs, collection, query, where, limit, serverTimestamp, writeBatch, Bytes} from 'firebase/firestore/lite';
 
 function setup(){
   const app=initializeApp({projectId:'demo-dexguitar',appId:'1:123:web:test',apiKey:'demo-key'},randomUUID());
@@ -90,6 +90,20 @@ try{
   await denied(getDoc(doc(mod.db,'users',uidA,'lessons',id)));
   await A.submit(id,sample,form);
   assert.equal((await A.status(id)).state,'pending');
+  const mine=async()=> (await A.mine()).items.find(i=>i.id===id);
+  const pending=await mine();
+  assert.equal(pending.state,'pending');
+  const original=await A.summary(pending);
+  assert.equal(original.title,form.title);
+  assert.equal(original.alias,form.alias);
+  assert.deepEqual((await B.mine()).items,[]);
+  await denied(getDocs(query(collection(a.db,'owners'),limit(20))));
+  await denied(getDocs(query(collection(b.db,'owners'),where('uid','==',uidA),limit(20))));
+  await denied(getDocs(query(collection(mod.db,'owners'),where('uid','==',uidA),limit(20))));
+  await denied(getDocs(query(collection(visitor.db,'owners'),where('uid','==',uidA),limit(20))));
+  await denied(getDocs(query(collection(a.db,'owners'),where('uid','==',uidA),limit(21))));
+  await denied(getDocs(query(collection(a.db,'owners'),where('uid','==',uidA))));
+  await denied(B.summary(pending));
   await denied(A.queue());await denied(B.queue());
   const entry=async()=>{const e=(await R.queue()).items.find(x=>x.id===id);assert.ok(e);return e};
   const first=await entry();
@@ -106,9 +120,12 @@ try{
   await denied(read(doc(b.db,'submissions',id)));
   await denied(read(doc(b.db,'performances',id)));
   assert.equal((await R.preview(first)).meta.title,form.title);
-  await A.remove(id);
+  await A.remove(id,false,'pending',original.version);
+  assert.equal(await mine(),undefined);
+  assert.equal((await A.status(id)).granted,true);
   assert.equal((await A.status(id)).state,'private');
   await A.submit(id,sample,form);
+  await assert.rejects(A.remove(id,false,'pending',original.version),/Status changed/);
   await assert.rejects(R.decide(first,true),/changed/);
   const second=await entry();
   const bad=writeBatch(mod.db);
@@ -117,6 +134,10 @@ try{
   bad.delete(doc(mod.db,'submissions',id));
   await denied(bad.commit());
   await R.decide(second,true);
+  assert.equal((await mine()).state,'approved');
+  const published=await A.summary(await mine());
+  assert.equal(published.title,form.title);
+  assert.ok(!('payload' in published||'uid' in published));
   await assert.rejects(A.remove(id,false,'pending'),/Status changed/);
   await assert.rejects(R.decide(second,false),/changed/);
   console.log('PASS: private review queue, no direct posts, immutable decisions, withdrawals and stale reviews');
@@ -139,7 +160,8 @@ try{
   const result=await B.open(id);
   assert.equal(result.meta.title,form.title);
   assert.ok(!JSON.stringify(result).includes('Private title')&&!result.result.score);
-  await A.remove(id);
+  await A.remove(id,false,'approved',published.version);
+  assert.equal(await mine(),undefined);
   assert.equal(await B.lookup(id),null);
   assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:true});
   await denied(getDoc(doc(b.db,'performances',id)));
@@ -169,6 +191,13 @@ try{
   await denied(read(doc(visitor.db,'clips',id)));
   assert.deepEqual((await R.preview(withClip)).reference.bytes,Uint8Array.of(1,2,3));
   await R.decide(withClip,false,'Please trim the intro.');
+  const returned=await mine();
+  assert.equal(returned.state,'rejected');
+  assert.equal(returned.reason,'Please trim the intro.');
+  assert.equal((await A.summary(returned)).title,example.title);
+  await denied(read(doc(b.db,'owners',id)));
+  await denied(read(doc(b.db,'users',uidA,'lessons',id)));
+  assert.deepEqual((await B.mine()).items,[]);
   assert.deepEqual(await A.status(id),{state:'rejected',reason:'Please trim the intro.',granted:false});
   assert.equal((await read(privateRef)).exists(),true);
   assert.equal((await read(doc(mod.db,'submissions',id))).exists(),false);
@@ -176,6 +205,8 @@ try{
   await denied(B.clip(id));
   await A.submit(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3),cover:jpeg}});
   const revised=await entry();
+  assert.equal((await mine()).reason,'');
+  console.log('PASS: author-only listings, state filters, stale withdrawals and returned feedback');
   await assert.rejects(R.decide(withClip,true),/changed/);
   await R.decide(revised,true);
   console.log('PASS: rejection removes media, private reason and resubmission require fresh approval');
@@ -194,6 +225,21 @@ try{
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);
   await denied(getDoc(doc(b.db,'clips',id)));
   console.log('PASS: grants, publication, keyword search, clip access, retraction and atomic removal');
+  // The second author is a verified, ordinary member. Cross a query boundary.
+  const keys=Array.from({length:21},()=>doc(collection(b.db,'users',uidB,'lessons')));
+  const batch=writeBatch(b.db);
+  for(const key of keys)batch.set(key,{...example,created:serverTimestamp()});
+  await batch.commit();
+  for(const key of keys)await B.submit(key.id,sample,form);
+  const page1=await B.mine(),page2=await B.mine(page1.more);
+  assert.equal(page1.items.length,20);
+  assert.equal(page2.items.length,1);
+  assert.equal(page2.more,null);
+  assert.deepEqual(new Set([...page1.items,...page2.items].map(item=>item.id)),new Set(keys.map(key=>key.id)));
+  assert.equal((await B.summary(page2.items[0])).title,form.title);
+  assert.deepEqual((await A.mine()).items,[]);
+  for(const key of keys)await B.remove(key.id,true);
+  console.log('PASS: paginated listings include all 21 submissions for the verified author only');
 }finally{
   await admin(role,undefined,'DELETE');await deleteUser(reviewer);
   await deleteUser(a.auth.currentUser);await deleteUser(b.auth.currentUser);

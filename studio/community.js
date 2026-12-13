@@ -78,20 +78,47 @@ export function community(db,uid){
     batch.set(ref.owner,{uid,state:'pending'});batch.set(ref.pending,post);batch.set(ref.body,{payload});
     await batch.commit();
   }
-  async function remove(id,removePrivate=false,expected){
-    const ref=item(id),batch=writeBatch(db);
-    const binding=await getDoc(ref.owner);
-    if(expected && (binding.data()?.state??(binding.exists()?'approved':'private'))!==expected)
-      throw Error('Status changed. Reopen sharing to see the latest decision.');
-    if(binding.exists()){
-      if(binding.data().state!=='rejected'){
-        batch.delete(ref.clip);batch.delete(ref.body);
-        batch.delete(binding.data().state==='pending'?ref.pending:ref.post);
+  async function remove(id,removePrivate=false,expected,version){
+    const ref=item(id);
+    await runTransaction(db,async tx=>{
+      const binding=await tx.get(ref.owner);
+      const state=binding.data()?.state??(binding.exists()?'approved':'private');
+      if(expected&&state!==expected)throw Error('Status changed. Reopen sharing to see the latest decision.');
+      if(binding.exists()){
+        if(state!=='rejected'){
+          const listing=state==='pending'?ref.pending:ref.post;
+          // A different submission can now have the same lesson ID and state.
+          if(version&&!(await tx.get(listing)).get('created')?.isEqual(version))
+            throw Error('Status changed. Reopen sharing to see the latest decision.');
+          tx.delete(ref.clip);tx.delete(ref.body);tx.delete(listing);
+        }
+        tx.delete(ref.owner);
       }
-      batch.delete(ref.owner);
-    }
-    if(removePrivate){batch.delete(ref.grant);batch.delete(ref.lesson)}
-    if(binding.exists()||removePrivate)await batch.commit();
+      if(removePrivate){tx.delete(ref.grant);tx.delete(ref.lesson)}
+    });
+  }
+  // Read only this account's small ownership records for the status filters.
+  // Legacy publications have no explicit state. They are still manageable.
+  async function mine(cursor){
+    const args=[where('uid','==',uid),limit(20)];
+    if(cursor)args.push(startAfter(cursor));
+    const result=await getDocs(query(collection(db,'owners'),...args));
+    const items=result.docs.filter(row=>validId(row.id)).map(row=>({
+      id:row.id,state:row.get('state')||'approved',reason:row.get('reason')||'',
+      reviewed:row.get('reviewed')?.toMillis()||0
+    }));
+    return {items,more:result.size===20?result.docs.at(-1):null};
+  }
+  async function summary({id,state,reviewed}){
+    const ref=item(id);
+    // Review copies are deleted on rejection. Only the private title remains.
+    const target=state==='pending'?ref.pending:state==='approved'?ref.post:ref.lesson;
+    const snapshot=await getDoc(target);
+    if(!snapshot.exists())throw Error('Status changed. Reopen sharing to see the latest decision.');
+    const {title,bpm,duration,created}=snapshot.data();
+    if(state==='rejected')return {title,bpm,duration,created:reviewed};
+    try{return {...metadata(snapshot),version:created}}
+    catch{return {title,bpm,duration,version:created,created:created?.toMillis()||0}}
   }
   function metadata(snapshot){
     const d=snapshot.data();
@@ -188,5 +215,5 @@ export function community(db,uid){
       transaction.delete(ref.pending);
     });
   }
-  return {status,consent,submit,remove,list,lookup,open,clip,canReview,queue,preview,decide};
+  return {status,consent,submit,remove,mine,summary,list,lookup,open,clip,canReview,queue,preview,decide};
 }

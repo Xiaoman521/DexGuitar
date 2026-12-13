@@ -21,6 +21,8 @@ test('Studio defaults to English even on a Chinese device and respects saved cho
         'Only the lesson will be shared. No video, original audio or cover.',
         'The video is unavailable here. Select it again or uncheck the box to share just the lesson.',
         'Submitting uploads a compressed clip of up to 30 seconds and its cover for review. After approval, members can watch and save them.',
+        'My account','My submissions','Submit a lesson','Pending','Published','Returned','Review feedback',
+        'Unpublish lesson?','Withdraw submission?','Revise and resubmit','No submissions yet',
         'Review submissions','Submit for review','Pending review · Hidden from the community.',
         'Approve and publish','Withdraw submission','Return for changes',
         'Library · The cloud service is offline. Please retry.','Save failed. Your session expired. Sign in again. Export your lesson before leaving.',
