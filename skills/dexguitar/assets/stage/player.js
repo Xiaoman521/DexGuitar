@@ -40,13 +40,38 @@ function seconds(b){
 const attacks=Object.entries(rig.attacks).map(([i,a])=>({...a,i:+i,f:events[i].f,s:events[i].s,at:a.contact?.[2]??a.at}));
 const attacksByString=Array.from({length:6},(_,i)=>attacks.filter(h=>h.s===i+1));
 const lastPick=x=>attacks.findLast(a=>a.at<=x+.003);
+const handZh=document.documentElement.lang.startsWith('zh');
+const handModes=handZh?{fingerstyle:'指弹',hybrid:'混合拨弦',pick:'拨片'}:
+  {fingerstyle:'Fingerstyle',hybrid:'Hybrid',pick:'Pick'};
+const handMotion=handZh?{strum:'扫弦',pinch:'捏弦',roll:'滚奏'}:{strum:'Strum',pinch:'Pinch',roll:'Roll'};
+const toolName=e=>e.pluck==='pick'||!e.pluck?(e.thumbPick?(handZh?'拇指拨片':'Thumb pick'):handModes.pick):e.pluck;
+const byOnset=new Map(groups.map(g=>[g[0].t,g]));
+// Use the same grip change boundary as the physical model, including seeks.
+const grips=lesson.events.filter(e=>e.stroke);
+function gripAt(t){
+  let lo=0,hi=grips.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(t>(grips[mid].time+grips[mid+1].time)/2)lo=mid+1;
+    else hi=mid;
+  }
+  return grips[lo]||{};
+}
+function rightLabel(e){
+  const mode=handModes[e.rightHand];
+  if(!mode)return '';
+  const fingers=e.motion==='pinch'?byOnset.get(e.t).map(toolName).join('+'):toolName(e);
+  const action=handMotion[e.motion];
+  const arrow=e.motion==='strum'||e.pluck==='pick'&&e.motion==='single'?(e.stroke==='up'?' ↑':' ↓'):'';
+  return [mode,action,fingers===mode?'':fingers].filter(Boolean).join(' · ')+arrow;
+}
 function audioPlan(bpm,click=false){
   const stamp=x=>beats(x)*60/bpm;
   return {bpm,instrument:lesson.instrument,length:stamp(duration),click:click?stamp(anchors[0]):null,events:events.map((e,i)=>{
     const p=rig.attacks[i];
     return {s:e.s,f:e.f,pitch:e.pitch,start:stamp(p?.contact?.[2]??p?.at??e.t-origin),end:stamp(e.end-origin),
           slide:e.slide?.map(([t,f])=>[stamp(t),f]),vibrato:e.vibrato?.map(([t,c])=>[stamp(t),c]),
-          muted:!!e.muted,pick:!!p,deflection:p?.contact?.[3]||0,stroke:p?.stroke||0,glide:!p&&/Slide in|Slide up|Slide down/.test(e.tech)};
+          muted:!!e.muted,pick:!!p&&(!e.pluck||e.pluck==='pick'),pluck:e.pluck,deflection:p?.contact?.[3]||0,stroke:p?.stroke||0,glide:!p&&/Slide in|Slide up|Slide down/.test(e.tech)};
   })};
 }
 
@@ -516,8 +541,25 @@ function makeStage(mount, overlay) {
   }
   const pickPin=htmlpin('finger plectrum','Pick');
   const pickPt=vec();
-  const marker=mesh(new T.RingGeometry(5,6,40),new T.MeshBasicMaterial({color:0xffac52,side:T.DoubleSide}));
-  marker.visible=false;
+  // Undo the visual mesh offset to recover the distal frame. Keep the
+  // tip distances in sync with the contact patches in right_hand.py.
+  const pads={},thumbPick=new T.Group();
+  const band=new T.Mesh(new T.TorusGeometry(10.4,1.25,10,32),pickMat);
+  band.position.z=21;
+  const blade=new T.Mesh(new T.ConeGeometry(7,18,16),pickMat);
+  blade.geometry.rotateX(Math.PI/2);blade.scale.y=.34;blade.position.z=30;
+  thumbPick.add(band,blade);scene.add(thumbPick);thumbPick.visible=false;
+  let flatPick;
+  const rightMarkers=Array.from({length:5},()=>{
+    const ring=mesh(new T.RingGeometry(4.3,5.4,32),new T.MeshBasicMaterial({color:0xffb258,side:T.DoubleSide}));
+    ring.visible=false;return ring;
+  });
+  function padPoint(tool,target){
+    const pad=pads[tool==='thumb'?'p':tool];
+    const rotation=quat.copy(pad.obj.quaternion).multiply(pad.inverse);
+    target.set(0,0,tool==='thumb'?39:tool==='p'?34:31).sub(pad.offset)
+      .applyQuaternion(rotation).add(pad.obj.position);
+  }
   const bar=mesh(new T.PlaneGeometry(9,1),new T.MeshBasicMaterial({color:0xbdff82,transparent:true,opacity:.42,depthWrite:false}));
   bar.visible=false;
   const marks=rig.geometry.length*7;
@@ -528,12 +570,18 @@ function makeStage(mount, overlay) {
       g.setIndex(new T.BufferAttribute(new Uint16Array(data,o+12*count,faces),1));
       return finishNormals(g);
     });
-    for(const [body,idx,name] of rig.geometry){
+    let finger=0;
+    for(const [body,idx,name,offset,rot] of rig.geometry){
 
       const mat=name==='plectrum'?pickMat:name.endsWith('forearm_0')?handGrey:
         name.endsWith('wrist')||name.endsWith('f_knuckle')?handMetal:handBlack;
       const obj=mesh(geos[idx],mat);
       obj.castShadow=obj.receiveShadow=true;
+      if(name==='plectrum')flatPick=obj;
+      if(name==='rh_f_distal_pst'||name==='rh_th_distal_pst'){
+        const key=name==='rh_th_distal_pst'?'p':'imac'[finger++];
+        pads[key]={obj,inverse:new T.Quaternion().fromArray(rot).invert(),offset:vec(...offset)};
+      }
       hands.push(obj);
     }
     track=new Float32Array(animation);
@@ -702,13 +750,34 @@ function makeStage(mount, overlay) {
       bar.position.set(-slot(anchor[0]),(a+b)/2,3.01);bar.scale.y=a-b+4;
     }
     const pk=marks+15;
-    const Y=at(pk+1),Z=at(pk+2);
-    pickPt.set(at(pk)+19,Y-13,Z+3);
-    marker.position.set(at(pk),Y,Z+.8);
-    marker.visible=Z<5&&labels;
-    const recent=lastPick(sec);
-    const playing=recent&&sec-recent.at<.19;
-    pickPin.textContent=playing?(recent.stroke>0?'Up':'Down'):'Pick';
+    const grip=gripAt(sec);
+    const held=grip.rightHand!=='fingerstyle';
+    flatPick.visible=held&&!grip.thumbPick&&(mode!==2||labels);
+    thumbPick.visible=!!grip.thumbPick&&(mode!==2||labels);
+    if(thumbPick.visible){
+      const p=pads.p;
+      thumbPick.quaternion.copy(p.obj.quaternion).multiply(p.inverse);
+      thumbPick.position.copy(p.offset).negate().applyQuaternion(thumbPick.quaternion).add(p.obj.position);
+    }
+    canvas.dataset.rightHand=grip.rightHand||'pick';
+    const recent=lastPick(sec+.013);
+    const active=recent&&sec-recent.at<.19?events[recent.i]:null;
+    const playing=active&&active.rightHand===grip.rightHand&&!!active.thumbPick===!!grip.thumbPick;
+    const target=playing?active:byOnset.get(grip.onset)?.find(x=>x.s===grip.string);
+    const partners=target?.motion==='pinch'?byOnset.get(target.t):[target];
+    rightMarkers.forEach((ring,i)=>{
+      const part=partners[i];
+      ring.visible=false;
+      if(!part)return;
+      if(part.pluck&&part.pluck!=='pick')padPoint(part.pluck,ring.position);
+      else if(part.thumbPick)padPoint('thumb',ring.position);
+      else ring.position.set(at(pk),at(pk+1),at(pk+2));
+      ring.visible=labels&&ring.position.z<6;
+    });
+    pickPt.copy(rightMarkers[0].position);
+    pickPt.x+=19;pickPt.y-=13;pickPt.z+=3;
+    pickPin.textContent=target?.rightHand?partners.map(toolName).join('+'):
+      playing?(recent.stroke>0?'Up':'Down'):'Pick';
     pickPin.className='finger plectrum'+(playing?' accent':'');
     for(let i=0;i<6;i++){
       const st=wiresLive[i],offset=pk+3+i*2;
@@ -775,7 +844,7 @@ let seg=0,loop=-1,time=origin, selected=null;
 function activeSegment(t){return Math.max(0,segments.findLastIndex(e=>e.start<=t+.0005))}
 function pitchLine(e){
   if(e.muted)return 'String '+e.s+' · Mute · Release pressure';
-  return pitchName(e.pitch)+' · String '+e.s+' · '+(e.f?'Fret '+e.f+' · '+digits[e.d]:'Open')+(e.tech?' · '+e.tech:'')+(e.uncertain?' (estimated)':'');
+  return pitchName(e.pitch)+' · String '+e.s+' · '+(e.f?'Fret '+e.f+' · '+digits[e.d]:'Open')+(e.rightHand?' · '+toolName(e):e.tech?' · '+e.tech:'')+(e.uncertain?' (estimated)':'');
 }
 for(const [i,name] of ['e','B','G','D','A','E'].entries()){
   const y=(i+.5)/6*100;
@@ -913,7 +982,7 @@ function makeMidi(){
     }
     for(const group of groups){
       const first=group[0],end=group.at(-1).end,root=first.pitch;
-      list.push([tick(first.t),143+s,root,/Hammer-on|Pull-off/.test(first.tech)?64:85]);
+      list.push([tick(first.release??first.t),143+s,root,/Hammer-on|Pull-off/.test(first.tech)?64:85]);
       const bend=(t,semi)=>{
         const q=clamp(Math.round(8192+8192*semi/12),0,16383);
         list.push([tick(t),223+s,q&127,q>>7]);
@@ -1043,10 +1112,15 @@ function updateClock(t){
   const gesture=motionAt(t);
   const stroke=atk?(atk.stroke>0?'Up':'Down'):ev.tech.includes('Slide')?'Slide':'Legato';
   const current=pk&&Math.abs(sec-pk.at)<.110?pk:atk;
-  $('pluck').textContent=(current?(current.stroke>0?'Up':'Down')+' · S'+(current.s||ev.s):stroke);
-  if(gesture){$('pluck').textContent=gesture.vib?'Vibrato':'Slide';$('deflect').textContent='No pick';return}
+  const right=current?.i!==undefined?events[current.i]:ev;
+  const label=rightLabel(right);
+  const estimated=review.coverage?.some(w=>w.start<=right.t&&right.t<w.end&&
+    [...w.estimated,...w.unresolved].some(k=>['rightHand','motion','pluck'].includes(k)));
+  document.querySelector('.pickIcon').style.visibility=right.pluck&&right.pluck!=='pick'?'hidden':'';
+  $('pluck').textContent=label?(estimated?'≈ ':'')+label+(right.motion==='pinch'?'':' · S'+right.s):(current?(current.stroke>0?'Up':'Down')+' · S'+(current.s||ev.s):stroke);
+  if(gesture){$('pluck').textContent=gesture.vib?'Vibrato':'Slide';$('deflect').textContent='—';return}
   const def=current?.contact?.[3];
-  $('deflect').textContent=def!=null?def.toFixed(2)+' mm':'No pick';
+  $('deflect').textContent=def!=null?def.toFixed(2)+' mm':'—';
 }
 function muteVideo(){
   video.muted=sourceAudio!==video||muted;

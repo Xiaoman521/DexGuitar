@@ -22,7 +22,7 @@ tar -C "$res" -xzf out/Runtime-arm64-mlx.tar.gz
 cp -R dist "$res/"
 cp LICENSE THIRD_PARTY.md PRIVACY.md "$res/"
 cp core/practice.json core/{service,lesson,planner,inspection,backing}.py "$res/core/"
-cp core/engine/{fit,model,bake,replay_data}.py "$res/core/engine/"
+cp core/engine/{fit,model,bake,replay_data,right_hand}.py "$res/core/engine/"
 cp -R core/engine/shadow_hand "$res/core/engine/"
 cp tools/{studio,astra}.py "$res/tools/"
 rm -f "$res/dist/config.json"
@@ -36,7 +36,7 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>DexGuitar.icns</string>
-<key>CFBundleVersion</key><string>135</string>
+<key>CFBundleVersion</key><string>136</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

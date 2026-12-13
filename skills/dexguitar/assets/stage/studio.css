@@ -357,7 +357,7 @@ kbd{font:12px var(--mono);background:#2b3033;border:1px solid #3f4446;border-rad
 
 /* English studio */
 #tempo input{width:4.1ch;min-width:42px}
-#pins .plectrum{width:46px}
+#pins .plectrum{min-width:40px;width:auto;padding:0 6px;white-space:nowrap}
 #phrases button{flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 #phrases button small{font-size:11.5px;line-height:1.18}
 #readout{white-space:normal;line-height:1.35}

@@ -14,7 +14,7 @@ import urllib.request
 
 ASSETS = Path(__file__).resolve().parents[1]/"assets"
 LOCAL = "http://127.0.0.1:8765"
-NOTE_FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique"}
+NOTE_FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique","pluck","motion","rightHand","thumbPick","spread"}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -43,10 +43,15 @@ def encode_score(body):
         if not isinstance(row,dict) or set(row)-NOTE_FIELDS:
             raise ValueError("Unsupported note fields. Do not include media, paths or transcripts.")
         for k,v in row.items():
+            if k=="thumbPick" and v is True:continue
+            if k in ("pluck","motion","rightHand"):
+                if v in {"pluck":("pick","p","i","m","a","c"),"motion":("single","pinch","roll","strum"),
+                         "rightHand":("pick","fingerstyle","hybrid")}[k]:continue
+                raise ValueError("Invalid right hand action.")
             if k=="technique" and v in ("hammer","pull","pick","mute","slide"):continue
             if k=="stroke" and v in ("down","up"):continue
             if k=="vibrato" and type(v) is bool:continue
-            if k not in ("technique","stroke","vibrato") and type(v) in (int,float):continue
+            if k not in ("thumbPick","technique","stroke","vibrato") and type(v) in (int,float):continue
             raise ValueError("Invalid note field: "+k)
     return json.dumps(body, ensure_ascii=False, separators=(",",":"), allow_nan=False).encode()
 
@@ -108,7 +113,7 @@ def package(result, out, reference=None):
     out.write_text(page,encoding="utf-8")
     c=lesson["checks"]
     print(f"{len(lesson['events'])} notes · {lesson['duration']:.2f} s · {lesson['bpm']} BPM")
-    print(f"Contacts matched: {c['fretted']}/{c['targets']} fretted · {c['releases']}/{c['strokes']} picked")
+    print(f"Contacts matched: {c['fretted']}/{c['targets']} fretted · {c['releases']}/{c['strokes']} plucked")
     print(out.resolve())
 
 

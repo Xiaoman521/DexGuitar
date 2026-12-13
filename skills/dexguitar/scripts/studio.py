@@ -53,7 +53,8 @@ def make_packet(path,only_tags=False):
     body=json.loads(dexguitar.encode_score(raw))
     if not (CORE/'service.py').exists():raise ValueError('Install the DexGuitar Engine first.')
     sys.path.insert(0,str(CORE))
-    from inspection import audited_sections
+    from inspection import audited_sections,resolve_hand
+    body,observations=resolve_hand(body,observations,duration or 30)
     result=audited_sections(body,observations=observations,duration=duration,keywords=keywords)
     if result.get('format')==SECTIONS:return result
     return {'format':'dexguitar-lesson-v1','keywords':keywords,'result':result}

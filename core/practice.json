@@ -19,9 +19,29 @@
     ["节奏", "先跟着原声打拍子，听清在哪一拍落指。"],
     ["Timing", "Tap along to the recording and listen for the beat the note lands on."]
   ],
+  "fingerstyle": [
+    ["右手指法", "跟着字母逐音拨弦。p 是拇指，i 是食指，m 是中指，a 是无名指，c 是小指。"],
+    ["Fingerstyle", "Follow the letters. Use p for thumb, i for index, m for middle, a for ring and c for little finger."]
+  ],
+  "hybrid": [
+    ["混合拨弦", "先单练拨片声部，再加上标出的手指。遇到加号时一起拨响。"],
+    ["Hybrid picking", "Practice the pick part alone, then add the marked fingers. Play notes joined by + together."]
+  ],
+  "strum": [
+    ["扫弦", "跟着箭头轻转手腕，只扫过标出的弦。回程时放松手指。"],
+    ["Strum", "Follow the arrow with a small wrist turn. Brush only the marked strings and relax on the return."]
+  ],
+  "roll": [
+    ["滚奏", "提前把各指放在对应弦旁，依次拨响，让前面的音继续响。"],
+    ["Roll", "Prepare each finger near its string. Release in order and let the notes overlap."]
+  ],
+  "pinch": [
+    ["捏弦", "先分别练各声部，再让标有加号的音同时响起。"],
+    ["Pinch", "Practice each voice separately, then sound the notes joined by + together."]
+  ],
   "pick": [
-    ["拨弦", "切到拨弦视角，慢看拨片经过哪根弦。"],
-    ["Picking", "Use the Pick view to follow the string the pick crosses."]
+    ["拨弦", "切到右手视角，慢看每次拨响哪根弦。"],
+    ["Picking", "Use the Pluck view to check each string at half speed."]
   ],
   "fret": [
     ["落指", "试弹 {spot}，听清这个音再接下一音。"],

@@ -1,5 +1,5 @@
-import {keywords,checkPerformance,partNotes} from './exchange.js';
-const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato']);
+import {rightFields,keywords,checkPerformance,partNotes} from './exchange.js';
+const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato','spread',...Object.keys(rightFields)]);
 const tones=['glass','dry','drive','ambient'];
 function check(value,msg) { if (!value) throw new Error(msg); }
 export function normalize(raw) {
@@ -14,7 +14,9 @@ export function normalize(raw) {
     const fail='Check note '+(i+1)+'.';
     check(n && typeof n==='object' && !Array.isArray(n) && Object.keys(n).every(k=>fields.has(k)),fail);
     for (const [k,v] of Object.entries(n)) {
-      if(k==='stroke') check(['down','up'].includes(v),fail);
+      if(Object.hasOwn(rightFields,k))check(rightFields[k].includes(v),fail);
+      else if(k==='spread')check(Number.isFinite(v)&&v>=.005&&v<=.25&&['roll','strum'].includes(n.motion),fail);
+      else if(k==='stroke') check(['down','up'].includes(v),fail);
       else if(k==='technique') check(['pick','hammer','pull','mute','slide'].includes(v),fail);
       else if(k==='vibrato')check(typeof v==='boolean',fail);
       else check(Number.isFinite(v),fail);
@@ -23,11 +25,12 @@ export function normalize(raw) {
     check(n.midi!==undefined || (n.string!==undefined&&n.fret!==undefined),fail+' Specify a MIDI note or a string and fret.');
     return {...n};
   }).sort((a,b)=>a.time-b.time);
-  let last=-1,grip=0;
+  let last=-1,grip=0,strum=false;
   for(const n of notes){
     const ms=Math.round(n.time*1000);
     grip=ms===last?grip+1:1;
-    check(grip<=(instrument==='acoustic'?6:4),'Choose a valid chord.');
+    strum=(ms!==last||strum)&&n.motion==='strum'&&Number.isInteger(n.string);
+    check(grip<=(instrument==='acoustic'||strum?6:4),'Choose a valid chord.');
     last=ms;
   }
   const result={title:title.trim(),tone,bpm,notes};

@@ -74,7 +74,7 @@ Click the **7** on the high E string in the TAB and choose **0.5×**. Hold fret 
 | **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose **Continue in Codex** and attach your video in chat. Keep Studio open, check the returned lesson and choose **Save to private library**. |
 | **macOS · Coming soon** | Desktop downloads are paused. Use the [web studio](https://dexguitar-b75da6e13d.web.app/). |
 
-Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, up to four simultaneous notes (six for acoustic with explicit strings) and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
+Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, up to four simultaneous notes (six for acoustic chords or explicit strums with known strings) and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
 
 <details>
 <summary><strong>Setup, updates and manual import</strong></summary>
@@ -102,6 +102,8 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 Choose a video in Studio and leave **Guitar type** on **Auto-detect from video**. The Mac app checks several frames locally and downloads an approximately 12 MiB model from Apple on first use. Review the result or choose **Acoustic guitar** or **Electric guitar** before confirming generation with Astra. On the web, update the DexGuitar Skill and attach the video in Codex. The Skill identifies the lead guitar before transcription. Choose manually for a close-up of a neck or several guitars in one shot.
 
+During transcription the model compares frames around attacks and selects fingerstyle, flat picking or hybrid picking per passage. Choose **Pluck** for the right hand. The letters p, i, m, a and c stand for thumb, index, middle, ring and little finger. A plus sign means simultaneous releases, a roll staggers the fingers and arrows show brush direction. A worn thumb pick frees the index. The ≈ symbol marks estimated actions. Older scores keep their original picking motion until you analyze the video again.
+
 Acoustic lessons use a cutaway steel-string body, bridge and soundboard synthesis and support five- and six-string strums. Electric lessons retain the virtual pickups and effects. Both share standard tuning and the fretboard contact model. Ambiguous footage gets another check during transcription. If evidence remains insufficient, Studio flags the electric fallback. Existing lessons keep their original sound.
 
 ## Practice with a backing track
@@ -118,7 +120,7 @@ Once a community 3D lesson loads its reference clip, you can also select **Remov
 
 Choose a video up to 5 minutes and 250 MiB. Use **Choose a 3D section** beside the file name for a custom section, a specific number of 30-second sections, or the whole recording. Selecting three sections starting at 15 seconds covers seconds 15 through 105. The last section ends at the end of the file if necessary.
 
-On the web, install or update the DexGuitar skill to version 1.3.5 or later. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
+On the web, install or update the DexGuitar skill to version 1.3.6 or later. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
 
 Studio fits up to 360 notes per simulation, then automatically splits denser passages between complete attacks, preferring rests. It reuses the transcription and keeps every chord voice. A 408-note phrase still counts as one 30-second selection.
 

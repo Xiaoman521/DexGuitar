@@ -1,16 +1,19 @@
 """Compute contacts and optionally record the measured two-hand trajectory."""
 from fit import *
+from right_hand import trajectory, DIGITS, PAD_MM, ROTATION, THUMB_PICK_MM, effector
 from replay_data import pack,export_rig
 from collections import defaultdict
 DT=.001; FPS=100
 # Rakes retain per-string offsets and order; legato has no pick attack.
 ACTIONS={i:e['stroke'] for i,e in enumerate(notes) if e['stroke']}
 OFF={i:e['rakeOffset'] for i,e in enumerate(notes) if e['stroke']}
+ARTICULATED=any(effector(e)!='pick' or e.get('motion')=='strum' for e in notes)
 def strokes():
     at=[]
     for i,sgn in ACTIONS.items():
         e=notes[i]
         at.append((e['time']+OFF.get(i,0),e['string'],sgn,i))
+    if ARTICULATED:return None,at
     # Each pick crosses slightly below the string, continuing in the direction
     # of the attack. Withdraw on string changes rather than striking muted strings.
     keys=[]
@@ -51,6 +54,15 @@ def build(adjust=None):
     E.SubElement(tree.find('asset'),'mesh',name='plectrum',vertex=svec(verts))
     finger=tree.find(".//body[@name='rh_ffdistal']")
     E.SubElement(finger,'geom',type='mesh',mesh='plectrum',name='plectrum_shape',contype='0',conaffinity='0',group='2',rgba='1 .52 .18 1',mass='.000001')
+    if ARTICULATED:
+        # Small contact patches fixed to the distal meshes. They have no
+        # additional joints, so old and new replays share the same rig.
+        for name,k,mm in [*zip(FINGERS,DIGITS,PAD_MM),('th','thumb',THUMB_PICK_MM)]:
+            body=tree.find(".//body[@name='rh_"+name+"distal']")
+            E.SubElement(body,'geom',name='pad_'+k,type='sphere',size='.00155',mass='.000001',
+                         pos=svec([0,0,mm*.001]),contype='8',conaffinity='0',solref='.002 1',
+                         friction='.32 .001 .0001',rgba='0 0 0 0')
+        tree.find(".//geom[@name='pick_tip']").set('conaffinity','0')
     E.ElementTree(tree).write(ROOT/'dexguitar.xml',encoding='unicode')
     m=mj.MjModel.from_xml_path(str(ROOT/'dexguitar.xml'))
     d=mj.MjData(m)
@@ -69,8 +81,12 @@ def build(adjust=None):
             depth=np.maximum(depth,k*k*(3-2*k))
         v[:,2]-=depth*1.15
     g,at=strokes()
-    yz=g(np.maximum(ts,-.1))
-    q=np.column_stack([np.zeros((len(ts),2)),v[:,6:],np.tile(z['right'],(len(ts),1))])
+    if ARTICULATED:
+        roots,right=trajectory(rh,z,notes,at,ts)
+    else:
+        yz=g(np.maximum(ts,-.1))
+        right=np.tile(z['right'],(len(ts),1))
+    q=np.column_stack([np.zeros((len(ts),2)),v[:,6:],right])
     # A flexed wrist keeps the forearm below the neck. Compensate its exact
     # fixed hinge angle at the mocap root, preserving the fitted palm frame.
     q[:,1]=-.64
@@ -86,6 +102,9 @@ def build(adjust=None):
         d.ctrl[:]=ctrl[k]
         R=palm(v[k,3:6])
         d.mocap_pos[0],d.mocap_quat[0]=lh.transform(v[k,:3]-95*R[:,2],R@compensate)
+        if ARTICULATED:
+            d.mocap_pos[1],d.mocap_quat[1]=rh.transform(roots[k],ROTATION)
+            return
         y,dep=yz[k]
         R=Rot.from_euler('zyx',[-.59+.004*y,.043*np.sin(ts[k]*6.5),.07*np.sin(ts[k]*5.2)]).as_matrix()@BR
         d.mocap_pos[1],d.mocap_quat[1]=rh.transform(np.array([PICK_X+1.8*np.sin(ts[k]*4.),y,dep])-R@point,R)
@@ -94,20 +113,36 @@ def build(adjust=None):
     if os.environ.get('DG_BUILD_RIG'):
         export_rig(m,os.environ['DG_BUILD_RIG'],lh.fids)
     frames=[] if os.environ.get('DG_REPLAY') else None
-    pickid=m.geom('pick_tip').id
+    tools={m.geom('pick_tip').id:'pick'}
+    if ARTICULATED:
+        tools.update({m.geom('pad_'+k).id:k for k in (*DIGITS,'thumb')})
+        # The pick is absent during bare-hand passages. Its collider is
+        # still attached to the rig for switches back to a held grip.
+        times=np.array([a[0] for a in at])
+        grips=np.array([2 if notes[i].get('thumbPick') else int(notes[i].get('rightHand','pick')!='fingerstyle')
+                        for t,s,dr,i in at])
+        grip=grips[np.searchsorted((times[1:]+times[:-1])/2,ts)]
+        pickid=m.geom('pick_tip').id
+        thumbid=m.geom('pad_thumb').id
+        padid=m.geom('pad_p').id
     plucks={m.geom('pluckstring_%d'%s).id:s for s in range(1,7)}
     strings={m.geom('fretstring_%d'%s).id:s for s in range(1,7)}
     pads={i:next((j+1 for j,f in enumerate(FINGERS) if m.body(m.geom_bodyid[i]).name.startswith('lh_'+f)),0) for i in range(m.ngeom)}
     tmp=np.empty(6);log=[];ongoing=defaultdict(list)
-    def finish(s):
-        group=ongoing.pop(s)
+    def finish(key):
+        s,tool=key
+        group=ongoing.pop(key)
         if not group:return
         t,y,z,force=max(group,key=lambda row:row[1]**2+row[2]**2)
-        log.append([s,round(group[0][0],4),round(group[-1][0],4),round(np.hypot(y,z)*1000,4),round(max(r[3] for r in group),4)])
+        log.append([s,round(group[0][0],4),round(group[-1][0],4),round(np.hypot(y,z)*1000,4),round(max(r[3] for r in group),4),tool])
     padlog=[]
 
     for k,t in enumerate(ts):
         command(k)
+        if ARTICULATED:
+            m.geom_contype[pickid]=8 if grip[k]==1 else 0
+            m.geom_contype[thumbid]=8 if grip[k]==2 else 0
+            m.geom_contype[padid]=8 if grip[k]==0 else 0
         mj.mj_step(m,d)
         if t<0:continue
         if frames is not None and k%10==0:
@@ -115,12 +150,13 @@ def build(adjust=None):
         hit=set()
         for j,c in enumerate(d.contact):
             a,b=c.geom
-            if pickid in (a,b):
-                s=plucks.get(b if a==pickid else a)
+            if a in tools or b in tools:
+                tip=a if a in tools else b
+                s=plucks.get(b if a==tip else a)
                 if s:
                     mj.mj_contactForce(m,d,j,tmp)
-                    ongoing[s].append((t,d.qpos[46+2*s],d.qpos[47+2*s],tmp[0]))
-                    hit.add(s)
+                    ongoing[s,tools[tip]].append((t,d.qpos[46+2*s],d.qpos[47+2*s],tmp[0]))
+                    hit.add((s,tools[tip]))
             elif a in strings or b in strings:
                 ix=a if a in strings else b; finger=pads[b if ix==a else a]
                 if finger:
@@ -133,15 +169,15 @@ def build(adjust=None):
     # Merge contact chatter on the same string within 4 ms into a single release.
     merged=[]
     for row in log:
-        if merged and merged[-1][0]==row[0] and row[1]-merged[-1][2]<.0041:
+        if merged and merged[-1][0]==row[0] and merged[-1][5]==row[5] and row[1]-merged[-1][2]<.0041:
             prev=merged[-1]
-            merged[-1]=[row[0],prev[1],row[2],max(prev[3],row[3]),max(prev[4],row[4])]
+            merged[-1]=[row[0],prev[1],row[2],max(prev[3],row[3]),max(prev[4],row[4]),row[5]]
         else:merged.append(row[:])
     hits={};review=[]
     for t,s,dr,i in at:
-        nearby=[r for r in merged if abs(r[2]-t)<.031 and r[0]==s]
+        nearby=[r for r in merged if abs(r[2]-t)<.031 and r[0]==s and r[5]==effector(notes[i])]
         event=max(nearby,key=lambda r:r[3]) if nearby else None
-        hits[i]={'stroke':dr,'at':round(t,4),'contact':event}
+        hits[i]={'stroke':dr,'at':round(t,4),'contact':event[:5] if event else None}
         if event is None:review.append((i,t,s))
     fretted=0; verified=0; missed=[]
     for e in notes:

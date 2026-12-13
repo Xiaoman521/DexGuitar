@@ -64,6 +64,9 @@ if excerpt {
           !result.tracks(withMediaType:.audio).isEmpty else {fail("Invalid exported interval")}
     exit(0)
 }
+// Keep full-frame coverage and sample short motion sequences around
+// transients. Energy changes choose frames only, never the plucking tool.
+var motionTimes=[Double]()
 if !preview {
     let rate=backing ? 44100 : 24000
     let channels=backing ? 2 : 1
@@ -92,6 +95,28 @@ if !preview {
     }
     guard copied>0,decoder.status == .completed else {fail("Cannot decode audio")}
     try samples.write(to:out.appendingPathComponent("audio.pcm"))
+    if !backing {
+        let blocks=samples.count/480
+        let regions=min(3,max(1,Int(seconds)))
+        samples.withUnsafeBytes { raw in
+            let pcm=raw.bindMemory(to:Int16.self)
+            for region in 0..<regions {
+                var best=0, peak=0, previous=0
+                for j in (region*blocks/regions)..<((region+1)*blocks/regions) {
+                    var energy=0
+                    for k in j*240..<(j+1)*240 { energy+=abs(Int(pcm[k])) }
+                    if previous>0 && j>=7 && j+7<blocks && energy-previous>best {
+                        best=energy-previous
+                        peak=j
+                    }
+                    previous=energy
+                }
+                if best>0 {
+                    for offset in [-6,0,6] { motionTimes.append(Double(peak+offset)/100) }
+                }
+            }
+        }
+    }
 }
 if backing {exit(0)}
 // Run the optional classifier only on the frames already sampled for transcription.
@@ -115,10 +140,12 @@ image.requestedTimeToleranceBefore=CMTime(seconds:0.04,preferredTimescale:600)
 image.requestedTimeToleranceAfter=image.requestedTimeToleranceBefore
 let count=min(15,max(3,Int(ceil(seconds*1.5))))
 var stamps=[Double]()
-for i in 0..<count {
-    let at=range.start.seconds+(Double(i)+0.18)*seconds/Double(count)
+let views=(0..<count).map { range.start.seconds+(Double($0)+0.18)*seconds/Double(count) }
+for at in (views+motionTimes).sorted() {
+    if let last=stamps.last, abs(at-last)<0.018 {continue}
     var actual=CMTime.zero
     guard let frame=try? image.copyCGImage(at:CMTime(seconds:at,preferredTimescale:600),actualTime:&actual) else {continue}
+    if let last=stamps.last, actual.seconds<=last {continue}
     if !preview {
         let path=out.appendingPathComponent("frame-\(stamps.count).jpg")
         let enc=CGImageDestinationCreateWithURL(path as CFURL,UTType.jpeg.identifier as CFString,1,nil)!
@@ -126,7 +153,7 @@ for i in 0..<count {
         guard CGImageDestinationFinalize(enc) else {fail("Frame encoding failed")}
     }
     stamps.append(actual.seconds)
-    if let request = classifier {
+    if views.contains(at), let request = classifier {
         let handler = VNImageRequestHandler(cgImage: frame, options: [:])
         if (try? handler.perform([request])) != nil, let results = request.results as? [VNClassificationObservation] {
             let pair = ["acoustic guitar", "electric guitar"].map { label in

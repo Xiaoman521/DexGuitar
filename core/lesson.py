@@ -76,6 +76,9 @@ def lesson_data(score, checks=None):
     events = []
     for e in score["events"]:
         item = {k:e[k] for k in ("string","fret","finger","midi","end","technique")}
+        if 'pluck' in e:
+            if e.get('thumbPick'):item['thumbPick']=True
+            item.update(rightHand=e['rightHand'],motion=e['motion'],pluck=e['pluck'])
         item.update(time=round(e["time"]+e["rakeOffset"],4), onset=e["time"],
                     stroke={1:"up",-1:"down",0:None}[e["stroke"]], vibrato=bool(e.get("vibrato")))
         if e["technique"]=="slide":
@@ -103,7 +106,8 @@ def portable_lesson(body, score=None, impact=None):
         start=c[2] if c else hit.get("at",e["time"]+e["rakeOffset"])
         events.append(dict(s=e["string"],f=e["fret"],pitch=e["midi"],start=max(0,start),
                            end=e["end"],slide=e.get("slide"),vibrato=e.get("vibrato"),
-                           muted=e["muted"],pick=bool(e["stroke"]),stroke=e["stroke"],
+                           muted=e["muted"],pick=bool(e["stroke"]) and e.get("pluck","pick")=="pick",stroke=e["stroke"],
+                           **({"pluck":e["pluck"]} if "pluck" in e else {}),
                            deflection=c[3] if c else 0,glide=e["technique"]=="slide"))
     tone=score["tone"]
     sound=dict(length=lesson["duration"],bpm=score["bpm"],events=events,pickup=1,

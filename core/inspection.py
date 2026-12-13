@@ -4,15 +4,15 @@ from math import isfinite
 from pathlib import Path
 import json
 
-DETAILS=('pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing')
-LABELS=dict(zip(DETAILS,('音高','节奏','弦号','品位','指号','拨弦方向','技法','滑音终点','揉弦幅度','闷音','遗漏音符')))
+DETAILS=('pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing','rightHand','pluck','motion')
+LABELS=dict(zip(DETAILS,('音高','节奏','弦号','品位','指号','拨弦方向','技法','滑音终点','揉弦幅度','闷音','遗漏音符','右手奏法','拨弦手指','拨弦动作')))
 VISIBILITY={'both':'双手可见','fret':'仅按弦手可见','pick':'仅拨弦手可见','neither':'手部遮挡或出画','unknown':'可见性未确认'}
 INPUTS={'audio_video':'有画面和原声','frames_features':'仅有采样画面与音频特征','unknown':'未提供直接视听证据'}
 
 
-def coverage(raw,duration):
+def coverage(raw,duration,*,normalized=False):
     """Normalize a model's evidence log. Missing coverage remains unknown."""
-    if not isinstance(raw,list) or len(raw)>100:raise ValueError('Invalid visibility report.')
+    if not isinstance(raw,list) or len(raw)>(201 if normalized else 100):raise ValueError('Invalid visibility report.')
     rows=[]
     for src in raw:
         if not isinstance(src,dict):raise ValueError('Invalid observation.')
@@ -29,8 +29,11 @@ def coverage(raw,duration):
         guesses=fields('estimated')
         if view not in ('both','fret'):guesses+=['string','fret','finger']
         if view not in ('both','pick'):guesses+=['stroke']
+        cue=src.get('handCue','unclear')
+        if not isinstance(cue,str) or cue not in HAND_CUES:raise ValueError('Invalid right hand evidence.')
         rows.append(dict(start=round(start,3),end=round(end,3),visibility=view,estimated=list(dict.fromkeys(guesses)),
-                         unresolved=fields('unresolved'),corrected=fields('corrected')))
+                         unresolved=fields('unresolved'),corrected=fields('corrected'),
+                         **({'handCue':cue} if 'handCue' in src else {})))
     rows.sort(key=lambda row:row['start'])
     out=[];last=0
     def unknown(a,b):
@@ -40,6 +43,96 @@ def coverage(raw,duration):
         out.append(r);last=max(last,r['end'])
     if not out or duration>last:out.append(unknown(last,duration))
     return out
+
+
+HAND_CUES={'pick_edge':'pick','free_fingers':'fingerstyle','pick_and_fingers':'hybrid',
+           'thumb_pick':'hybrid','unclear':None}
+
+
+def resolve_hand(score,src,duration,*,video=False):
+    """Resolve each observed passage before chunking. Never classify from guitar type."""
+    from planner import PLUCKERS,validate
+    raw=src.get('coverage',[])
+    windows=coverage(raw,duration)
+    if not video and not any('handCue' in w for w in raw):
+        return score,src  # older transcriptions or manual scores
+    validate(score)
+    notes=[dict(n) for n in score['notes']]
+    visible=src.get('input') in ('frames_features','audio_video')
+    def mark(row,key,unresolved=False):
+        if key not in row['estimated']:row['estimated'].append(key)
+        if unresolved and key not in row['unresolved']:row['unresolved'].append(key)
+    modes={}
+    for j,w in enumerate(windows):
+        if not visible or w['visibility'] not in ('both','pick') or 'rightHand' in w['unresolved']:
+            w['handCue']='unclear'
+        cue=w.get('handCue','unclear')
+        mode=HAND_CUES[cue]
+        if mode in ('pick','fingerstyle'):
+            # A player can alternate the pick and free fingers without ever
+            # sounding them together. Do not toggle the grip on each note.
+            tools={n['pluck'] for n in notes if 'pluck' in n and w['start']<=n['time']<w['end']}
+            if 'pick' in tools and tools.intersection(('m','a','c')):
+                mode='hybrid'
+                mark(w,'rightHand')
+        modes[j]=mode
+    for t,rows in groupby(sorted(notes,key=lambda n:n['time']),lambda n:round(n['time'],3)):
+        grip=[n for n in rows if n.get('technique','pick') in ('pick','mute')]
+        if not grip:continue
+        j=next((i for i,w in enumerate(windows) if w['start']<=t<w['end']),None)
+        if j is None:continue
+        w=windows[j]
+        cue=w.get('handCue','unclear')
+        mode=modes[j]
+        seen={n['pluck'] for n in grip if 'pluck' in n}
+        motion=next((n['motion'] for n in grip if 'motion' in n),None)
+        if not mode:
+            # Bridge a brief occlusion only when surrounding evidence agrees.
+            close={(modes[i],r.get('handCue')) for i,r in enumerate(windows)
+                   if modes[i] and max(r['start']-t,t-r['end'])<=.8}
+            if len(close)==1:
+                mode,cue=next(iter(close))
+            elif motion in ('pinch','roll') or seen-{'pick'}:
+                mode='hybrid' if 'pick' in seen else 'fingerstyle'
+            else:
+                mode='pick'
+            mark(w,'rightHand',True)
+            mark(w,'pluck')
+        thumb=cue=='thumb_pick'
+        if (mode=='pick' and (motion in ('pinch','roll') or seen-{'pick'})) or (
+                mode=='fingerstyle' and 'pick' in seen and len(seen)>1):
+            # A visible pick and separate finger releases imply a hybrid grip.
+            mode='hybrid'
+            mark(w,'rightHand')
+        allowed=PLUCKERS['thumb_pick' if thumb else mode]
+        used=set()
+        for n in grip:
+            n['rightHand']=mode
+            if thumb:n['thumbPick']=True
+            else:n.pop('thumbPick',None)
+            p=n.get('pluck')
+            if p and (p not in allowed or ((motion in ('roll','pinch') or len(seen)>1) and p in used)):
+                n.pop('pluck')
+                mark(w,'pluck',True)
+            if 'pluck' not in n and mode!='pick':mark(w,'pluck')
+            if 'pluck' in n:used.add(p)
+        if len(grip)>1 and not motion:mark(w,'motion')
+        if len(grip)==1:motion='single'
+        elif len(grip)>len(allowed):
+            if motion in ('roll','pinch') or len(used)>1:mark(w,'motion',True)
+            motion='strum'
+            if len(used)>1:
+                for n in grip:n.pop('pluck',None)
+                mark(w,'pluck',True)
+        elif motion=='single' or (motion=='strum' and len(used)>1):
+            motion='roll' if len(used)>1 else None
+            mark(w,'motion',True)
+        for n in grip:
+            if motion=='single' and 'stroke' in w['estimated']+w['unresolved']:
+                n.pop('stroke',None)
+            if motion:n['motion']=motion
+            else:n.pop('motion',None)
+    return dict(score,notes=notes),dict(src,coverage=windows)
 
 
 def diagnostic(impact):
@@ -54,7 +147,7 @@ def audited_render(score,*,observations=None,duration=None,uncertain=(),markers=
     src=observations or {}
     result=render_studio(score,duration=duration)
     length=result['lesson']['duration']
-    windows=coverage(src.get('coverage',[]),length)
+    windows=coverage(src.get('coverage',[]),length,normalized=True)
     def observed_hand(t):
         return any(r['start']<=t<r['end'] and r['visibility'] in ('fret','both')
                    and 'finger' not in r['estimated']+r['unresolved'] for r in windows)
@@ -149,10 +242,10 @@ def diagnostic_markdown(result):
     rows=['# DexGuitar 演奏核对报告','',
           f"时长 {doc['duration']:.2f} 秒 · {doc['bpm']} BPM · {counts} 组起音 · {len(doc['events'])} 个演奏事件（含闷音）",
           '',f"本次{INPUTS[r['input']]}。仿真接触只检验机械手是否碰到目标，无法证明演奏者使用了同一指法。",
-          '',f"按弦目标命中 {c['fretted']}/{c['targets']}，初次为 {r['before']}。拨片离弦命中 {c['releases']}/{c['strokes']}。",
+          '',f"按弦目标命中 {c['fretted']}/{c['targets']}，初次为 {r['before']}。右手离弦命中 {c['releases']}/{c['strokes']}。",
           '', '## 建议先听这几处','']
     for t,k,s,f in r['missed']:rows.append(f'- {stamp(t)}　{s} 弦 {f} 品，指号 {k}。未检测到目标按弦接触，合成音仍可能响起。')
-    for t in r['noPick']:rows.append(f'- {stamp(t)}　未检测到拨片离弦，合成音采用估计时刻。')
+    for t in r['noPick']:rows.append(f'- {stamp(t)}　未检测到右手离弦，合成音采用估计时刻。')
     if not r['missed'] and not r['noPick']:rows.append('本次仿真没有漏掉目标接触。')
     for t,field in r['removed']:
         rows.append(f'- {stamp(t)}　{LABELS[field]}无法按原估计实现，已改用可播放的方案。')
@@ -163,10 +256,10 @@ def diagnostic_markdown(result):
         if v['unresolved']:rows.append('  - 仍未还原的细节包括'+describe(v['unresolved'])+'。')
         if v['corrected']:rows.append('  - 回看后修订了'+describe(v['corrected'])+'。')
     rows+=['','## 本机检查与修复','',
-           '程序保留起音和弦品，必要时尝试调整按弦深度或横按。只有按弦命中改善且拨片命中不降低时才采用。']
+           '程序保留起音和弦品，必要时尝试调整按弦深度或横按。只有按弦命中改善且拨弦命中不降低时才采用。']
     if r['changed']:rows.append('- 调整了指号的时间点为 '+times(r['changed'])+'。')
     if r['offbeat']:rows.append('- 附近未检测到起音的时间点为 '+times(r['offbeat'])+'。伴奏与连奏可能影响检测。')
-    rows+=['','滑音曲线、揉弦幅度、拨片力度和手腕轨迹是教学模拟。建议用原声半速复核。']
+    rows+=['','滑音曲线、揉弦幅度、拨弦力度和手腕轨迹是教学模拟。建议用原声半速复核。']
     if r['uncertain']:
         rows+=['','<details>',f"<summary>展开查看另外标记的 {len(r['uncertain'])} 组起音（可能与上面重合）</summary>",'',
                times(r['uncertain']),'','</details>']
@@ -193,6 +286,9 @@ def practice_points(doc,review,lang="zh"):
             if 'slide' in w['unresolved'] and 'slide_to' in n:offer('slide',n['onset'])
     for n in notes:
         t=n['onset']
+        if n.get('rightHand')=='hybrid':offer('hybrid',t)
+        if n.get('rightHand')=='fingerstyle' and n.get('motion')=='single':offer('fingerstyle',t)
+        if n.get('motion') in ('strum','roll','pinch'):offer(n['motion'],t)
         if 'slide_to' in n or n['technique']=='slide':offer('slide',t)
         if n.get('vibrato'):offer('vibrato',t)
         if n['technique'] in ('hammer','pull'):offer('legato',t)
@@ -231,6 +327,7 @@ def practice_note(doc,r,lang="zh"):
         choices=[]
         if fields.intersection(('finger','string','fret')) or r.get('changed'):
             choices.append(tr('fingerings','指法'))
+        if fields.intersection(('rightHand','pluck','motion')):choices.append(tr('right-hand actions','右手动作'))
         if 'stroke' in fields:choices.append(tr('pick directions','拨向'))
         if 'slide' in fields:choices.append(tr('slide targets','滑音落点'))
         if 'vibrato' in fields:choices.append(tr('vibrato depths','揉弦幅度'))

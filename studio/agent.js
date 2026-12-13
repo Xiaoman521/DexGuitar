@@ -139,6 +139,8 @@ export function agentDialog({acceptLesson,acceptTags}){
       acoustic:' Use the acoustic guitar profile.',
       electric:' Use the electric guitar profile.'
     })[instrument]||' Identify the lead guitar as acoustic or electric before transcribing.');
+    if(!setup&&!tags)prompt+=chinese()?'请逐段判断右手用手指、拨片还是混合拨弦，按画面还原琶音、扫弦和换法，看不清的动作标明推测。':
+      ' Check each passage for fingerstyle, pick or hybrid playing. Model arpeggios, strums and changes of technique. Mark uncertain movements as estimates.';
     if(!setup&&!tags&&range){
       const a=range.from/1000,b=range.to/1000;
       if(range.units>1){
@@ -160,7 +162,7 @@ export function agentDialog({acceptLesson,acceptTags}){
       $('agentReturn').textContent=t('Review the suggested keywords before publishing.');
     }else{
       $('agentTitle').textContent=t('Make a video lesson');
-      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with DexGuitar 1.3.5 or later.':'Attach your guitar video in Astra and send this sentence.');
+      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with DexGuitar 1.3.6 or later.':'Attach your guitar video in Astra and send this sentence.');
       $('agentReturn').textContent=t('Open the HTML to practice offline. Keep this tab open to save the lesson privately. Uses your Codex quota.');
     }
     $('taskPreview').textContent=prompt;

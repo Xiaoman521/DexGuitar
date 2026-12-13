@@ -10,7 +10,7 @@ FILES=["SKILL.md","agents/openai.yaml","references/input.md","scripts/dexguitar.
 out=ROOT/'out'
 out.mkdir(exist_ok=True)
 core=ROOT/'core'
-engine=['practice.json','inspection.py','planner.py','lesson.py','service.py','engine/bake.py','engine/replay_data.py','engine/fit.py','engine/model.py']
+engine=['practice.json','inspection.py','planner.py','lesson.py','service.py','engine/bake.py','engine/replay_data.py','engine/right_hand.py','engine/fit.py','engine/model.py']
 engine += [str(p.relative_to(core)) for p in sorted((core/'engine/shadow_hand').rglob('*'))
            if p.suffix in ('.obj','.xml','.md') or p.name=='LICENSE']
 for setup in (False,True):

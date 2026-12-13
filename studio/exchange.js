@@ -6,6 +6,10 @@ const ensure=v=>{if(!v)fail()};
 const numeric=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x,min,max)=>Number.isInteger(x)&&numeric(x,min,max);
 const obj=(value,keys)=>ensure(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k)));
+export const rightFields={
+  rightHand:['pick','fingerstyle','hybrid'],pluck:['pick','p','i','m','a','c'],
+  motion:['single','strum','pinch','roll'],thumbPick:[true]
+};
 const time=x=>numeric(x,0,31);
 export const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9]{20}$/.test(id);
 export function keywords(raw){
@@ -84,10 +88,11 @@ export function checkPerformance(data){
     if('coverage' in r){
       ensure(Array.isArray(r.coverage)&&r.coverage.length<=201);
       for(const row of r.coverage){
-        obj(row,['start','end','visibility','estimated','unresolved','corrected']);
+        obj(row,['start','end','visibility','estimated','unresolved','corrected','handCue']);
+        if('handCue' in row)ensure(['pick_edge','free_fingers','pick_and_fingers','thumb_pick','unclear'].includes(row.handCue));
         ensure(time(row.start)&&time(row.end)&&row.end>row.start&&['both','pick','fret','neither','unknown'].includes(row.visibility));
-        for(const key of ['estimated','unresolved','corrected'])ensure(Array.isArray(row[key])&&row[key].length<=11&&row[key].every(
-          x=>['pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing'].includes(x)));
+        for(const key of ['estimated','unresolved','corrected'])ensure(Array.isArray(row[key])&&row[key].length<=14&&row[key].every(
+          x=>['pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing','rightHand','pluck','motion'].includes(x)));
       }
     }
     ensure(Array.isArray(r.markers)&&r.markers.length<=500&&Array.isArray(r.wave)&&r.wave.length===420&&
@@ -115,7 +120,7 @@ export function checkPerformance(data){
   ensure(typeof s.fx.off==='boolean'&&Array.isArray(s.fx.params)&&s.fx.params.length===5&&s.fx.params.every(p=>numeric(p,0,100)));
   let last=-1;
   for(const [i,e] of l.events.entries()){
-    obj(e,['string','fret','finger','midi','end','technique','time','onset','stroke','vibrato','slide_to','slide_start','slide_end']);
+    obj(e,['string','fret','finger','midi','end','technique','time','onset','stroke','vibrato','slide_to','slide_start','slide_end',...Object.keys(rightFields)]);
     ensure(integer(e.string,1,6)&&integer(e.fret,0,22)&&integer(e.finger,0,4)&&integer(e.midi,40,86));
     ensure(time(e.onset)&&e.onset>=last&&numeric(e.time,e.onset,l.duration)&&numeric(e.end,e.time,l.duration));
     last=e.onset;
@@ -123,7 +128,15 @@ export function checkPerformance(data){
     if('slide_to' in e||'slide_start' in e||'slide_end' in e)
       ensure(integer(e.slide_to,0,22)&&time(e.slide_start)&&time(e.slide_end)&&e.slide_end>e.slide_start);
     const x=s.events[i];
-    obj(x,['s','f','pitch','start','end','slide','vibrato','muted','pick','stroke','deflection','glide']);
+    obj(x,['s','f','pitch','start','end','slide','vibrato','muted','pick','stroke','deflection','glide','pluck']);
+    if(Object.keys(rightFields).some(k=>k in e)){
+      for(const [k,v] of Object.entries(rightFields))if(k!=='thumbPick'||k in e)ensure(v.includes(e[k]));
+      ensure(e.stroke&&['pick','mute'].includes(e.technique)&&x.pick===(e.pluck==='pick'));
+      if(e.thumbPick)ensure(e.rightHand==='hybrid'&&e.pluck!=='p');
+      else if(e.rightHand==='hybrid')ensure(!['p','i'].includes(e.pluck));
+      else ensure((e.rightHand==='pick')===(e.pluck==='pick'));
+    }
+    ensure(x.pluck===e.pluck);
     ensure(x.s===e.string&&x.f===e.fret&&x.pitch===e.midi&&time(x.start)&&time(x.end)&&numeric(x.deflection,-20,20));
     ensure(integer(x.stroke,-1,1)&&[x.muted,x.pick,x.glide].every(v=>typeof v==='boolean'));
     for(const points of [x.slide,x.vibrato]){

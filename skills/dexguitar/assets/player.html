@@ -174,7 +174,12 @@ function updateInfo(i){
   }
   rows.append(el);
  }
- txt('direction',first.stroke?(first.stroke==='down'?'↓ Pick down':'↑ Pick up')+'  ·  '+(first.technique==='mute'?'Rest lightly on the strings':first.slide_to?'Keep the finger down':first.vibrato?'Rock the fretting finger':g.notes.length>1?'Sweep across strings':'Single attack'):first.technique==='slide'?'Keep sliding · No pick attack':'Legato · No pick attack');
+ if(first.rightHand){
+   const mode=first.thumbPick?(isZH?'拇指拨片':'Thumb pick'):(isZH?{fingerstyle:'指弹',hybrid:'混合拨弦',pick:'拨片'}:{fingerstyle:'Fingerstyle',hybrid:'Hybrid',pick:'Pick'})[first.rightHand];
+   const action=(isZH?{strum:'扫弦',pinch:'捏弦',roll:'滚奏'}:{strum:'Strum',pinch:'Pinch',roll:'Roll'})[first.motion];
+   const tools=(first.motion==='strum'?[first]:g.notes).map(e=>e.pluck==='pick'?(isZH?'拨片':'Pick'):e.pluck);
+   txt('direction',[mode,action,tools.join(first.motion==='pinch'?'+':' → '),first.motion==='strum'?(first.stroke==='down'?'↓':'↑'):''].filter(Boolean).join(' · '));
+ }else txt('direction',first.stroke?(first.stroke==='down'?'↓ Pick down':'↑ Pick up')+'  ·  '+(first.technique==='mute'?'Rest lightly on the strings':first.slide_to?'Keep the finger down':first.vibrato?'Rock the fretting finger':g.notes.length>1?'Sweep across strings':'Single attack'):first.technique==='slide'?'Keep sliding · No pick attack':'Legato · No pick attack');
 }
 function seek(t){audio.currentTime=clamp(t,0,L.duration);sync(true);draw()}
 function toggle(){if(audio.paused){if(loop&&(audio.currentTime<a||audio.currentTime>=b))seek(a);else if(audio.ended)seek(0);audio.play().catch(()=>txt("status","Press Play to start audio"))}else audio.pause()}

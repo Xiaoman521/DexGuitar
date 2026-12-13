@@ -17,7 +17,7 @@ STATE = ROOT / ".state"
 SERVICE = "dexguitar-cpu"
 BUNDLE = [
     "Dockerfile", ".dockerignore", "requirements.txt", "planner.py", "lesson.py", "service.py",
-    "engine/bake.py", "engine/fit.py", "engine/model.py", "engine/render.cjs",
+    "engine/bake.py", "engine/right_hand.py", "engine/replay_data.py", "engine/fit.py", "engine/model.py", "engine/render.cjs",
     "engine/strings.js", "engine/shadow_hand/LICENSE", "engine/shadow_hand/left_hand.xml",
     "engine/shadow_hand/right_hand.xml"
 ]

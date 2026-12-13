@@ -1,10 +1,15 @@
 """Finite, bounded guitar search. Inputs are observations, never paths or meshes."""
-from itertools import groupby, product
+from itertools import groupby, product, permutations
 import math
 
 OPEN = (64,59,55,50,45,40)
 TONES = ("glass","dry","drive","ambient")
-FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique"}
+FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique","spread"}
+RIGHT_FIELDS = {'rightHand':('pick','fingerstyle','hybrid'),'pluck':('pick','p','i','m','a','c'),
+                'motion':('single','pinch','roll','strum'),'thumbPick':(True,)}
+FIELDS.update(RIGHT_FIELDS)
+PLUCKERS = {'fingerstyle':('p','i','m','a','c'),'hybrid':('pick','m','a','c'),
+            'pick':('pick',),'thumb_pick':('pick','i','m','a','c')}
 
 
 class Invalid(ValueError):
@@ -65,15 +70,22 @@ def validate(body):
             check(s and f is not None and not k and not to and not vib,msg+' mute needs string and fret without finger')
         if tech=='slide':
             check(not to,msg+' use one slide format at a time')
-        notes.append(dict(time=t,end=round(t+d,3),midi=p,s=s,f=f,k=k,to=to,vib=vib,
+        rh={key:row[key] for key in RIGHT_FIELDS if key in row}
+        if 'thumbPick' in rh:check(rh['thumbPick'] is True,msg+' invalid thumb pick')
+        for key,value in rh.items():check(value in RIGHT_FIELDS[key],msg+' invalid '+key)
+        check(tech in ('pick','mute') or not rh,msg+' legato has no right hand attack')
+        spread=number(row['spread'],.005,.25,'spread') if 'spread' in row else None
+        if spread:check(row.get('motion') in ('strum','roll'),msg+' spread requires a roll or strum')
+        notes.append(dict(spread=spread,rh=rh,directed='stroke' in row,time=t,end=round(t+d,3),midi=p,s=s,f=f,k=k,to=to,vib=vib,
                           stroke=-1 if stroke=='down' else 1,tech=tech))
     groups=[list(g) for _,g in groupby(sorted(notes,key=lambda e:e['time']),lambda e:e['time'])]
     prev=-1
     for group in groups:
         n=group[0]
         if len(group)>4:
-            check(instrument=='acoustic' and len(group)<=6 and all(x['s'] for x in group),
-                  'Specify each string for a five or six string acoustic chord.')
+            sweep=all(x['rh'].get('motion')=='strum' for x in group)
+            check((instrument=='acoustic' or sweep) and len(group)<=6 and all(x['s'] for x in group),
+                  'Specify each string and use strum for a five or six string electric chord.')
             check(len({x['s'] for x in group})==len(group),'Use different strings for a chord.')
         check(n['time']-prev>=.05999,'Separate attacks by at least 60 ms or use the same time for a chord')
         check(len({x['stroke'] for x in group})==1,'Use one stroke direction per chord')
@@ -170,11 +182,72 @@ def anchors(base,grip):
     return hand+[[max(1,base-.3),6,9,0]]
 
 
+def right_action(order,previous):
+    """Assign effectors after voicing, preserving actual string/finger observations."""
+    group=[n for n,_ in order]
+    if group[0]['tech'] not in ('pick','mute') or not any(n['rh'] for n in group):
+        return [{} for _ in order]
+    def shared(key):
+        values={n['rh'][key] for n in group if key in n['rh']}
+        check(len(values)<=1,'Use one right hand mode and motion per attack')
+        return next(iter(values),None)
+    observed=[n['rh'].get('pluck') for n in group]
+    given=set(observed)-{None}
+    mode=shared('rightHand')
+    thumb=shared('thumbPick')
+    if not mode:
+        if thumb or ('pick' in given and len(given)>1):mode='hybrid'
+        elif given=={'pick'}:mode='pick'
+        else:mode='fingerstyle'
+    check(not thumb or mode=='hybrid','Use a thumb pick with a hybrid grip')
+    allowed=PLUCKERS['thumb_pick' if thumb else mode]
+    check(given.issubset(allowed),'Incompatible right hand grip and plucking finger')
+    motion=shared('motion')
+    count=len(order)
+    if not motion:
+        repeated=len(given)==1 and sum(p is not None for p in observed)>1
+        motion='single' if count==1 else 'strum' if count>len(allowed) or repeated else 'pinch'
+    check((count==1)==(motion=='single'),'Check the right hand motion and chord size')
+    strings=[s for n,(s,_,_) in order]
+    if motion=='strum':
+        check(len(given)<=1,'Use a single brush for a strum, or roll for independent fingers')
+        brush=next(iter(given),'i' if mode=='fingerstyle' else 'pick')
+        tools=[brush]*count
+    else:
+        # A held pick occupies thumb and index. Prefer p on bass, i-m-a
+        # across the melody; allow cross-string exceptions seen in the clip.
+        candidates=[]
+        for tools in permutations(allowed,count):
+            if any(o and o!=p for o,p in zip(observed,tools)):continue
+            cost=0
+            for j,(s,p) in enumerate(zip(strings,tools)):
+                rank=allowed.index(p)
+                preferred=max(0,4-s)
+                if mode=='hybrid' and not thumb:
+                    preferred=0 if s>=4 else (2 if s==1 else 1)
+                # Favor alternating i/m over crossing the thumb onto a fast
+                # repeated melody note. Observed tremolo patterns take priority.
+                if (count==1 and previous and previous['string']==s and s<=3
+                        and previous.get('rightHand')==mode and group[0]['time']-previous['time']<.32
+                        and 'i' in allowed):
+                    preferred=allowed.index('m' if previous['pluck']=='i' else 'i')
+                cost+=abs(rank-preferred)+3*(p=='c')
+                for k in range(j):
+                    if (s-strings[k])*(rank-allowed.index(tools[k]))>0:cost+=8
+                if count==1 and previous and p in ('i','m','a') and previous['pluck']==p and (
+                        group[0]['time']-previous['time']<.32 and previous['string']==s):
+                    cost+=2.5
+            candidates.append((cost,tools))
+        check(candidates,'Use different fingers for a pinch or roll')
+        tools=min(candidates,key=lambda x:x[0])[1]
+    return [dict(rightHand=mode,motion=motion,pluck=p,**({'thumbPick':True} if thumb else {})) for p in tools]
+
+
 def plan(body):
     title,bpm,tone,groups=validate(body)
     acoustic=body.get('instrument')=='acoustic'
     path=choose(groups,acoustic)
-    frames={};events=[]
+    frames={};events=[];previous_pluck=None
     def frame(t,a):frames[round(max(0,t),5)]=a
     for j,(g,(_,base,exitbase,grip)) in enumerate(zip(groups,path)):
         t=g[0]['time']; end=max(x['end'] for x in g)
@@ -210,8 +283,16 @@ def plan(body):
         if j==0:frame(0,a)
         frame(t-.008,a)
         order=sorted(zip(g,grip),key=lambda x:x[0]['stroke']*x[1][0])
-        # A complete six-string sweep must finish before the next attack.
-        spacing=min(.014,(next_t-t-.01)/max(1,len(order)-1))
+        actions=right_action(order,previous_pluck)
+        motion=actions[0].get('motion')
+        # A pinch is simultaneous. A rolled chord releases each finger
+        # separately. Bound sweeps by the next onset and shortest sustain.
+        window=min(next_t,min(n['end'] for n in g))-t-.01
+        spans={n['spread'] for n in g if n['spread']}
+        check(len(spans)<=1,'Use one spread per roll or strum')
+        gaps=max(1,len(order)-1)
+        span=next(iter(spans),gaps*(.026 if motion=='roll' else .014))
+        spacing=0 if motion=='pinch' else min(span,window)/gaps
         for i,(n,(s,f,k)) in enumerate(order):
             # An active string's earlier note ends on re-attack.
             for e in reversed(events):
@@ -220,7 +301,11 @@ def plan(body):
                     break
             ev=dict(time=t,end=n['end'],string=s,fret=f,finger=k,midi=n['midi'],
                     technique=n['tech'],stroke=n['stroke'] if n['tech'] in ('pick','mute') else 0,
-                    rakeOffset=round(i*spacing,4),muted=n['tech']=='mute')
+                    rakeOffset=round(i*spacing,4),muted=n['tech']=='mute',**actions[i])
+            if actions[i]:
+                previous_pluck=ev
+                if motion!='strum' and ev['pluck']!='pick' and not (motion=='single' and n['directed']):
+                    ev['stroke']=-1 if ev['pluck']=='p' else 1
             vibstart=t
             if n['tech']=='slide':
                 ev['slide']=[[start,previous.get('slide',[[0,previous['fret']]])[-1][1]],[t,f]]

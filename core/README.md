@@ -6,6 +6,12 @@ Scores accept optional `instrument` values `acoustic` and `electric`. An absent 
 
 The authenticated loopback host accepts `POST /api/instrument` with `X-DexGuitar-Submit: instrument`, `X-Video-Format` and a raw video body. It returns only an `instrument` value, including `unknown` for ambiguous or unavailable observations. This preview runs without Codex. `POST /api/astra` accepts `X-Guitar-Type` set to `auto` (default), `acoustic` or `electric`. Automatic mode rechecks the submitted video independently of preview state. Manual choices bypass classification. The existing single Astra request includes the instrument-specific analysis instructions.
 
+### Picking hand
+
+The same transcription request reads short frame sequences around transients and records a visual cue for each passage. See the [input reference](../skills/dexguitar/references/input.md) for coverage and per-string fields. A missing cue is unresolved. For playback the planner can borrow one consistent grip within 0.8 s or use a marked fallback. Instrument and tone do not determine grip.
+
+The planner assigns effectors after choosing strings. Independent fingers can release together or in a roll. A brush uses one effector across a bounded string range. The local engine fits individual distal contacts against the compliant plucking sections and verifies the expected effector and string. Left-hand legato has no new attack. Browser scores use the same plan without the contact test.
+
 ### Local Studio backing worker
 
 The Mac Studio host (`tools/studio.py`) exposes `POST /api/backing` only when the native decoder and `demucs-mlx` are available. This is separate from the WSGI service and the portable tutorial engine. Use `./Studio.command` from the repository root on Apple Silicon. To prefetch weights, run `core/.venv/bin/python -m demucs_mlx.hub download htdemucs_6s --output-dir ~/.cache/demucs-mlx`.

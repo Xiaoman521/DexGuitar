@@ -23,7 +23,7 @@
   <div id="duo">
     <section id="virtual" class="panel">
       <div class="head"><h2><i data-icon="cube"></i>3D Studio</h2>
-        <div class="toggle" id="views"><button data-view="0" class="on">Both</button><button data-view="1">Fret</button><button data-view="2">Pick</button><button data-view="3">Angle</button><button data-view="4" title="Show the entire guitar">Full</button></div>
+        <div class="toggle" id="views"><button data-view="0" class="on">Both</button><button data-view="1">Fret</button><button data-view="2">Pluck</button><button data-view="3">Angle</button><button data-view="4" title="Show the entire guitar">Full</button></div>
         <button id="autoCam" title="Follow the performance with moving cameras" aria-pressed="false">Auto cam</button><div class="tools">
           <button id="hand" title="Switch between solid hands, transparent hands and fingertips" aria-label="Change hand display"><i data-icon="hand"></i><span>Solid</span></button>
           <button id="labels" class="chosen" title="Toggle finger numbers" aria-label="Toggle finger numbers" aria-pressed="true"><i data-icon="dots"></i><span>Labels</span></button>
@@ -126,11 +126,11 @@
     <h3>Reading the performance</h3>
     <p>Transcription estimates combine timing, pitch and visible fingering. The dotted notes and the optional fret marker are estimates. Verify them in the source before practicing.</p>
     <h3>Dual Shadow Hands</h3>
-    <p>The two <a target="_blank" rel="noopener" href="https://github.com/google-deepmind/mujoco_menagerie/tree/main/shadow_hand">Shadow Hand E3M5</a> models use 24 independently controlled joints per hand. The wrists follow fitted paths. The pick is attached to the right index finger. The simulation includes the neck, frets and compliant string segments. It runs offline at 1 ms per step and stores poses at 100 Hz. Playback interpolates those poses at the chosen tempo.</p>
+    <p>The two <a target="_blank" rel="noopener" href="https://github.com/google-deepmind/mujoco_menagerie/tree/main/shadow_hand">Shadow Hand E3M5</a> models use 24 independently controlled joints per hand. The wrists follow fitted paths. Each attack uses a pick or an individual fingertip according to the right-hand plan. The simulation includes the neck, frets and compliant string segments. It runs offline at 1 ms per step and stores poses at 100 Hz. Playback interpolates those poses at the chosen tempo.</p>
     <p><span id="impact"></span>. Local contact does not guarantee a clean note or rule out other contacts. <a target="_blank" href="./Shadow-Hand-LICENSE.txt">Model license and changes</a></p>
     <h3>Guitar and sound</h3>
     <p id="guitarInfo">The guitar is modeled after the <a target="_blank" rel="noopener" href="https://www.deviser.co.jp/products/mjs-hollow-premium-ft-17302">Momose MJS-Hollow Premium/FT</a> with a 648 mm scale and 42 mm nut. The finish, body contours and pickups are approximations. The contact model uses a flat fretboard.</p>
-    <p id="guitarSound">Pick release and string displacement drive a damped string model. The pitch curves for slides and vibrato are estimates. Choose Neck for warmth, Both for clarity or Bridge for a brighter attack. FX shapes the synthesized audio and WAV export. Original plays the recording directly. Drag a knob or slider, double-click a knob to reset it, or choose Bypass to hear the dry guitar.</p>
+    <p id="guitarSound">Release timing and string displacement drive a damped string model. The pitch curves for slides and vibrato are estimates. Choose Neck for warmth, Both for clarity or Bridge for a brighter attack. FX shapes the synthesized audio and WAV export. Original plays the recording directly. Drag a knob or slider, double-click a knob to reset it, or choose Bypass to hear the dry guitar.</p>
   </div>
 </dialog>
 <script src="./three.js"></script>

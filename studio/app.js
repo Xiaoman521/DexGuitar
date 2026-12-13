@@ -182,7 +182,9 @@ function drawRows(){
   notes.forEach((n,i)=>{
     const tr=el('tr',''),tech={pick:'Pick',hammer:'Hammer-on',pull:'Pull-off',mute:'Mute',slide:'Slide'};
     const label=n.string!=null&&n.fret!=null?n.string+' / '+n.fret:'MIDI '+n.midi;
-    const action=(n.stroke==='up'?'↑ ':'')+(n.slide_to?(chinese()?'滑音 → ':'Slide → ')+n.slide_to:t(tech[n.technique||'pick']))+(n.vibrato?' ~':'');
+    const hand=n.thumbPick?t('Thumb pick'):n.rightHand?t(({pick:'Flat pick',hybrid:'Hybrid',fingerstyle:'Fingerstyle'})[n.rightHand]):'';
+    const action=[hand,n.pluck&&n.pluck!=='pick'?n.pluck:'',n.motion&&n.motion!=='single'?t(({roll:'Roll',strum:'Strum',pinch:'Pinch'})[n.motion]):'',
+      (n.stroke==='up'?'↑ ':'')+(n.slide_to?(chinese()?'滑音 → ':'Slide → ')+n.slide_to:t(tech[n.technique||'pick']))+(n.vibrato?' ~':'')].filter(Boolean).join(' · ');
     for(const value of [n.time.toFixed(2),n.duration.toFixed(2),label,n.finger??t('Auto'),action])tr.append(el('td',value));
     const btn=el('button',t('Edit'),'text');btn.onclick=()=>editNote(i);btn.setAttribute('aria-label',t('Edit note '+(i+1)));
     const td=el('td','');td.append(btn);tr.append(td);$('rows').append(tr);
@@ -195,7 +197,7 @@ function editNote(i=-1){
   const n=notes[i]||{time:prev?+(prev.time+prev.duration).toFixed(3):0,duration:.4};
   for(const [k,v] of Object.entries(n)){
     const input=form.elements.namedItem(k);
-    if(k==='vibrato')input.checked=v;
+    if(k==='vibrato'||k==='thumbPick')input.checked=v;
     else if(input)input.value=v;
   }
   text('noteTitle',i<0?'Add a note':'Edit note '+(i+1));hide('removeNote',i<0);$('note').showModal();
@@ -203,7 +205,9 @@ function editNote(i=-1){
 form.onsubmit=e=>{
   e.preventDefault();
   const n={};
-  for(const [k,v] of new FormData(form))if(v!=='')n[k]=k==='vibrato'?true:['stroke','technique'].includes(k)?v:Number(v);
+  for(const [k,v] of new FormData(form))if(v!=='')n[k]=['vibrato','thumbPick'].includes(k)?true:['stroke','technique','rightHand','motion','pluck'].includes(k)?v:Number(v);
+  if(editing>=0&&notes[editing].spread&&n.motion===notes[editing].motion)n.spread=notes[editing].spread;
+  if(['hammer','pull','slide'].includes(n.technique))for(const k of ['rightHand','motion','pluck','thumbPick','spread'])delete n[k];
   try{normalize({notes:[n]})}catch(err){text('noteError',err.message);$('noteError').classList.add('warning');return}
   if(editing<0)notes.push(n);else notes[editing]=n;
   drawRows();$('note').close();

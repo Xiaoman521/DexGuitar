@@ -20,6 +20,9 @@ function practiceTips(doc,r,copy,zh){
     }
   }
   for(const n of notes){
+    if(n.rightHand==='hybrid')offer('hybrid',n.onset);
+    if(n.motion==='single'&&n.rightHand==='fingerstyle')offer('fingerstyle',n.onset);
+    if(['strum','roll','pinch'].includes(n.motion))offer(n.motion,n.onset);
     if('slide_to' in n||n.technique==='slide')offer('slide',n.onset);
     if(n.vibrato)offer('vibrato',n.onset);
     if(['hammer','pull'].includes(n.technique))offer('legato',n.onset);
@@ -32,7 +35,7 @@ function practiceTips(doc,r,copy,zh){
     const {t,spot}=offers.get(key);
     if(tips.some(item=>Math.abs(t-item.t)<.6))continue;
     const [title,cue]=copy[key][zh?0:1];
-    tips.push({t,title,cue:cue.replace('{spot}',spot||''),view:key==='pick'?2:1});
+    tips.push({t,title,cue:cue.replace('{spot}',spot||''),view:['pick','fingerstyle','hybrid','pinch','strum','roll'].includes(key)?2:1});
     if(tips.length===3)break;
   }
   const fields=new Set(windows.flatMap(w=>[...w.estimated,...w.unresolved]));
@@ -44,6 +47,7 @@ function practiceTips(doc,r,copy,zh){
   }else if(fields.size||r.uncertain?.length||r.changed?.length){
     const parts=[];
     if(['finger','string','fret'].some(k=>fields.has(k))||r.changed?.length)parts.push(tr('fingerings','指法'));
+    if(['rightHand','pluck','motion'].some(k=>fields.has(k)))parts.push(tr('right-hand actions','右手动作'));
     if(fields.has('stroke'))parts.push(tr('pick directions','拨向'));
     if(fields.has('slide'))parts.push(tr('slide targets','滑音落点'));
     if(fields.has('vibrato'))parts.push(tr('vibrato depths','揉弦幅度'));

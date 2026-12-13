@@ -1,5 +1,5 @@
 // Modal solution of a plucked, damped string. The initial triangular displacement
-// comes from the simulated pick deflection. No reference audio enters this worker.
+// comes from the simulated string deflection. No reference audio enters this worker.
 function renderDry({events,length,pickup=1,instrument='electric'}){
   const rate=32000,N=Math.ceil(length*rate),out=new Float32Array(N);
   const acoustic=instrument==='acoustic';
@@ -25,11 +25,15 @@ function renderDry({events,length,pickup=1,instrument='electric'}){
   }
   for(const note of paths){
     const {s,start,end,moves}=note;
+    const finger=note.pluck&&note.pluck!=='pick',attack=note.pick||finger;
+    // A pad excites a wider section than a pick edge. Attenuate upper
+    // partials and the short scrape separately from left-hand legato.
+    const damping=finger?(note.pluck==='p'?.105:.058):note.pick?0:.20;
     if(note.muted){
       // A released fretting grip damps the oscillation. The pick still makes a short scratch.
       const from=Math.max(0,Math.round(start*rate)),stop=Math.min(N,from+Math.floor(.082*rate));
       let lo=0,mid=0,thump=0;
-      const strength=clamp(.45+.73*note.deflection,.5,1.15);
+      const strength=(finger?.72:1)*clamp(.45+.73*note.deflection,.5,1.15);
       for(let j=from;j<stop;j++){
         const age=(j-from)/rate,src=noise();
         lo+=.14*(src-lo);mid+=.63*(src-mid);thump+=.05*(lo-thump);
@@ -53,8 +57,8 @@ function renderDry({events,length,pickup=1,instrument='electric'}){
       return window*comp*v;
     };
     const f=temper(note.pitch);
-    const coeff=note.pick?clamp(.46+note.deflection*.65,.52,1.12):.53;
-    const amp=coeff*(s>4?.86:1)*(note.pick?1:.83);
+    const coeff=attack?clamp(.46+note.deflection*.65,.52,1.12):.53;
+    const amp=coeff*(s>4?.86:1)*(finger?.91:note.pick?1:.83);
     const stiff=[0,.000022,.000037,.000058,.000073,.000091,.000115][s];
     const count=Math.min(harmonics,Math.floor(8060/Math.max(f,...moves.map(e=>temper(e.pitch)))));
     const A=[],phase=[],decay=[],step=[],response=[],delta=[];
@@ -62,7 +66,7 @@ function renderDry({events,length,pickup=1,instrument='electric'}){
       // Initial Fourier displacement, damped modal velocity at the pickup.
       const exc=Math.sin(h*pi*xPick)/(h*h*Math.sin(pi*xPick));
       response[h]=senseAt(h,lengthMM);delta[h]=0;
-      A[h]=amp*exc*Math.pow(h,acoustic?1:.82)*Math.exp(-(acoustic?.034:.065)*h)*(note.pick?1:Math.exp(-.20*(h-1)));
+      A[h]=amp*exc*Math.pow(h,acoustic?1:.82)*Math.exp(-(acoustic?.034:.065)*h)*Math.exp(-damping*(h-1));
       phase[h]=(note.stroke===1?8192:0)+380*h;
       const loss=acoustic?(note.f?1.91:1.38)+.083*h*h+.21*h+s*.042:1.19+.059*h*h+.106*h+s*.028;
       decay[h]=Math.exp(-loss/rate);
@@ -111,7 +115,7 @@ function renderDry({events,length,pickup=1,instrument='electric'}){
       }
       const edge=Math.min(1,age/.0026)*clamp((end+fade-t)/Math.max(.0001,fade),0,1);
       lp+=.26*(noise()-lp);
-      const scrape=age<.085?lp*amp*(note.pick?(acoustic?.72:.43):.12)*Math.exp(-age*(acoustic?111:149)):0;
+      const scrape=age<.085?lp*amp*(finger?.23:note.pick?(acoustic?.72:.43):.12)*Math.exp(-age*(acoustic?111:149)):0;
       out[j]+=edge*(value+scrape);
     }
   }

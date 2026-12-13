@@ -37,6 +37,7 @@
   }
   // Surface specific teaching limitations on demand, grouped by time rather than by solver.
   const detailNames={
+    rightHand:['right-hand style','右手奏法'],pluck:['plucking finger','拨弦手指'],motion:['plucking motion','拨弦动作'],
     pitch:['pitch','音高'],timing:['timing','节奏'],string:['string','弦号'],fret:['fret','品位'],
     finger:['fingering','指法'],stroke:['pick direction','拨向'],technique:['technique','技法'],
     slide:['slide target','滑音落点'],vibrato:['vibrato depth','揉弦幅度'],mute:['muting','闷音'],missing:['notes','音符']
@@ -50,7 +51,7 @@
   for(const [t,k,s,f] of r.missed||[]){
     at(t,tr('String '+s+', fret '+f+' · finger '+k+' contact incomplete',s+' 弦 '+f+' 品，'+k+' 指按弦未完整呈现'));
   }
-  for(const t of r.noPick||[])at(t,tr('Pick release estimated','拨片离弦时刻为估计值'),2);
+  for(const t of r.noPick||[])at(t,tr('String release estimated','离弦时刻为估计值'),2);
   for(const [t,k] of r.removed||[])at(t,tr('Alternative '+labels([k]),labels([k])+'采用替代示范'));
   for(const t of r.pitchCheck||[])at(t,tr('Compare the pitch with the recording','对照原声确认音高'));
   for(const t of r.offbeat||[])at(t,tr('Compare the timing with the recording','对照原声确认节奏'));
@@ -65,7 +66,7 @@
     const text=parts.join(' · ');
     const prev=spans.at(-1);
     if(prev&&prev.text===text&&prev.end===w.start)prev.end=w.end;
-    else spans.push({t:w.start,end:w.end,text,view:fields.length===1&&fields[0]==='stroke'?2:1});
+    else spans.push({t:w.start,end:w.end,text,view:fields.some(k=>['stroke','rightHand','pluck','motion'].includes(k))?2:1});
   }
   // A single sentence covers all stretches with no hand-level observation.
   const fallback=(r.coverage||[]).filter(w=>w.visibility==='unknown'&&!w.unresolved.length&&
