@@ -75,7 +75,7 @@ td,th{padding:8px}.generate .primary{width:100%}.bar .right{width:100%;gap:8px;j
 #lesson{height:80dvh}.scroll{max-height:300px}input,select{font-size:16px}.pairs{gap:9px}dialog{padding:16px}.switch{margin-top:16px;padding-top:12px}}
 #language{font-size:13px;min-width:102px;height:34px;width:auto;padding:0 9px;color:#e0eae2}
 .providers{display:grid;gap:10px}.providers button{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px}
-.providers b{font:700 18px/18px Arial;color:#eaf7ef}
+#localLogin{font-size:14px;margin-bottom:18px}
 .divider{display:flex;gap:13px;align-items:center;justify-content:center;font-size:12px;color:var(--dim);margin:18px 0}
 .divider:before,.divider:after{content:'';height:1px;background:var(--line);flex:1}
 html[lang^=zh] h1,html[lang^=zh] h2{letter-spacing:0;line-height:1.2}

@@ -24,7 +24,9 @@ def config(emulate, path):
     else:
         with urlopen("https://dexguitar-b75da6e13d.web.app/__/firebase/init.json",timeout=15) as res:
             data=json.load(res)
-    return {k:data[k] for k in ('projectId','apiKey','appId','authDomain')}
+    cfg={k:data[k] for k in ('projectId','apiKey','appId','authDomain')}
+    if path.is_file() and data.get('localOAuth') is True:cfg['localOAuth']=True
+    return cfg
 
 
 def verify(token, cfg):

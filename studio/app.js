@@ -6,6 +6,7 @@ import {getFirestore,connectFirestoreEmulator,collection,doc,getDocs,query,order
   serverTimestamp,setDoc,deleteDoc} from 'firebase/firestore/lite';
 import example from '../skills/dexguitar/assets/demo.json';
 import {checkedResult,normalize,record} from './data.js';
+import {webConfig} from './config.js';
 
 const $=id=>document.getElementById(id);
 const messages=new Map();
@@ -47,23 +48,19 @@ function message(err) {
   return known[err.code] || (err.code?'Unable to complete this operation. Please try again.':err.message);
 }
 async function init() {
-  const local=location.hostname==='127.0.0.1';
-  let result=await fetch('./config.json',{cache:'no-store'});
-  if(!result.ok)result=await fetch('/__/firebase/init.json',{cache:'no-store'});
-  if(!result.ok)throw new Error('Missing Firebase web configuration. Check the setup guide.');
-  settings=await result.json();
+  settings=await webConfig(location.hostname);
   const {apiKey,projectId,appId,authDomain}=settings;
-  if(!projectId||!apiKey||!appId || (!local&&(settings.emulators||settings.localEngine)))throw new Error('Invalid project configuration.');
+  hide('socialLogin',!settings.socialLogin);
+  hide('localLogin',settings.socialLogin);
   const app=initializeApp({apiKey,projectId,appId,authDomain});
   auth=initializeAuth(app,{persistence:browserSessionPersistence});
   auth.languageCode=chinese()?'zh-CN':'en';
   db=getFirestore(app);
   if(settings.emulators){
-    if(projectId!=='demo-dexguitar')throw new Error('Emulators require an isolated demo project.');
     connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
     connectFirestoreEmulator(db,'127.0.0.1',8787);
     hide('environment',false);
-    document.querySelector('.privacy').textContent='Local test mode. Your account and lessons are stored in the emulators on this computer.';
+    text('privacy','Local test mode. Your account and lessons are stored in the emulators on this computer.');
   }
   text('engine',settings.localEngine?'MuJoCo · Local CPU':'Browser · Fingering preview');
   onAuthStateChanged(auth,user=>{
@@ -71,7 +68,8 @@ async function init() {
     clearPlayer();plannerWorker?.terminate();plannerWorker=null;previewWorker?.terminate();previewWorker=null;
     $('lessons').replaceChildren();$('rows').replaceChildren();$('note').close();
     last=null;notes=[];$('authForm').reset();authMessage('');setRegister(false);
-    text('emailUser',user?.email||'');hide('signOut',!user);
+    text('emailUser',user?.email||user?.displayName||'');hide('signOut',!user);
+    text('generate','Generate & save ↗');
     if(!user){page('welcome');return}
     page('studio');loadScore(example);loadLibrary();
   });
@@ -86,7 +84,9 @@ function setRegister(on){
   hide('rules',!on);hide('resetPass',on);authMessage('');
 }
 async function social(name){
+  if(!settings?.socialLogin)return;
   const provider=name==='google'?new GoogleAuthProvider():new GithubAuthProvider();
+  if(name==='google')provider.setCustomParameters({prompt:'select_account'});
   authMessage('Signing in…');
   $('google').disabled=$('github').disabled=true;
   try{await signInWithPopup(auth,provider,browserPopupRedirectResolver)}
@@ -190,7 +190,7 @@ async function loadLibrary(append=false){
         try{await showLesson(checkedResult(JSON.parse(payload)),d.id,true,id)}
         catch(err){if(validSession(id))notice(message(err),true)}
       };
-      const del=el('button',t('Delete'),'trash');del.setAttribute('aria-label','Delete '+title);
+      const del=el('button',t('Delete'),'trash');del.setAttribute('aria-label',t('Delete')+' '+title);
       del.onclick=async()=>{
         if(!validSession(id)||!confirm(chinese()?'从曲库中永久删除「'+title+'」？':'Permanently delete “'+title+'” from your library?'))return;
         try{await deleteDoc(d.ref);if(validSession(id)){notice('Lesson removed.');await loadLibrary()}}

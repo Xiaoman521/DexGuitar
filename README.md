@@ -8,11 +8,13 @@
 
 ## Play your first phrase
 
-1. Open Studio and choose **English** or **简体中文**. Sign in or register with an email address and password.
+1. [Open Studio](https://dexguitar-b75da6e13d.web.app/) and choose **English** or **简体中文**. Sign in with **Google** or **GitHub**, or choose **Create account** to register with an email address and password.
 2. Try **Driftwood** or import a [timed JSON score](skills/dexguitar/assets/demo.json). Edit string, fret, fingering, stroke, hammer-ons, pull-offs, slides, mutes and vibrato.
 3. Choose a tone and select **Generate & save**. Studio saves the result to your account. Reference videos stay local to the player.
 4. Drag to rotate, scroll to zoom, select an attack on the TAB, and press **A** and **B** to define a loop. Use **Space** to play and **← / →** to step by 1/30 s.
 5. Export the editable score, synthesized WAV or standalone HTML. The exported lesson plays offline without a login.
+
+To see the player first, download [Driftwood.html](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/Driftwood.html) and open it in a WebGL browser. The demo contains a 6.16-second exercise rendered with the local MuJoCo engine.
 
 ## Pick a runtime
 
@@ -34,11 +36,11 @@ cd DexGuitar
 ./Studio.command
 ```
 
-The launcher installs dependencies into `core/.venv` and `node_modules` on first use, builds the app and opens the loopback website. Set `PYTHON` to your Python 3.12 executable if needed. For local-only test accounts or a separate Firebase project, see [Run your own Studio](docs/hosting.md).
+The launcher installs dependencies into `core/.venv` and `node_modules` on first use, builds the app and opens the loopback website. Set `PYTHON` to your Python 3.12 executable if needed. Use an email/password account to access the same cloud library from both local and hosted Studio. The official project accepts Google and GitHub sign-in on the hosted site only. For local-only test accounts or a separate Firebase project, see [Run your own Studio](docs/hosting.md).
 
 ### From a performance video
 
-Install the [DexGuitar Skill](skills/dexguitar/SKILL.md) into a compatible agent. The host agent inspects the audio and visible fretting hand, then writes timed events. The quality of that transcription depends on the host and source recording. Review uncertain notes before using the result. Studio imports the resulting JSON and can display a local video beside the player.
+Install the [DexGuitar Skill](skills/dexguitar/SKILL.md) into a compatible agent using the [Skill ZIP](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/dexguitar.zip) or the commands below. The host agent inspects the audio and visible fretting hand, then writes timed events. The quality of that transcription depends on the host and source recording. Review uncertain notes before using the result. Studio imports the resulting JSON and can display a local video beside the player.
 
 ```sh
 mkdir -p "$HOME/.codex/skills"

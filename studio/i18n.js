@@ -7,6 +7,7 @@ const zh={
   'Use at least 10 characters. Your scores and generated lessons will sync to your account. Reference videos stay on this device.':'密码至少 10 位。乐谱和课程将同步到个人账号，参考视频仅留在本机。',
   'Sign in':'登录','Create account':'注册账号','New to DexGuitar?':'第一次使用？','Already registered?':'已有账号？','Signing in…':'正在登录…',
   'Continue with Google':'使用 Google 继续','Continue with GitHub':'使用 GitHub 继续','or use email':'或使用邮箱',
+  'Use your email and password in Local Studio. Google and GitHub sign-in are available in the web app.':'本地练习室请用邮箱和密码登录。网页版也可使用 Google 或 GitHub 登录。',
   'MuJoCo · Local CPU':'MuJoCo · 本地 CPU 仿真','Browser · Fingering preview':'浏览器 · 指法预览','Practice studio':'吉他练习室',
   '↑ Import score':'↑ 导入乐谱','New lesson':'新建课程','Load example':'载入示例','Title':'标题','Tone':'音色',
   'Glass clean':'玻璃清音','Blues drive':'蓝调过载','Dry':'干声','Ambient':'氛围延音',
@@ -43,6 +44,13 @@ const zh={
   'Provide a score with 1–180 notes.':'乐谱需要包含 1 到 180 个音符。','Choose a tempo from 35 to 210 BPM.':'速度范围为 35–210 BPM。',
   'Choose a valid tone.':'请选择有效音色。','Choose a timed score JSON. Remove extra fields and source media.':'请选择带时间的 JSON 乐谱，并移除多余字段和媒体。',
   'Maximum score size is 64 KiB.':'乐谱上限为 64 KiB。','Account verification unavailable.':'暂时无法验证账号。','Your session expired. Sign in again.':'登录已过期，请重新登录。',
+  'Invalid project configuration.':'项目配置无效。','Emulators require an isolated demo project.':'模拟器需要使用单独的测试项目。',
+  'Invalid saved lesson.':'课程记录无效。','Invalid performance data.':'演奏数据无效。','Invalid effect settings.':'效果器参数无效。','Invalid note.':'音符无效。','Invalid lesson.':'课程无效。',
+  'The lesson is too large. Split the phrase and try again.':'课程太大，请拆分乐句后重试。',
+  'Timed out. Please reload and retry.':'操作超时，请刷新页面后重试。','Unable to load the rendering engine.':'加载渲染引擎失败。',
+  'Unable to start the browser planner. Reload the app and try again.':'浏览器指法规划器启动失败，请刷新页面后重试。',
+  'Rendering failed.':'生成失败。','Player asset unavailable.':'加载播放器资源失败。',
+  'Render failed. Check the score and try a shorter phrase.':'生成失败。请检查乐谱或缩短乐句后重试。',
   'Missing Firebase web configuration. Check the setup guide.':'缺少 Firebase 网页配置，请查阅安装说明。','Another render is running. Try again shortly.':'另一段课程正在生成，请稍后再试。'
 };
 let language=localStorage.getItem('dexguitar-language')||(/^zh/i.test(navigator.language)?'zh':'en');
@@ -52,6 +60,9 @@ export const chinese=()=>language==='zh';
 export function t(s){
   if(!chinese()||typeof s!=='string')return s;
   if(Object.hasOwn(zh,s))return zh[s];
+  if(s.startsWith('Library · '))return '曲库 · '+t(s.slice('Library · '.length));
+  if(s.startsWith('Save failed. ')&&s.endsWith(' Export your lesson before leaving.'))
+    return '保存失败。'+t(s.slice('Save failed. '.length,-' Export your lesson before leaving.'.length))+'离开前请导出课程。';
   return s.replace(/^(\d+) notes$/,'$1 个音符').replace(/^Edit note (\d+)$/,'编辑音符 $1')
     .replace(/^Check note (\d+)\./,'请检查第 $1 个音符。')
     .replace('Use seconds within a 30 s phrase.','请使用秒为单位，乐句最长 30 秒。')

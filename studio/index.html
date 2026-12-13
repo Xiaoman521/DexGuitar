@@ -31,11 +31,14 @@
   <section class="panel auth">
     <div class="eyebrow">Your workspace</div>
     <h2 id="authHeading">Welcome back</h2>
-    <div class="providers">
-      <button id="google" class="ghost"><span>Continue with Google</span></button>
-      <button id="github" class="ghost"><span>Continue with GitHub</span></button>
+    <div id="socialLogin" hidden>
+      <div class="providers">
+        <button id="google" class="ghost"><span>Continue with Google</span></button>
+        <button id="github" class="ghost"><span>Continue with GitHub</span></button>
+      </div>
+      <div class="divider">or use email</div>
     </div>
-    <div class="divider">or use email</div>
+    <p id="localLogin" hidden>Use your email and password in Local Studio. Google and GitHub sign-in are available in the web app.</p>
     <form id="authForm">
       <label>Email<input id="email" type="email" autocomplete="username" required placeholder="you@example.com" maxlength="254"></label>
       <label>Password<span class="inputbox"><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required maxlength="256"><button type="button" id="reveal">Show</button></span></label>
@@ -64,7 +67,7 @@
         <p id="emptyScore" hidden>Add a note or import a timed JSON score.</p>
       </div>
       <div class="generate"><p>Up to 30 seconds · 180 notes · Standard tuning</p><button id="generate" class="primary">Generate &amp; save ↗</button></div>
-      <p class="privacy">Saves the score, fingerings and sound settings to your private library. Original video stays local.</p>
+      <p class="privacy" id="privacy">Saves the score, fingerings and sound settings to your private library. Original video stays local.</p>
     </section>
     <aside class="panel library">
       <div class="lined"><h2>My lessons</h2><button class="text" id="refresh">Refresh</button></div>

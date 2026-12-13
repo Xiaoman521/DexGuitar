@@ -2,7 +2,7 @@
 
 ## English
 
-Studio uses Firebase Authentication for accounts. Email registration sends your email and password directly to Firebase Authentication. Social login uses the selected provider. The app uses a session in this browser tab and stores your language choice locally.
+Studio uses Firebase Authentication for accounts. Email registration sends your email and password directly to Firebase Authentication. Google and GitHub sign-in share your account identity and email with Firebase. Studio does not request repository access. The app uses a session in this browser tab and stores your language choice locally.
 
 **Generate & save** uploads a lesson to Cloud Firestore under your account ID. It contains your title, timed score, fingerings, techniques, audio synthesis events, tone, tempo, creation time, rendering mode and contact counts when available. These parameters let Studio regenerate audio without uploading a WAV. This application does not upload reference video, raw recording audio, passwords to Firestore or hand meshes. There is no analytics or model-training pipeline in Studio.
 
@@ -12,7 +12,7 @@ Use **Delete** on a lesson to remove its cloud record. Saved records persist unt
 
 ## 简体中文
 
-应用通过 Firebase Authentication 管理账号。邮箱密码直接交给身份认证服务。使用第三方登录时，由相应平台处理登录授权。登录会话保留在当前浏览器标签页，语言偏好保存在本机。
+应用通过 Firebase Authentication 管理账号。邮箱密码直接交给身份认证服务。使用 Google 或 GitHub 登录时，相应平台会向 Firebase 提供账号身份资料和邮箱。练习室不会申请代码仓库访问权限。登录会话保留在当前浏览器标签页，语言偏好保存在本机。
 
 点击「生成并保存」会将标题、带时间的乐谱、指法、技法、音色、速度、生成时间、运行模式、音频合成参数及可用的接触统计存入本人账号下的 Cloud Firestore。原视频、原始音频和模型网格不会上传，密码不会写入曲库。应用没有内置用户分析或模型训练流程。
 
