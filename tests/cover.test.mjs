@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {coverLimit,coverSampler,frameScore,isCover,jpegFrame,coverUrl,snapshot} from '../studio/cover.js';
-import {readShowcase} from '../studio/community.js';
+import {Bytes} from 'firebase/firestore/lite';
+import {readShowcase,readBacking} from '../studio/community.js';
 
 function scene(gray,width=96,height=96){
   const data=new Uint8ClampedArray(width*height*4);
@@ -72,4 +73,16 @@ test('curated chapters require contiguous times and plain, bounded labels',()=>{
   }
   assert.equal(readShowcase(data,3),null);
   assert.equal(readShowcase(null,1),null);
+});
+
+test('only official clips can supply a prepared pair and older backing-only demos still work',()=>{
+  const meta={official:true,clip:true};
+  const bytes=Uint8Array.of(1,2),guitar=Uint8Array.of(3,4);
+  const track={mime:'audio/mpeg',media:Bytes.fromUint8Array(bytes),offsetMs:6,guitar:Bytes.fromUint8Array(guitar)};
+  assert.deepEqual(readBacking(meta,track),{bytes,guitar,offsetMs:6});
+  for(const edit of [{official:false},{clip:false}])assert.equal(readBacking({...meta,...edit},track),null);
+  for(const edit of [{media:null},{mime:'audio/wav'},{offsetMs:2001},{offsetMs:1.2}])
+    assert.equal(readBacking(meta,{...track,...edit}),null);
+  for(const bad of [undefined,'url',Bytes.fromUint8Array(new Uint8Array()),Bytes.fromUint8Array(new Uint8Array(700*1024+1))])
+    assert.deepEqual(readBacking(meta,{...track,guitar:bad}),{bytes,guitar:null,offsetMs:6});
 });
