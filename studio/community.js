@@ -1,5 +1,5 @@
 import {collection,doc,getDocs,getDoc,query,orderBy,where,limit,startAfter,serverTimestamp,Bytes,
-  writeBatch,deleteDoc,setDoc} from 'firebase/firestore/lite';
+  writeBatch,deleteDoc,setDoc,runTransaction} from 'firebase/firestore/lite';
 import {keywords,normalizeTerm,publicPerformance,checkPerformance,validId} from './exchange.js';
 import {isCover,coverUrl} from './cover.js';
 import {indexedTone,postTerms} from './catalog.js';
@@ -32,19 +32,21 @@ export function community(db,uid){
   const item=id=>{
     requireValid(validId(id));
     return {lesson:doc(db,'users',uid,'lessons',id),grant:doc(db,'users',uid,'grants',id),
-      owner:doc(db,'owners',id),post:doc(db,'community',id),body:doc(db,'performances',id),clip:doc(db,'clips',id)};
+      owner:doc(db,'owners',id),pending:doc(db,'submissions',id),post:doc(db,'community',id),body:doc(db,'performances',id),clip:doc(db,'clips',id)};
   };
   async function status(id){
     const ref=item(id);
     const [owner,grant]=await Promise.all([getDoc(ref.owner),getDoc(ref.grant)]);
-    return {published:owner.exists(),granted:grant.data()?.policy===termsVersion};
+    const data=owner.data();
+    const state=data?.state??(owner.exists()?'approved':'private');
+    return {state,reason:data?.reason||'',granted:grant.data()?.policy===termsVersion};
   }
   async function consent(id,on){
     const {grant}=item(id);
     if(on)await setDoc(grant,{policy:termsVersion,purpose:'guitar-fingering-training-evaluation',granted:serverTimestamp()});
     else await deleteDoc(grant);
   }
-  async function publish(id,data,form){
+  async function submit(id,data,form){
     const ref=item(id),batch=writeBatch(db);
     const title=clean(form.title,80),alias=clean(form.alias,32),tags=keywords(form.tags);
     const payload=publicPerformance(data,title);
@@ -60,17 +62,23 @@ export function community(db,uid){
       requireValid(['video/webm','video/mp4'].includes(mime)&&bytes.length<=clipLimit);
       batch.set(ref.clip,{mime,media:Bytes.fromUint8Array(bytes)});
     }
-    batch.set(ref.owner,{uid});batch.set(ref.post,post);batch.set(ref.body,{payload});
+    batch.set(ref.owner,{uid,state:'pending'});batch.set(ref.pending,post);batch.set(ref.body,{payload});
     await batch.commit();
   }
-  async function remove(id,removePrivate=false){
+  async function remove(id,removePrivate=false,expected){
     const ref=item(id),batch=writeBatch(db);
-    if(!removePrivate||(await getDoc(ref.owner)).exists()){
-      // Removing a missing clip is allowed in this owner's atomic retraction.
-      for(const key of ['clip','body','post','owner'])batch.delete(ref[key]);
+    const binding=await getDoc(ref.owner);
+    if(expected && (binding.data()?.state??(binding.exists()?'approved':'private'))!==expected)
+      throw Error('Status changed. Reopen sharing to see the latest decision.');
+    if(binding.exists()){
+      if(binding.data().state!=='rejected'){
+        batch.delete(ref.clip);batch.delete(ref.body);
+        batch.delete(binding.data().state==='pending'?ref.pending:ref.post);
+      }
+      batch.delete(ref.owner);
     }
     if(removePrivate){batch.delete(ref.grant);batch.delete(ref.lesson)}
-    await batch.commit();
+    if(binding.exists()||removePrivate)await batch.commit();
   }
   function metadata(snapshot){
     const d=snapshot.data();
@@ -100,6 +108,9 @@ export function community(db,uid){
   async function open(id){
     const ref=item(id);
     const [post,body]=await Promise.all([getDoc(ref.post),getDoc(ref.body)]);
+    return decode(post,body);
+  }
+  function decode(post,body){
     const meta=metadata(post);
     const contents=body.data();
     const raw=JSON.parse(contents.payload);
@@ -120,5 +131,53 @@ export function community(db,uid){
     requireValid(bytes.length<=clipLimit&&['video/mp4','video/webm'].includes(data.mime));
     return {mime:data.mime,bytes};
   }
-  return {status,consent,publish,remove,list,lookup,open,clip};
+  async function canReview(){
+    const role=await getDoc(doc(db,'reviewers',uid));
+    return role.data()?.enabled===true;
+  }
+  async function queue(cursor){
+    const args=[orderBy('created','asc'),limit(12)];
+    if(cursor)args.push(startAfter(cursor));
+    const result=await getDocs(query(collection(db,'submissions'),...args));
+    const items=result.docs.map(row=>{
+      const submitted=row.get('created');
+      try{return {...metadata(row),submitted}}
+      catch{return {id:row.id,submitted,invalid:true,tags:[],title:row.id,alias:''}}
+    });
+    return {items,more:result.size===12?result.docs.at(-1):null};
+  }
+  function verifyVersion(snap,entry){
+    if(!snap.exists()||!snap.get('created')?.isEqual(entry.submitted))
+      throw Error('This submission has changed. Refresh the queue.');
+  }
+  async function preview(entry){
+    const ref=item(entry.id);
+    const [pending,body]=await Promise.all([getDoc(ref.pending),getDoc(ref.body)]);
+    verifyVersion(pending,entry);
+    const result=decode(pending,body);
+    const reference=result.meta.clip?await clip(entry.id):null;
+    return {...result,reference};
+  }
+  async function decide(entry,approve,comment=''){
+    requireValid(typeof approve==='boolean'&&(!approve||!entry.invalid));
+    const ref=item(entry.id),reason=comment.trim();
+    requireValid(reason.length<=240);
+    // Checking the server timestamp also prevents approval of a withdrawn
+    // and resubmitted lesson under the same ID from a stale preview.
+    await runTransaction(db,async transaction=>{
+      const snap=await transaction.get(ref.pending);
+      verifyVersion(snap,entry);
+      if(approve){
+        metadata(snap);
+        transaction.set(ref.post,{...snap.data(),created:serverTimestamp()});
+        transaction.update(ref.owner,{state:'approved',reviewed:serverTimestamp()});
+      }else{
+        transaction.delete(ref.body);
+        if(snap.get('clip'))transaction.delete(ref.clip);
+        transaction.update(ref.owner,{state:'rejected',reviewed:serverTimestamp(),reason});
+      }
+      transaction.delete(ref.pending);
+    });
+  }
+  return {status,consent,submit,remove,list,lookup,open,clip,canReview,queue,preview,decide};
 }

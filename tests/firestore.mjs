@@ -43,9 +43,27 @@ try{
 
 // A second simulation exercises the exact Studio publication / revocation methods.
 const {community}=await import('../studio/community.js');
-const {getDoc:read}=await import('firebase/firestore/lite');
+const {getDoc:read,updateDoc}=await import('firebase/firestore/lite');
+// The emulator's local admin endpoint stands in for trusted owner provisioning.
+const mod=setup(),reviewer=await signup(mod);
+const project='demo-dexguitar';
+const admin=async(url,body,method='POST')=>{
+  const reply=await fetch(url,{method,headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.ok(reply.ok,await reply.text());
+};
+await admin('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/'+project+'/accounts:update',
+  {localId:reviewer.uid,emailVerified:true});
+await reviewer.reload();await reviewer.getIdToken(true);
+const role='http://127.0.0.1:8787/v1/projects/'+project+'/databases/(default)/documents/reviewers/'+reviewer.uid;
+await admin(role,{fields:{enabled:{booleanValue:true}}},'PATCH');
+const R=community(mod.db,reviewer.uid);
+assert.equal(await R.canReview(),true);
 const uidA=(await signup(a)).uid,uidB=(await signup(b)).uid;
 const A=community(a.db,uidA),B=community(b.db,uidB);
+await admin('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/'+project+'/accounts:update',
+  {localId:uidB,emailVerified:true});
+await b.auth.currentUser.reload();await b.auth.currentUser.getIdToken(true);
+assert.equal(await B.canReview(),false);
 const id=doc(collection(a.db,'community')).id;
 const privateRef=doc(a.db,'users',uidA,'lessons',id);
 const sample={
@@ -57,14 +75,48 @@ const form={title:'岸边练习',alias:'Cloud',tags:['摇滚乐','Guitar']};
 try{
   await denied(A.consent(id,true));
   await setDoc(privateRef,{...example,created:serverTimestamp()});
-  assert.deepEqual(await A.status(id),{published:false,granted:false});
+  assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
   await A.consent(id,true);
   await denied(read(doc(b.db,'users',uidA,'grants',id)));
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);
   await denied(deleteDoc(privateRef));
-  await A.publish(id,sample,form);
-  assert.deepEqual(await A.status(id),{published:true,granted:true});
-  await denied(B.publish(id,sample,form));
+  await denied(setDoc(doc(a.db,'reviewers',uidA),{enabled:true}));
+  await denied(setDoc(doc(mod.db,'reviewers',uidB),{enabled:true}));
+  await denied(getDoc(doc(mod.db,'users',uidA,'lessons',id)));
+  await A.submit(id,sample,form);
+  assert.equal((await A.status(id)).state,'pending');
+  await denied(A.queue());await denied(B.queue());
+  const entry=async()=>{const e=(await R.queue()).items.find(x=>x.id===id);assert.ok(e);return e};
+  const first=await entry();
+  await denied(A.decide(first,true));await denied(B.decide(first,false));
+  await denied(updateDoc(doc(a.db,'owners',id),{state:'approved'}));
+  await denied(setDoc(doc(a.db,'community',id),{...form,created:serverTimestamp()}));
+  await denied(updateDoc(doc(a.db,'submissions',id),{title:'edited'}));
+  await denied(setDoc(doc(a.db,'clips',id),{mime:'video/mp4',media:Bytes.fromUint8Array(Uint8Array.of(1))}));
+  await denied(A.submit(id,sample,form));
+  assert.equal(await B.lookup(id),null);
+  assert.ok(!(await B.list('Cloud')).items.some(x=>x.id===id));
+  await denied(B.open(id));
+  await denied(read(doc(visitor.db,'submissions',id)));
+  await denied(read(doc(b.db,'submissions',id)));
+  await denied(read(doc(b.db,'performances',id)));
+  assert.equal((await R.preview(first)).meta.title,form.title);
+  await A.remove(id);
+  assert.equal((await A.status(id)).state,'private');
+  await A.submit(id,sample,form);
+  await assert.rejects(R.decide(first,true),/changed/);
+  const second=await entry();
+  const bad=writeBatch(mod.db);
+  bad.set(doc(mod.db,'community',id),{...(await read(doc(mod.db,'submissions',id))).data(),title:'Edited',created:serverTimestamp()});
+  bad.update(doc(mod.db,'owners',id),{state:'approved',reviewed:serverTimestamp()});
+  bad.delete(doc(mod.db,'submissions',id));
+  await denied(bad.commit());
+  await R.decide(second,true);
+  await assert.rejects(A.remove(id,false,'pending'),/Status changed/);
+  await assert.rejects(R.decide(second,false),/changed/);
+  console.log('PASS: private review queue, no direct posts, immutable decisions, withdrawals and stale reviews');
+  assert.deepEqual(await A.status(id),{state:'approved',reason:'',granted:true});
+  await denied(B.submit(id,sample,form));
   await denied(B.remove(id));
   await denied(getDoc(doc(b.db,'owners',id)));
   await denied(getDoc(doc(visitor.db,'community',id)));
@@ -84,15 +136,15 @@ try{
   assert.ok(!JSON.stringify(result).includes('Private title')&&!result.result.score);
   await A.remove(id);
   assert.equal(await B.lookup(id),null);
-  assert.deepEqual(await A.status(id),{published:false,granted:true});
+  assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:true});
   await denied(getDoc(doc(b.db,'performances',id)));
   await A.consent(id,false);
   const jpeg=Uint8Array.of(255,216,7,255,217),cover=Bytes.fromUint8Array(jpeg);
-  const rawPublish=async extra=>{
+  const rawPublish=async (extra,legacy=false)=>{
     const batch=writeBatch(a.db);
     const post={...form,terms:[],created:serverTimestamp(),bpm:85,duration:1,count:1,clip:true,...extra};
-    batch.set(doc(a.db,'owners',id),{uid:uidA});
-    batch.set(doc(a.db,'community',id),post);
+    batch.set(doc(a.db,'owners',id),legacy?{uid:uidA}:{uid:uidA,state:'pending'});
+    batch.set(doc(a.db,legacy?'community':'submissions',id),post);
     batch.set(doc(a.db,'performances',id),{payload:'{}'});
     if(post.clip)batch.set(doc(a.db,'clips',id),{mime:'video/mp4',media:Bytes.fromUint8Array(Uint8Array.of(1))});
     return batch.commit();
@@ -101,11 +153,27 @@ try{
   await denied(rawPublish({cover:'https://example.com/cover.jpg'}));
   await denied(rawPublish({cover:Bytes.fromUint8Array(new Uint8Array(49153))}));
   await denied(rawPublish({cover,official:true}));
-  // Legacy clips without covers remain valid.
-  await rawPublish({});
+  await denied(rawPublish({},true));
+  await A.submit(id,sample,{...form,clip:{mime:'video/mp4',bytes:Uint8Array.of(7)}});
+  await R.decide(await entry(),true);
   assert.equal((await B.lookup(id)).cover,'');
   await A.remove(id);
-  await A.publish(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3),cover:jpeg}});
+  await A.submit(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3),cover:jpeg}});
+  const withClip=await entry();
+  await denied(B.clip(id));
+  await denied(read(doc(visitor.db,'clips',id)));
+  assert.deepEqual((await R.preview(withClip)).reference.bytes,Uint8Array.of(1,2,3));
+  await R.decide(withClip,false,'Please trim the intro.');
+  assert.deepEqual(await A.status(id),{state:'rejected',reason:'Please trim the intro.',granted:false});
+  assert.equal((await read(privateRef)).exists(),true);
+  assert.equal((await read(doc(mod.db,'submissions',id))).exists(),false);
+  assert.equal(await B.lookup(id),null);
+  await denied(B.clip(id));
+  await A.submit(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3),cover:jpeg}});
+  const revised=await entry();
+  await assert.rejects(R.decide(withClip,true),/changed/);
+  await R.decide(revised,true);
+  console.log('PASS: rejection removes media, private reason and resubmission require fresh approval');
   const card=await B.lookup(id);
   assert.equal(card.clip,true);assert.equal(card.official,false);
   assert.equal(card.cover,'data:image/jpeg;base64,'+cover.toBase64());
@@ -113,14 +181,15 @@ try{
   await denied(getDoc(doc(visitor.db,'community',id)));
   console.log('PASS: cover limits, authenticated thumbnails, legacy videos and reserved official flag');
   assert.deepEqual((await B.clip(id)).bytes,Uint8Array.of(1,2,3));
-  assert.deepEqual(await A.status(id),{published:true,granted:false});
+  assert.deepEqual(await A.status(id),{state:'approved',reason:'',granted:false});
   await A.consent(id,true);
   await A.remove(id,true);
   assert.equal((await read(privateRef)).exists(),false);
-  assert.deepEqual(await A.status(id),{published:false,granted:false});
+  assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);
   await denied(getDoc(doc(b.db,'clips',id)));
   console.log('PASS: grants, publication, keyword search, clip access, retraction and atomic removal');
 }finally{
+  await admin(role,undefined,'DELETE');await deleteUser(reviewer);
   await deleteUser(a.auth.currentUser);await deleteUser(b.auth.currentUser);
 }

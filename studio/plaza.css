@@ -331,3 +331,27 @@ html[lang^=zh] .heroCopy h1{font-size:clamp(32px,2.8vw,43px);letter-spacing:.02e
   #plaza:not(.asList) .withStill .art{height:clamp(162px,48vw,235px)}
   #coverPreview{gap:10px}
 }
+
+/* The review queue and its private, sandboxed lesson preview. */
+#reviewInbox{padding:10px 14px;background:#11211d9e;color:var(--ink)}
+#returnNote{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--lime);padding:8px 14px;background:#def7d70b}
+#moderation{width:min(95vw,820px);max-width:none;max-height:94dvh;overflow:auto}
+#moderation:has(#reviewDetail:not([hidden])){width:min(96vw,1290px)}
+#moderation .lined,#reviewDetail .actions{flex-wrap:wrap;gap:12px}
+#moderation .lined .actions{margin:0 0 0 auto;gap:18px}
+#reviewList{display:grid;gap:9px}
+.queueRow{display:flex;align-items:center;gap:15px;text-align:left;white-space:normal;padding:16px;border-radius:13px;color:var(--ink);background:#cfedd309;border:1px solid #c7ebcc1c}
+.queueRow:hover,.queueRow:focus-visible{border-color:#c3f77378;background:#a4d1bf10}
+.queueRow img{width:64px;height:54px;object-fit:cover;border-radius:7px}
+.queueRow small{display:block;margin-top:5px;color:#acbfb8;line-height:1.6;font-size:13px}
+.queueRow span:last-child{color:var(--lime);margin-left:auto;flex:none;font-size:13px}
+.queueRow span,#reviewMeta,#reviewTitle{overflow-wrap:anywhere;min-width:0}
+#reviewMore{margin-top:12px}
+#reviewDetail h3{font-size:21px}
+#reviewPlayer{width:100%;height:clamp(420px,57dvh,760px);border:1px solid var(--line);border-radius:13px;background:#101314;margin:0 0 16px}
+#reviewReason{width:100%;resize:vertical;background:#0c131483;color:var(--ink);padding:10px;border-radius:9px;border:1px solid var(--line);font:inherit;margin-top:6px}
+@media(max-width:650px){
+  .queueRow{gap:9px;padding:12px}.queueRow img{width:44px;height:54px}.queueRow span:last-child{display:none}
+  #reviewInbox{font-size:13px;padding:8px 10px}
+  #moderation .lined .actions{gap:10px}
+}

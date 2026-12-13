@@ -26,7 +26,9 @@ In the browser, **Continue in Codex** opens a short draft. Your provider process
 
 Community bookmarks store public lesson IDs on this device, grouped by account. The browser uses local storage and the Mac app also keeps these preferences across launches. Grid or list view and language are local preferences. Recent practice history resets on sign-out or reload. Opening Saved checks which bookmarked lessons are still available. Removing a bookmark does not affect the shared lesson.
 
-Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings, simulated joint motion, review and optional video. **Include original video and sound** starts checked. If the source is still available, Studio prepares a preview and picks a cover on your device. Otherwise, select the video again or uncheck the box. Confirming publication with this option enabled uploads the compressed clip with sound (up to 30 seconds, possibly the entire performance) and its JPEG cover when available (up to 48 KiB). Unchecking clears both and shares only the lesson. Studio remembers this choice for that lesson during this session. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
+Choose **Submit for review** to upload a private submission. The project owner can review the listing, lesson and any included media. Only approved versions appear in search or open through a community link. **Withdraw submission** removes a pending copy. Returning a submission deletes the submitted content, including the clip and cover, and retains the decision and optional note for the author. Resubmission requires another review. Your private lesson stays in your library.
+
+After approval, signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings, simulated joint motion, review and optional video. **Include original video and sound** starts checked. If the source is still available, Studio prepares a preview and picks a cover on your device. Otherwise, select the video again or uncheck the box. Submitting with this option enabled uploads the compressed clip with sound (up to 30 seconds, possibly the entire performance) and its JPEG cover when available (up to 48 KiB). Unchecking clears both and shares only the lesson. Studio remembers this choice for that lesson during this session. Check for faces, voices and identifying details before submitting. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
 
 **Unpublish** removes the community entry, playback data, cover and optional video. Your private lesson stays. **Delete** in your library removes the saved lesson, its community post and any research permission. Copies saved by you or other members are independent. Records persist until removed. Sign out on shared devices.
 
@@ -64,7 +66,9 @@ Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 As
 
 公开的互动课程包含仿真轨迹和核对报告。发布前会移除私人指板标记和音量包络。
 
-发布需要单独操作并确认。登录用户可以搜索、查看或保存公开标题、自选昵称、关键词、3D 课程、六线谱、声音合成参数及可选视频。发布框默认勾选「附上原片和原声」。原片仍可用时，应用会在本机生成预览并选取封面。找不到原片时，可重新选择视频或取消勾选。保留勾选并确认发布后，系统会上传带原声的压缩视频（最长 30 秒，可能包含完整演奏）和可用的 JPEG 封面（最大 48 KiB）。取消勾选会清除待发布的视频和封面，只分享课程。本次会话会记住这节课的选择。发布前请检查画面、声音和个人信息。作品归属记录单独保存账号标识，社区作品不含账号邮箱或私人乐谱文档。
+点击「提交审核」会把投稿上传至私有待审区，项目所有者可核对作品信息、课程及所附媒体。仅审核通过的版本可被社区搜索或通过分享链接打开。「撤回投稿」会删除待审副本。退回时会删除送审内容（包括视频和封面），保留审核结果和给作者的简短意见。重新提交需要再次审核。私人课程始终保留在你的曲库中。
+
+通过后，登录用户可以搜索、查看或保存公开标题、自选昵称、关键词、3D 课程、六线谱、声音合成参数及可选视频。发布框默认勾选「附上原片和原声」。原片仍可用时，应用会在本机生成预览并选取封面。找不到原片时，可重新选择视频或取消勾选。保留勾选并提交审核时，系统会上传带原声的压缩视频（最长 30 秒，可能包含完整演奏）和可用的 JPEG 封面（最大 48 KiB）。取消勾选会清除待发布的视频和封面，只分享课程。本次会话会记住这节课的选择。提交前请检查画面、声音和个人信息。作品归属记录单独保存账号标识，社区作品不含账号邮箱或私人乐谱文档。
 
 「下架作品」移除社区记录、播放数据、封面和所附视频，私人课程会保留。从私人曲库「删除」课程时，社区作品和研究授权也会一起移除。已下载的副本不受影响。记录保留到你主动移除为止。在共用设备上请退出账号。
 

@@ -173,7 +173,10 @@
     <div class="heroCopy">
       <h1>Community</h1>
       <p>Explore guitar phrases with 3D fingering and synced TAB.</p>
-      <button type="button" id="contribute" class="primary"><span data-icon="plus"></span>Share a lesson</button>
+      <div class="actions">
+        <button type="button" id="contribute" class="primary"><span data-icon="plus"></span>Share a lesson</button>
+        <button type="button" id="reviewInbox" class="ghost" hidden>Review submissions</button>
+      </div>
     </div>
   </div>
   <div class="finder">
@@ -295,6 +298,11 @@
 <dialog id="publish" class="sheet">
   <div class="lined"><h2>Community sharing</h2><button class="text" data-dismiss>Close</button></div>
   <p id="publishState" role="status"></p>
+  <div id="pendingPost" hidden>
+    <p>The reviewer can preview your submission. Reopen this panel to check its status or withdraw it before approval.</p>
+    <button id="withdraw" class="ghost">Withdraw submission</button>
+  </div>
+  <p id="returnNote" hidden></p>
   <form id="publishForm" hidden>
     <div class="publishMeta">
       <label>Public title<input id="publicName" required maxlength="80"></label>
@@ -310,7 +318,7 @@
       </div>
       <p id="clipExcluded" hidden>Only the lesson will be shared. No video, original audio or cover.</p>
       <div id="clipDetails">
-        <p>Publishing uploads a compressed clip of up to 30 seconds and its cover. Signed-in members can watch and save them.</p>
+        <p>Submitting uploads a compressed clip of up to 30 seconds and its cover for review. After approval, members can watch and save them.</p>
         <p id="clipMissing" hidden>The video is unavailable here. Select it again or uncheck the box to share just the lesson.</p>
         <input type="file" id="clipFile" accept="video/*" hidden>
         <button id="retryClip" type="button" class="ghost" hidden>Prepare preview</button>
@@ -328,15 +336,39 @@
         <p id="clipState" role="status"></p>
       </div>
     </div>
-    <p>Members can search, play and copy the shared 3D lesson, TAB, sound settings, keywords, public title and alias. Your email stays private. Sharing does not grant research permission.</p>
-    <label class="check"><input type="checkbox" id="agreeShare" required><span>I have the rights and permissions to publish this material to the community.</span></label>
-    <button class="primary" id="publishAction" disabled>Publish to community</button>
+    <p>After approval, members can search, play and copy your 3D lesson, TAB, sound settings, keywords, title and alias. Your email stays private. Sharing does not grant research permission.</p>
+    <label class="check"><input type="checkbox" id="agreeShare" required><span>I have permission to submit this material for review and share it with the community after approval.</span></label>
+    <button class="primary" id="publishAction" disabled>Submit for review</button>
   </form>
   <div id="posted" hidden>
     <p>Anyone signed in with the link can study this lesson. Removing it from the community keeps your private lesson. Others may have saved copies.</p>
     <input id="permalink" readonly aria-label="Lesson link">
     <div class="actions"><button id="copyLink" class="primary">Copy link</button><button id="retract" class="ghost">Unpublish</button></div>
   </div>
+</dialog>
+<dialog id="moderation" class="sheet" aria-labelledby="queueTitle">
+  <div class="lined">
+    <h2 id="queueTitle">Review submissions</h2>
+    <div class="actions">
+      <button class="text" id="reviewRefresh">Refresh</button>
+      <button class="text" id="reviewBack" hidden>Back to queue</button>
+      <button class="ghost" id="reviewClose">Close</button>
+    </div>
+  </div>
+  <p id="reviewStatus" role="status"></p>
+  <div id="reviewList"></div>
+  <button id="reviewMore" class="ghost" hidden>Load more</button>
+  <section id="reviewDetail" hidden>
+    <h3 id="reviewTitle"></h3>
+    <p id="reviewMeta"></p>
+    <iframe id="reviewPlayer" sandbox="allow-scripts" title="DexGuitar" hidden></iframe>
+    <label for="reviewReason">Note to the author if returned (optional)</label>
+    <textarea id="reviewReason" rows="2" maxlength="240"></textarea>
+    <div class="actions">
+      <button class="primary" id="reviewApprove" disabled>Approve and publish</button>
+      <button class="ghost" id="reviewReject">Return for changes</button>
+    </div>
+  </section>
 </dialog>
 <dialog id="note">
 <form id="noteForm">

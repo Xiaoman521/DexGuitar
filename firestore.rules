@@ -35,13 +35,43 @@ service cloud.firestore {
         && request.resource.data.granted == request.time;
     }
     function signedIn() { return request.auth != null; }
-    function publishes(id) {
+    // This record is provisioned by the project owner outside the client.
+    match /reviewers/{uid} {
+      allow get: if owner(uid) && request.auth.token.email_verified == true;
+    }
+    function reviewer() {
+      return signedIn() && request.auth.token.email_verified == true
+        && get(/databases/$(database)/documents/reviewers/$(request.auth.uid)).data.enabled == true;
+    }
+    function binding(id) {
+      return /databases/$(database)/documents/owners/$(id);
+    }
+    function pending(id) {
+      return /databases/$(database)/documents/submissions/$(id);
+    }
+    function live(id) {
+      return /databases/$(database)/documents/community/$(id);
+    }
+    function performance(id) {
+      return /databases/$(database)/documents/performances/$(id);
+    }
+    function video(id) {
+      return /databases/$(database)/documents/clips/$(id);
+    }
+    function submits(id) {
       return signedIn() && id.matches('[a-zA-Z0-9]{20}')
-        && getAfter(/databases/$(database)/documents/owners/$(id)).data.uid == request.auth.uid;
+        && getAfter(binding(id)).data.uid == request.auth.uid
+        && getAfter(binding(id)).data.state == 'pending'
+        && (!exists(binding(id)) || get(binding(id)).data.state == 'rejected')
+        && existsAfter(pending(id));
     }
     function retracts(id) {
-      return signedIn() && get(/databases/$(database)/documents/owners/$(id)).data.uid == request.auth.uid
-        && !existsAfter(/databases/$(database)/documents/owners/$(id));
+      return signedIn() && exists(binding(id)) && get(binding(id)).data.uid == request.auth.uid
+        && !existsAfter(binding(id));
+    }
+    function decided(id,state) {
+      return reviewer() && exists(pending(id)) && !existsAfter(pending(id))
+        && getAfter(binding(id)).data.state == state;
     }
     function validPost(d) {
       return d.keys().hasOnly(['title','alias','tags','terms','created','bpm','duration','count','clip','cover'])
@@ -55,42 +85,61 @@ service cloud.firestore {
         && d.duration is number && d.duration > 0 && d.duration < 31
         && d.count is int && d.count >= 1 && d.count <= 180;
     }
-    // UID is only in the private owner binding. Publication and retraction are atomic.
-    match /owners/{id} {
-      allow get: if signedIn() && (!exists(/databases/$(database)/documents/owners/$(id))
-        || resource.data.uid == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
-        && request.resource.data.uid == request.auth.uid
+    function validSubmission(id,d) {
+      return signedIn() && d.keys().hasOnly(['uid','state']) && d.uid == request.auth.uid
+        && d.state == 'pending'
         && exists(/databases/$(database)/documents/users/$(request.auth.uid)/lessons/$(id))
-        && existsAfter(/databases/$(database)/documents/community/$(id));
+        && !exists(live(id)) && existsAfter(pending(id));
+    }
+    function validDecision(id,d) {
+      return reviewer() && resource.data.state == 'pending' && d.uid == resource.data.uid
+        && exists(pending(id)) && !existsAfter(pending(id)) && d.reviewed == request.time
+        && d.keys().hasOnly(['uid','state','reviewed','reason'])
+        && ((d.state == 'approved' && !('reason' in d) && existsAfter(live(id)))
+          || (d.state == 'rejected' && d.reason is string && d.reason.size() <= 240
+            && !existsAfter(live(id)) && !existsAfter(performance(id)) && !existsAfter(video(id))));
+    }
+    // Private, immutable ownership. A decision cannot change the author.
+    match /owners/{id} {
+      allow get: if signedIn() && (!exists(binding(id)) || resource.data.uid == request.auth.uid);
+      allow create: if validSubmission(id,request.resource.data);
+      allow update: if (resource.data.uid == request.auth.uid && resource.data.state == 'rejected'
+        && validSubmission(id,request.resource.data)) || validDecision(id,request.resource.data);
       allow delete: if signedIn() && resource.data.uid == request.auth.uid
-        && !existsAfter(/databases/$(database)/documents/community/$(id))
-        && !existsAfter(/databases/$(database)/documents/performances/$(id))
-        && !existsAfter(/databases/$(database)/documents/clips/$(id));
+        && !existsAfter(live(id)) && !existsAfter(pending(id))
+        && !existsAfter(performance(id)) && !existsAfter(video(id));
+    }
+    match /submissions/{id} {
+      allow get: if reviewer();
+      allow list: if reviewer() && request.query.limit <= 20;
+      allow create: if submits(id) && validPost(request.resource.data)
+        && existsAfter(performance(id)) && request.resource.data.clip == existsAfter(video(id));
+      allow delete: if retracts(id) || (reviewer() && getAfter(binding(id)).data.state in ['approved','rejected']);
     }
     match /community/{id} {
       allow get: if signedIn();
       allow list: if signedIn() && request.query.limit <= 20;
-      allow create: if publishes(id) && validPost(request.resource.data)
-        && existsAfter(/databases/$(database)/documents/performances/$(id))
-        && request.resource.data.clip == existsAfter(/databases/$(database)/documents/clips/$(id));
+      allow create: if decided(id,'approved') && request.resource.data.created == request.time
+        && request.resource.data.diff(get(pending(id)).data).affectedKeys().hasOnly(['created']);
       allow delete: if retracts(id);
     }
+    // Approval moves the listing only. The reviewed recording and lesson stay immutable.
     match /performances/{id} {
-      allow get: if signedIn() && exists(/databases/$(database)/documents/community/$(id));
-      allow create: if publishes(id) && request.resource.data.keys().hasOnly(['payload'])
+      allow get: if signedIn() && (exists(live(id)) || (reviewer() && exists(pending(id))));
+      allow create: if submits(id) && request.resource.data.keys().hasOnly(['payload'])
         && request.resource.data.payload is string && request.resource.data.payload.size() > 0
         && request.resource.data.payload.size() <= 400000;
-      allow delete: if retracts(id);
+      allow delete: if retracts(id) || decided(id,'rejected');
     }
     match /clips/{id} {
-      allow get: if signedIn() && get(/databases/$(database)/documents/community/$(id)).data.clip == true;
-      allow create: if publishes(id) && getAfter(/databases/$(database)/documents/community/$(id)).data.clip == true
+      allow get: if signedIn() && ((exists(live(id)) && get(live(id)).data.clip == true)
+        || (reviewer() && get(pending(id)).data.clip == true));
+      allow create: if submits(id) && getAfter(pending(id)).data.clip == true
         && request.resource.data.keys().hasOnly(['media','mime'])
         && request.resource.data.mime in ['video/mp4','video/webm']
         && request.resource.data.media is bytes && request.resource.data.media.size() > 0
         && request.resource.data.media.size() <= 921600;
-      allow delete: if retracts(id);
+      allow delete: if retracts(id) || decided(id,'rejected');
     }
   }
 }

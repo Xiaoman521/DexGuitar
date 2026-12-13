@@ -14,7 +14,9 @@ test('the chosen language applies to authentication, error states and the player
         'Check your email and password.','Include original video and sound','Replace video',
         'Only the lesson will be shared. No video, original audio or cover.',
         'The video is unavailable here. Select it again or uncheck the box to share just the lesson.',
-        'Publishing uploads a compressed clip of up to 30 seconds and its cover. Signed-in members can watch and save them.',
+        'Submitting uploads a compressed clip of up to 30 seconds and its cover for review. After approval, members can watch and save them.',
+        'Review submissions','Submit for review','Pending review · Hidden from the community.',
+        'Approve and publish','Withdraw submission','Return for changes',
         'Library · The cloud service is offline. Please retry.','Save failed. Your session expired. Sign in again. Export your lesson before leaving.',
         'Edit note 3','12 notes','MuJoCo · 4/5 fretted contacts · 3/4 pick releases','Saved to cloud']){
         assert.equal(/[\u4e00-\u9fff]/.test(t(source)),lang==='zh',source);

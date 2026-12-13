@@ -15,6 +15,7 @@ import {checkPerformance,decodePacket,keywords,splitTags,suggestedTags,musicSumm
 import {visibleTags} from './catalog.js';
 import {createPlaza} from './plaza.js';
 import {community} from './community.js';
+import {createModeration} from './moderation.js';
 import {agentDialog} from './agent.js';
 import {shareVideo} from './share-video.js';
 
@@ -96,6 +97,7 @@ async function init() {
     text('emailUser',user?.email||user?.displayName||'');hide('signOut',!user);
     text('generate','Generate & save ↗');
     if(!user){page('welcome');return}
+    moderation.connect(user.emailVerified);
     page('studio');loadScore(example);if(!followLink())loadLibrary();
   });
 }
@@ -421,7 +423,7 @@ function resetFeatures(){
   assistant.cancel();movie.reset();localOriginals.clear();
   for(const dlg of ['rights','publish'])$(dlg).close();
   working=false;$('publishForm').reset();media.reset();
-  plaza.reset(session?.uid);$('selectShare').close();$('shareChoices').replaceChildren();
+  moderation.reset();plaza.reset(session?.uid);$('selectShare').close();$('shareChoices').replaceChildren();
   $('permalink').value='';$('rightsTitle').textContent='';$('byline').textContent='';
   libraryRows=[];libraryDirty=true;extraTags=[];
 }
@@ -512,12 +514,20 @@ function setGrant(on){
   hide('rightsBody',false);hide('grantChoice',on);hide('grant',on);hide('revoke',!on);
   $('agreeResearch').disabled=false;$('agreeResearch').checked=false;$('grant').disabled=true;$('revoke').disabled=false;
 }
-function setPublished(on){
-  text('publishState',on?'Published · Visible to signed-in members.':'Private · Review what you want to publish.');
-  hide('publishForm',on);hide('posted',!on);
-  $('permalink').value=on?linkFor(saveId):'';
-  $('retract').disabled=false;
-  if(on)media.close();
+function setSubmission({state,reason=''}){
+  const approved=state==='approved',pending=state==='pending';
+  const messages={
+    private:'Private · Your submission will be reviewed before it appears in the community.',
+    pending:'Pending review · Hidden from the community.',
+    approved:'Published · Visible to signed-in members.',
+    rejected:'Returned for changes · Update your submission and send it for review again.'
+  };
+  text('publishState',messages[state]);
+  hide('publishForm',approved||pending);hide('posted',!approved);hide('pendingPost',!pending);
+  $('returnNote').textContent=reason;hide('returnNote',!reason);
+  $('permalink').value=approved?linkFor(saveId):'';
+  $('retract').disabled=$('withdraw').disabled=false;
+  if(approved||pending)media.close();
   else{
     $('publishForm').reset();
     media.open(saveId,active.lesson.duration,localOriginals.get(saveId));
@@ -534,12 +544,12 @@ async function manage(kind){
   if(!privateSaved||!active||publicMeta)return;
   const rev=++dialogRev,permission=kind==='rights',status=permission?'rightsState':'publishState';
   if(permission){$('rightsTitle').textContent=active.lesson.title;hide('rightsBody')}
-  else{hide('publishForm');hide('posted')}
+  else{hide('publishForm');hide('posted');hide('pendingPost');hide('returnNote');$('returnNote').textContent='';$('permalink').value=''}
   text(status,'Loading…');$(kind).showModal();
   try{
     const s=await shared.status(saveId);
     if(rev!==dialogRev||!$(kind).open)return;
-    if(permission)setGrant(s.granted);else setPublished(s.published);
+    if(permission)setGrant(s.granted);else setSubmission(s);
   }catch(e){
     if(rev===dialogRev){if(!permission)media.close();statusError(status,e)}
   }
@@ -582,9 +592,9 @@ $('publishForm').onsubmit=async e=>{
   if(!privateSaved||publicMeta||!$('publish').open||working||!$('agreeShare').checked||clip===undefined)return;
   const rev=dialogRev;
   try{
-    working=true;updatePublish();text('publishState','Publishing…');
-    await shared.publish(saveId,active,{title:$('publicName').value,alias:$('alias').value,tags:splitTags($('tags').value),clip});
-    if(rev===dialogRev){setPublished(true);$('publish').scrollTop=0}
+    working=true;updatePublish();text('publishState','Submitting for review…');
+    await shared.submit(saveId,active,{title:$('publicName').value,alias:$('alias').value,tags:splitTags($('tags').value),clip});
+    if(rev===dialogRev){setSubmission({state:'pending'});$('publish').scrollTop=0}
   }catch(err){
     if(rev===dialogRev){
       if(!err.code)text('publishState','Check the title, alias and keywords. No email addresses or links.');
@@ -593,18 +603,34 @@ $('publishForm').onsubmit=async e=>{
     }
   }finally{if(rev===dialogRev){working=false;updatePublish()}}
 };
-click('retract',async()=>{
-  if(!privateSaved||!confirm(t('Remove this lesson and clip from the community? Your private lesson stays.')))return;
-  const rev=dialogRev;$('retract').disabled=true;
+async function takeDown(pending){
+  const prompt=pending?'Withdraw this submission and remove its review copy? Your private lesson stays.':
+    'Remove this lesson and clip from the community? Your private lesson stays.';
+  if(!privateSaved||working||!confirm(t(prompt)))return;
+  const rev=dialogRev,button=$(pending?'withdraw':'retract');
+  working=true;button.disabled=true;updatePublish();
   try{
-    await shared.remove(saveId);
-    if(rev===dialogRev){setPublished(false);text('publishState','Unpublished. Your private lesson is unchanged.')}
-  }catch(e){if(rev===dialogRev){statusError('publishState',e);$('retract').disabled=false}}
-});
+    await shared.remove(saveId,false,pending?'pending':'approved');
+    if(rev===dialogRev){
+      setSubmission({state:'private'});
+      text('publishState',pending?'Withdrawn. Your private lesson is unchanged.':'Unpublished. Your private lesson is unchanged.');
+    }
+  }catch(e){if(rev===dialogRev)statusError('publishState',e)}
+  finally{if(rev===dialogRev){working=false;button.disabled=false;updatePublish()}}
+}
+click('retract',()=>takeDown(false));
+click('withdraw',()=>takeDown(true));
 
 // No lesson body or original clip is fetched while browsing.
 const studies=__DEX_STUDIES__;
 const plaza=createPlaza({studies,getFeed:()=>shared,open:readPost,explain:e=>t(message(e))});
+const moderation=createModeration({
+  feed:()=>shared,explain:e=>t(message(e)),pause:()=>plaza.stop(),refresh:()=>plaza.enter(),
+  render:async({result,reference})=>{
+    const source=reference?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
+    return (await buildPage(result)).replace('__DG_REFERENCE__',source);
+  }
+});
 function unroute(){
   if(/^#(community$|learn\/|study\/)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
 }
@@ -634,7 +660,12 @@ async function readPost(item){
 }
 function followLink(){
   if(!session||!$('retry').hidden||document.querySelector('dialog[open]'))return false;
-  if(location.hash==='#community'){pageToken++;clearPlayer();openPlaza();return true}
+  if(location.hash==='#community'||location.hash==='#review'){
+    const review=location.hash==='#review';
+    pageToken++;clearPlayer();openPlaza();
+    if(review)moderation.show();
+    return true;
+  }
   const id=location.hash.slice(7);
   const item=location.hash.startsWith('#study/')?studies.find(i=>i.id===id):
     location.hash.startsWith('#learn/')&&validId(id)?{id}:null;

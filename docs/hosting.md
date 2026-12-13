@@ -53,8 +53,18 @@ For your own domain, replace the allowed origins in `skills/dexguitar/scripts/co
 |---|---|---|
 | Score and player parameters | `users/{uid}/lessons/{id}` | Owner |
 | Optional research grant | `users/{uid}/grants/{id}` | Owner |
-| Ownership binding | `owners/{id}` | Owner |
+| Ownership, review state and return note | `owners/{id}` | Author can read their own record |
+| Review permission | `reviewers/{uid}` | Verified account can read its own record. No client writes |
+| Pending listing and optional cover | `submissions/{id}` | Reviewer only |
 | Search fields | `community/{id}` | Signed-in members |
-| Public performance and optional excerpt | `performances/{id}` and `clips/{id}` | Signed-in members with a published lesson ID |
+| Performance and optional excerpt | `performances/{id}` and `clips/{id}` | Reviewer while pending, signed-in members once approved |
 
-The app pages through 12 search records at a time and fetches video on demand. Search uses Firestore array membership for indexed terms, including title words, short Latin prefixes and CJK fragments. It does not rank results by similarity. The official deployment uses Firestore for short compressed clips. Storage, bandwidth and read quotas are shared across accounts. Monitor usage before opening a large community. Plan object storage, moderation and per-user rate controls for higher traffic or longer video. This release has no automated moderation or training job.
+### Set up owner review
+
+1. Deploy the Firestore rules before accepting submissions. Sign into Studio with your verified owner account. Copy the account UID from Firebase Authentication.
+2. In the project's Firestore console, create exactly one document at `reviewers/{uid}` for that UID with a boolean field `enabled` set to `true`. Use a trusted administrator account. Never put an admin key in Studio. To revoke permission, delete this one role document. Without a reviewer, submissions stay pending.
+3. Sign back in, open **Community → Review submissions** or `/#review` and check the lesson, title, alias, tags, cover and any attached video. Choose **Approve and publish** or **Return for changes**. A decision is bound to the reviewed submission time. Authors can withdraw before the decision, read a private return note or remove an approved post.
+
+Pending listings never enter the public index. The rules deny direct publishing by older clients. Upgrade the web assets and desktop app alongside the rules. Existing published entries remain accessible. Review uses the same stored lesson and video as playback. Rejection and withdrawal delete submitted media. They leave the private library intact. Rejected entries keep the decision and optional note until resubmission or deletion.
+
+The app pages through 12 search records at a time and fetches video on demand. Search uses Firestore array membership for indexed terms, including title words, short Latin prefixes and CJK fragments. It does not rank results by similarity. The official deployment uses Firestore for short compressed clips. Storage, bandwidth and read quotas are shared across accounts. Monitor usage before opening a large community. Plan object storage and per-user rate controls for higher traffic or longer video. This release has no automated moderation or training job.
