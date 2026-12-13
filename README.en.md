@@ -100,11 +100,25 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 </details>
 
-## Key Features
+## Guitar & Right-Hand Recognition
 
-- **Automatic guitar & right-hand recognition**: Detects **acoustic** or **electric** guitar (with manual override) and analyzes fingerstyle (`p/i/m/a/c`), flat picking, and hybrid picking per passage. Switch to **Pluck** in the 3D player to inspect picking motion; occluded details are marked with `≈`.
-- **Local backing track separation**: Separate **Backing** and **Guitar only** stems locally from audio or video up to 5 minutes / 250 MiB (no model quota used), with speed control, A/B looping, beat-aligned metronome, and WAV export. Mix recording stems and **Synth** independently in the 3D player—try the dual-stem demo [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3).
-- **Multi-section 3D lessons for longer videos**: For videos over 30 seconds, choose a **Custom section**, **30-second sections**, or the **Whole video** (during beta, we recommend trying a section under 30s first). Sections merge into one continuous timeline with synced stems in your private library and optional stem embedding for offline HTML exports.
+Studio automatically identifies whether the lead instrument is an **acoustic** or **electric** guitar (with manual selection for close-ups or multi-guitar shots). Acoustic lessons use steel-string soundboard synthesis with five- and six-string strums; electric lessons keep pickups and FX, sharing the same standard-tuning fretboard model.
+
+During transcription, DexGuitar analyzes the picking hand per passage to distinguish **fingerstyle**, **flat picking**, and **hybrid picking**. Switch to **Pluck** in the 3D player to inspect the right hand: `p / i / m / a / c` denote thumb through little finger, `+` marks simultaneous pinches, arrows show brush direction, and `≈` marks estimated movements where fingers are occluded.
+
+## Local Backing Track & Dual-Stem Practice
+
+Drop audio or video up to 5 minutes and 250 MiB to separate **Backing** and **Guitar only** stems locally on your device (no model quota used, accelerated with WebGPU when available):
+
+1. Press **Play** to switch seamlessly between **Backing**, **Guitar only**, and **Original mix**, with a speed-synced metronome.
+2. Adjust BPM, pause on a downbeat to click **Set beat here** with millisecond fine-tuning, mark **A / B** to loop tricky bars, or export a stereo **Backing WAV**.
+3. Inside the 3D player, mix recording tracks (**Full mix / Backing / Guitar only / Track off**) independently with **Synth**. Try the dual-stem community demo [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3) right away.
+
+## Multi-Section 3D Lessons for Longer Videos
+
+For clips over 30 seconds, click **Choose a 3D section** to select a **Custom section**, **30-second sections**, or the **Whole video** (during beta, we recommend trying a section under 30s first), or start right from the current playhead or A/B loop.
+
+Studio hands the video to local Codex with live transfer, transcription, and simulation progress. Completed sections merge into one continuous timeline in your private library with aligned backing and guitar stems, and offline HTML exports let you include stems on demand.
 
 ## Development
 
