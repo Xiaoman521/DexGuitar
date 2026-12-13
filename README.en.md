@@ -128,7 +128,7 @@ Studio fits up to 360 notes per simulation, then automatically splits denser pas
 
 The private library shows one continuous lesson with a single timeline, including in offline HTML exports. Its sections are saved as individual private records. Earlier clients may display them separately. The original video and backing stay in the current session. Community submissions still use a single section of up to 30 seconds.
 
-Some official demos, including [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3), include a prepared track. Select **Backing** in the player to practice without downloading the model.
+The [Take 02 demo](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3) comes with both stems ready to play. Choose **Full mix**, **Backing**, **Guitar only** or **Track off** and toggle **Synth** independently. No separation step is needed.
 
 The player aligns your backing to the selected section and keeps it selected if you were practicing with it. Select **Include backing** and **Include guitar stem** independently before downloading interactive HTML. Both stems together can reconstruct the original mix. Each included track is extractable. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
 

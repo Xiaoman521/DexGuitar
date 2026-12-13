@@ -26,10 +26,18 @@ async function decode(file,limit){
 
 // An official backing is compressed to keep the community document small.
 // Decode it once to the same PCM format used by local practice.
-export async function preparedTrack(bytes,duration){
+async function preparedTrack(bytes,duration){
   const channels=await decode(new Blob([bytes],{type:'audio/mpeg'}),30);
   if(Math.abs(channels[0].length/rate-duration)>.08)throw Error('Invalid backing duration');
   return new Blob([wav(rate,...channels)],{type:'audio/wav'});
+}
+
+export async function preparedTracks({bytes,guitar},duration){
+  const [blob,solo]=await Promise.all([bytes,guitar].map(data=>
+    data?preparedTrack(data,duration).catch(()=>null):null));
+  // A missing or mismatched guitar must not disable a usable backing.
+  // Both decoded WAVs have identical PCM format, so size compares frame counts.
+  return blob?{blob,guitar:solo?.size===blob.size?solo:null}:null;
 }
 
 export async function webBacking(file,signal,progress){

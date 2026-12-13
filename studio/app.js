@@ -1,7 +1,7 @@
 import {videoInput} from './video.js';
 import {lessonBacking} from './lesson-range.js';
 import {decodeStudioPacket,joinSong,renderResult,songInfo,songRecords} from './song.js';
-import {webBacking,preparedTrack} from './web-backing.js';
+import {webBacking,preparedTracks} from './web-backing.js';
 import {lessonTempo} from './pulse.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
 import {initializeApp} from 'firebase/app';
@@ -401,15 +401,15 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   const ticket=++renderTicket;
   // Only curated examples open with a paired reference automatically.
   // For member posts, fetching the video remains a separate gesture.
-  const [result,reference,blob]=await Promise.all([
+  const [result,reference,stems]=await Promise.all([
     buildPage(data,meta?.showcase),
     meta?.official&&meta.clip?shared.clip(key).catch(()=>null):null,
-    track?preparedTrack(track.bytes,data.lesson.duration).catch(()=>null):null
+    track?preparedTracks(track,data.lesson.duration):null
   ]);
   if(!validSession(id)||ticket!==renderTicket)return;
   publicMeta=meta;privateSaved=saved&&!meta;
   active=data;html=result;saveId=key;showActions();
-  const backing=blob&&reference?{blob,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
+  const backing=stems&&reference?{...stems,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
   setViewerFile(reference,backing);
   const source=reference&&!backing?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
   $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);

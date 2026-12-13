@@ -28,6 +28,19 @@ export function readShowcase(data,duration){
   }catch{return null}
 }
 
+// Only curated videos may ship prepared audio. Older demos have backing only.
+export function readBacking(meta,track){
+  if(!meta.official||!meta.clip||track?.mime!=='audio/mpeg'||
+     !Number.isInteger(track.offsetMs)||Math.abs(track.offsetMs)>2000)return null;
+  const stem=value=>{
+    if(!(value instanceof Bytes))return null;
+    const data=value.toUint8Array();
+    return data.length&&data.length<=700*1024?data:null;
+  };
+  const bytes=stem(track.media);
+  return bytes?{bytes,guitar:stem(track.guitar),offsetMs:track.offsetMs}:null;
+}
+
 export function community(db,uid){
   const item=id=>{
     requireValid(validId(id));
@@ -118,13 +131,8 @@ export function community(db,uid){
     const result=checkPerformance({mode:raw.mode,lesson:raw.lesson,sound:raw.sound,replay:raw.replay,...(raw.review?{review:raw.review}:{})});
     requireValid(result.lesson.title===meta.title);
     if(meta.official&&contents.showcase)meta.showcase=readShowcase(contents.showcase,result.lesson.duration);
-    const track=contents.backing;
-    if(meta.official&&meta.clip&&track?.mime==='audio/mpeg'&&track.media instanceof Bytes&&
-       Number.isInteger(track.offsetMs)&&Math.abs(track.offsetMs)<=2000){
-      const bytes=track.media.toUint8Array();
-      if(bytes.length>0&&bytes.length<=700*1024)return {meta,result,backing:{bytes,offsetMs:track.offsetMs}};
-    }
-    return {meta,result};
+    const backing=readBacking(meta,contents.backing);
+    return backing?{meta,result,backing}:{meta,result};
   }
   async function clip(id){
     const data=(await getDoc(item(id).clip)).data();
