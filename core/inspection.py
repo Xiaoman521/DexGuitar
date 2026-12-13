@@ -1,0 +1,144 @@
+"""Evidence, physically checked contacts and unresolved details are distinct."""
+from itertools import groupby
+from math import isfinite
+
+DETAILS=('pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing')
+LABELS=dict(zip(DETAILS,('音高','节奏','弦号','品位','指号','拨弦方向','技法','滑音终点','揉弦幅度','闷音','遗漏音符')))
+VISIBILITY={'both':'双手可见','fret':'仅按弦手可见','pick':'仅拨弦手可见','neither':'手部遮挡或出画','unknown':'可见性未确认'}
+INPUTS={'audio_video':'有画面和原声','frames_features':'仅有采样画面与音频特征','unknown':'未提供直接视听证据'}
+
+
+def coverage(raw,duration):
+    """Normalize a model's evidence log. Missing coverage remains unknown."""
+    if not isinstance(raw,list) or len(raw)>100:raise ValueError('Invalid visibility report.')
+    rows=[]
+    for src in raw:
+        if not isinstance(src,dict):raise ValueError('Invalid observation.')
+        when=src.get('start'),src.get('end')
+        if not all(type(x) in (float,int) and isfinite(x) for x in when):raise ValueError('Invalid inspection time.')
+        start,end=max(0,when[0]),min(duration,when[1])
+        if round(end,3)<=round(start,3):continue
+        view=src.get('visibility','unknown')
+        if not isinstance(view,str) or view not in VISIBILITY:view='unknown'
+        def fields(k):
+            values=src.get(k,[])
+            if not isinstance(values,list):raise ValueError('Expected a list of musical details.')
+            return [v for v in DETAILS if v in values]
+        guesses=fields('estimated')
+        if view not in ('both','fret'):guesses+=['string','fret','finger']
+        if view not in ('both','pick'):guesses+=['stroke']
+        rows.append(dict(start=round(start,3),end=round(end,3),visibility=view,estimated=list(dict.fromkeys(guesses)),
+                         unresolved=fields('unresolved'),corrected=fields('corrected')))
+    rows.sort(key=lambda row:row['start'])
+    out=[];last=0
+    def unknown(a,b):
+        return {'start':a,'end':b,'visibility':'unknown','estimated':['string','fret','finger','stroke'],'unresolved':[],'corrected':[]}
+    for r in rows:
+        if r['start']>last:out.append(unknown(last,r['start']))
+        out.append(r);last=max(last,r['end'])
+    if not out or duration>last:out.append(unknown(last,duration))
+    return out
+
+
+def diagnostic(impact):
+    return dict(uncertain=[],markers=[],wave=[.04]*420,missed=[list(x) for x in impact.get('missed',[])],
+                noPick=[a['at'] for a in impact['attacks'].values() if a.get('contact') is None],
+                before=impact.get('initial',impact['summary'])['fretted'])
+
+
+def audited_render(score,*,observations=None,duration=None,uncertain=(),markers=(),wave=(),onsets=(),removed=(),peaks=()):
+    from service import render_studio
+    from planner import Invalid
+    src=observations or {}
+    result=render_studio(score,duration=duration)
+    length=result['lesson']['duration']
+    windows=coverage(src.get('coverage',[]),length)
+    def observed_hand(t):
+        return any(r['start']<=t<r['end'] and r['visibility'] in ('fret','both')
+                   and 'finger' not in r['estimated']+r['unresolved'] for r in windows)
+    first=result['review']['before']
+    changed=set()
+    if result['lesson']['checks']['fretted']<result['lesson']['checks']['targets']:
+        # Preserve the pitches, strings, techniques and timing. Only compare different grips.
+        alternative=dict(score,notes=[dict(n) for n in score['notes']])
+        for t,grip in groupby(sorted(alternative['notes'],key=lambda x:x['time']),lambda n:n['time']):
+            g=list(grip)
+            if observed_hand(t) and any(n.get('finger') for n in g):continue
+            frets=[n['fret'] for n in g if n.get('fret') and n.get('technique')!='mute']
+            if frets and frets.count(min(frets))>=2:
+                for n in g:
+                    if n.get('fret')==min(frets):n['finger']=1
+                    else:n.pop('finger',None)
+        if alternative!=score:
+            try:
+                second=render_studio(alternative,duration=duration)
+                a,b=[r['lesson']['checks'] for r in (result,second)]
+                pairs=list(zip(result['lesson']['events'],second['lesson']['events']))
+                same=(len(pairs)==len(result['lesson']['events'])==len(second['lesson']['events']) and
+                      all({k:v for k,v in o.items() if k!='finger'}=={k:v for k,v in n.items() if k!='finger'}
+                          and (o['finger']==n['finger'] or not observed_hand(o['onset'])) for o,n in pairs))
+                if same and a['targets']==b['targets'] and b['fretted']>a['fretted'] and b['releases']>=a['releases']:
+                    changed={o['onset'] for o,n in pairs if o['finger']!=n['finger']}
+                    result=second
+            except Invalid:
+                pass
+    length=result['lesson']['duration']
+    review=result['review']
+    # A spectral onset can come from the backing track. Never infer a pitch match from it.
+    offbeat=set()
+    if onsets:
+        for note in result['lesson']['events']:
+            t=note['onset']
+            if t>.09 and note['technique']=='pick' and not any(abs(t-p)<.09 for p in onsets):
+                offbeat.add(t)
+    # Only flag single picked tones. Chords and harmonics make a peak match ambiguous.
+    pitch_check=set()
+    if peaks:
+        for t,group in groupby(result['lesson']['events'],key=lambda e:e['onset']):
+            notes=list(group)
+            if len(notes)!=1 or notes[0]['technique']!='pick' or 'slide_to' in notes[0]:continue
+            tones=[m for row in peaks if abs(row[0]-t)<.09 for m in row[2:]]
+            if tones and not any(abs(notes[0]['midi']-m-o)<=1 for m in tones for o in (0,12,-12,24,-24)):
+                pitch_check.add(t)
+    uncertain=set(uncertain)|pitch_check|{t for t,_ in removed}|set(v for v in src.get('uncertain',[]) if type(v) in (int,float) and 0<=v<=length)
+    review.update(before=first,changed=sorted(changed),uncertain=sorted(uncertain|changed|offbeat)[:180],
+                  offbeat=sorted(offbeat),markers=list(markers),wave=list(wave) or [.04]*420,
+                  input=src.get('input') if src.get('input') in INPUTS else 'unknown',
+                  coverage=windows,removed=[list(x) for x in sorted(set(removed))],pitchCheck=sorted(pitch_check))
+    return result
+
+
+def stamp(t):
+    return f'{int(t//60):02d}:{t%60:05.2f}'
+
+
+def markdown(result):
+    doc=result['lesson'];c=doc['checks'];r=result['review']
+    counts=len(set(e['onset'] for e in doc['events']))
+    def times(v):return '、'.join(stamp(t) for t in v) or '无'
+    def describe(v):return '、'.join(LABELS[x] for x in v) or '无单独标注'
+    rows=['# DexGuitar 演奏核对报告','',
+          f"时长 {doc['duration']:.2f} 秒 · {doc['bpm']} BPM · {counts} 组起音 · {len(doc['events'])} 个演奏事件（含闷音）",
+          '',f"本次{INPUTS[r['input']]}。仿真接触只检验机械手是否碰到目标，无法证明演奏者使用了同一指法。",
+          '',f"按弦目标命中 {c['fretted']}/{c['targets']}，初次为 {r['before']}。拨片离弦命中 {c['releases']}/{c['strokes']}。",
+          '', '## 建议先听这几处','']
+    for t,k,s,f in r['missed']:rows.append(f'- {stamp(t)}　{s} 弦 {f} 品，指号 {k}。未检测到目标按弦接触，合成音仍可能响起。')
+    for t in r['noPick']:rows.append(f'- {stamp(t)}　未检测到拨片离弦，合成音采用估计时刻。')
+    if not r['missed'] and not r['noPick']:rows.append('本次仿真没有漏掉目标接触。')
+    for t,field in r['removed']:
+        rows.append(f'- {stamp(t)}　{LABELS[field]}无法按原估计实现，已改用可播放的方案。')
+    if r['pitchCheck']:rows.append('- 单音与附近的频谱峰值不吻合，请听原声核对 '+times(r['pitchCheck'])+'。')
+    rows+=['','## 哪些细节来自推断','']
+    for v in r['coverage']:
+        rows+=[f"- {stamp(v['start'])}–{stamp(v['end'])}　{VISIBILITY[v['visibility']]}。推断项为{describe(v['estimated'])}。"]
+        if v['unresolved']:rows.append('  - 仍未还原的细节包括'+describe(v['unresolved'])+'。')
+        if v['corrected']:rows.append('  - 回看后修订了'+describe(v['corrected'])+'。')
+    rows+=['','## 本机检查与修复','',
+           '程序保留起音和弦品，必要时尝试调整按弦深度或横按。只有按弦命中改善且拨片命中不降低时才采用。']
+    if r['changed']:rows.append('- 调整了指号的时间点为 '+times(r['changed'])+'。')
+    if r['offbeat']:rows.append('- 附近未检测到起音的时间点为 '+times(r['offbeat'])+'。伴奏与连奏可能影响检测。')
+    rows+=['','滑音曲线、揉弦幅度、拨片力度和手腕轨迹是教学模拟。建议用原声半速复核。']
+    if r['uncertain']:
+        rows+=['','<details>',f"<summary>展开查看另外标记的 {len(r['uncertain'])} 组起音（可能与上面重合）</summary>",'',
+               times(r['uncertain']),'','</details>']
+    return '\n'.join(rows)+'\n'

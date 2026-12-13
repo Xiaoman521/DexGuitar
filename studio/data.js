@@ -1,4 +1,4 @@
-import {keywords} from './exchange.js';
+import {keywords,checkPerformance} from './exchange.js';
 const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato']);
 const tones=['glass','dry','drive','ambient'];
 function check(value,msg) { if (!value) throw new Error(msg); }
@@ -33,6 +33,7 @@ export function checkedResult(data) {
   check(Number.isInteger(sound.bpm)&&sound.bpm>=35&&sound.bpm<=210&&Array.isArray(sound.fx?.params)&&sound.fx.params.length===5,'Invalid effect settings.');
   for(const e of sound.events)check(Number.isFinite(e.start)&&e.start>=0&&e.start<=31&&Number.isFinite(e.end)&&e.end<=31&&e.end>=0&&Number.isInteger(e.pitch)&&e.pitch>=40&&e.pitch<=86,'Invalid note.');
   check(lesson.duration===sound.length && typeof lesson.title==='string','Invalid lesson.');
+  if(data.replay)checkPerformance(data);
   data.score=normalize(data.score);
   data.keywords=keywords(data.keywords??[]);
   return data;
@@ -40,7 +41,7 @@ export function checkedResult(data) {
 export function record(data,created) {
   checkedResult(data);
   const {title,bpm,tone,duration,events}=data.lesson;
-  const payload=JSON.stringify({mode:data.mode,score:data.score,lesson:data.lesson,sound:data.sound,keywords:data.keywords});
+  const payload=JSON.stringify({mode:data.mode,score:data.score,lesson:data.lesson,sound:data.sound,keywords:data.keywords,replay:data.replay,review:data.review});
   check(payload.length<=400000,'The lesson is too large. Split the phrase and try again.');
   return {title,created,schema:1,mode:data.mode,count:events.length,bpm,tone,duration,payload};
 }

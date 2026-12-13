@@ -58,7 +58,39 @@ export function suggestedTags(lesson){
 // Treat every file and every community record as untrusted. Only numeric
 // performance controls and bounded enums can reach the synthesizer / player.
 export function checkPerformance(data){
-  obj(data,['mode','score','lesson','sound','keywords']);
+  obj(data,['mode','score','lesson','sound','keywords','review','replay']);
+  if(data.replay!==undefined)ensure(data.mode==='mujoco'&&typeof data.replay==='string'&&
+    data.replay.length<=340000&&/^[a-zA-Z0-9+/]+=*$/.test(data.replay));
+  if(data.review!==undefined){
+    const r=data.review;
+    obj(r,['markers','wave','uncertain','missed','noPick','before','input','coverage','changed','offbeat','removed','pitchCheck']);
+    if('before' in r)ensure(integer(r.before,0,180));
+    if('input' in r)ensure(['audio_video','frames_features','unknown'].includes(r.input));
+    for(const key of ['noPick','changed','offbeat','pitchCheck']){
+      if(key in r)ensure(Array.isArray(r[key])&&r[key].length<=180&&r[key].every(time));
+    }
+    if('removed' in r){
+      ensure(Array.isArray(r.removed)&&r.removed.length<=720);
+      for(const item of r.removed)ensure(Array.isArray(item)&&item.length===2&&time(item[0])&&
+        ['finger','slide','vibrato','technique'].includes(item[1]));
+    }
+    if('missed' in r){
+      ensure(Array.isArray(r.missed)&&r.missed.length<=180);
+      for(const issue of r.missed)ensure(Array.isArray(issue)&&issue.length===4&&time(issue[0])&&integer(issue[1],1,4)&&integer(issue[2],1,6)&&integer(issue[3],0,22));
+    }
+    if('coverage' in r){
+      ensure(Array.isArray(r.coverage)&&r.coverage.length<=201);
+      for(const row of r.coverage){
+        obj(row,['start','end','visibility','estimated','unresolved','corrected']);
+        ensure(time(row.start)&&time(row.end)&&row.end>row.start&&['both','pick','fret','neither','unknown'].includes(row.visibility));
+        for(const key of ['estimated','unresolved','corrected'])ensure(Array.isArray(row[key])&&row[key].length<=11&&row[key].every(
+          x=>['pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing'].includes(x)));
+      }
+    }
+    ensure(Array.isArray(r.markers)&&r.markers.length<=180&&Array.isArray(r.wave)&&r.wave.length===420&&
+      r.wave.every(v=>numeric(v,0,1))&&Array.isArray(r.uncertain)&&r.uncertain.length<=180&&r.uncertain.every(time));
+    for(const mark of r.markers){obj(mark,['time','x','y']);ensure(time(mark.time)&&numeric(mark.x,0,1)&&numeric(mark.y,0,1))}
+  }
   const {mode,lesson:l,sound:s}=data;
   ensure(['mujoco','browser'].includes(mode));
   obj(l,['title','duration','tone','bpm','events','checks']);
@@ -111,8 +143,8 @@ export function decodePacket(packet,tagsOnly=false){
 }
 
 export function publicPerformance(data,title){
-  const {lesson,sound,mode}=checkPerformance(data);
-  return JSON.stringify({mode,lesson:{...lesson,title},sound});
+  const {lesson,sound,mode,replay,review}=checkPerformance(data);
+  return JSON.stringify({mode,lesson:{...lesson,title},sound,replay,review:review?{...review,markers:[],wave:Array(420).fill(.04)}:undefined});
 }
 
 export function musicSummary(lesson){
@@ -129,7 +161,7 @@ export function instruction(job,summary='',zh=false){
   ensure(/^[a-f0-9]{32}$/.test(job));
   const request=summary
     ? (zh?'仅根据以下音乐特征生成 2–4 组中英文成对的检索关键词，不猜歌名或身份。使用 --keywords-only。':'Generate 2–4 pairs of Chinese and English search keywords only from these musical facts. Do not guess titles or identities. Use --keywords-only. ')+summary
-    : (zh?'分析我附上的吉他演奏视频前 30 秒以内的一个乐句，按音频和画面转谱。标注不确定的音，自动生成 2–4 组中英文成对的检索关键词。用本机 MuJoCo 生成 .dglesson 并回传给等待中的练习室。没有附件请先提醒我添加。':'Transcribe one phrase up to 30 seconds from the attached guitar video, using audio and visible fingerings. Flag uncertainty separately. Automatically generate 2–4 pairs of Chinese and English search keywords. Run MuJoCo on this computer and return the .dglesson to the waiting tab. Ask for the attachment if missing.');
+    : (zh?'分析我附上的吉他演奏视频前 30 秒以内的一个乐句，按音频和画面转谱。回看可疑片段，区分看不清的指法、模型推测与仿真未命中，先检修再回传，附分时核对报告。自动生成 2–4 组中英文成对的检索关键词。用本机 MuJoCo 生成 .dglesson 并回传给等待中的练习室。没有附件请先提醒我添加。':'Transcribe one phrase up to 30 seconds from the attached guitar video, using audio and visible fingerings. Recheck disputed windows, run the local inspection, and return a timestamped report distinguishing inferred details and missing contacts. Automatically generate 2–4 pairs of Chinese and English search keywords. Run MuJoCo on this computer and return the .dglesson to the waiting tab. Ask for the attachment if missing.');
   return '$dexguitar · Studio\n'+request+'\nStudio task ID '+job+'\nUse the installed Skill scripts/studio.py with --pair '+job+'. No publication or research consent.';
 }
 export async function receive(job,signal){

@@ -67,10 +67,32 @@
   </section>
 </section>
 <section id="studio" hidden>
-  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="browse">Community</button><button class="ghost" id="import">↑ Import</button><button class="primary" id="useAstra">Use my Astra ↗</button></div></div>
-  <input type="file" id="upload" accept=".json,.dglesson,application/json" hidden>
+  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="browse">Community</button><button class="ghost" id="import">Open lesson</button></div></div>
+  <input type="file" id="upload" accept=".dglesson" hidden>
   <div class="workspace">
-    <section class="panel composer">
+    <section class="panel" id="movieInput">
+      <div id="route"><b>01　Video</b><i>→</i><span>02　GPT-6.3-Astra</span><i>→</i><span>03　MuJoCo</span><i>→</i><span>04　3D Studio</span></div>
+      <input type="file" id="movieFile" accept="video/mp4,video/quicktime,video/webm,.mov,.m4v" hidden>
+      <div id="movieZone">
+        <svg aria-hidden="true" width="66" height="50" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 66 50"><rect x="10" y="5" width="46" height="39" rx="9"/><path d="M17 16h32M17 33h32M22 6v10m10-10v10M42 6v10M22 33v10m10-10v10M42 33v10M4 21v7m58-7v7"/><path d="M30 21v8l7-4z" fill="currentColor"/></svg>
+        <h2>Drop a guitar video here</h2>
+        <p>Keep the fretboard in view and the guitar audible.</p>
+        <button class="ghost" id="chooseMovie">Choose video</button>
+        <small>MP4 · MOV · M4V · WebM　/　30 s　/　250 MiB</small>
+      </div>
+      <div id="movieChosen" hidden>
+        <video controls playsinline id="moviePreview" preload="metadata"></video>
+        <div class="lined"><b id="movieName"></b><button id="movieClear" class="text">Remove</button></div>
+      </div>
+      <div id="movieStatus" role="status"></div>
+      <button id="videoStart" class="primary" disabled>Generate with my Astra ↗</button>
+      <p id="movieHelp"></p>
+      <div class="actions">
+        <a id="getMac" hidden href="https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-macOS-arm64.dmg" rel="noopener">Download for Mac ↓</a>
+        <button class="text" id="skillHelp" hidden>Set up the Skill</button>
+      </div>
+    </section>
+    <section class="panel composer" hidden>
       <div class="lined"><h2>New lesson</h2><button class="text" id="demo">Load example</button></div>
       <div class="fields">
         <label>Title<input id="title" maxlength="80" required></label>
@@ -89,7 +111,7 @@
       <div class="lined"><h2>My lessons</h2><button class="text" id="refresh">Refresh</button></div>
       <div class="libList" id="lessons"></div>
       <button id="more" class="ghost" hidden>Show older lessons</button>
-      <div class="hint"><div class="eyebrow">Starting with a video?</div><p>Use your own Astra account to transcribe a clip. The local engine simulates both hands and sends the finished lesson back here.</p><button class="text" id="videoStart">Start with a video ↗</button></div>
+      <div class="hint"><div class="eyebrow">Private library</div><p>Open any lesson to practice or share it. Original video stays out of the library.</p></div>
     </aside>
   </div>
 </section>
@@ -108,7 +130,7 @@
 <section id="viewer" hidden>
   <div class="intro bar"><button id="back" class="ghost">← Studio</button>
     <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>
-    <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><button id="downloadLesson" class="primary">Save HTML ↓</button></div>
+    <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><label id="clipExport" hidden><input type="checkbox" id="embedMovie">Include video</label><button id="downloadLesson" class="primary">Download interactive HTML ↓</button></div>
   </div>
   <div id="byline" hidden></div>
   <iframe id="lesson" title="DexGuitar lesson" sandbox="allow-scripts allow-downloads"></iframe>
@@ -119,7 +141,7 @@
   <div class="flow">
     <div><b>1</b><div><strong>Install once on this computer</strong>
       <p>Unzip and run Install.command on Mac or Linux, or Install.cmd on Windows. Requires Python 3.9+ and pip. Start a fresh local Codex chat.</p>
-      <a class="text" href="https://github.com/Xiaoman521/DexGuitar/releases/download/v1.1.0/DexGuitar-Setup.zip" target="_blank" rel="noopener noreferrer">Download Skill + CPU engine ↓</a>
+      <a class="text" href="https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip" target="_blank" rel="noopener noreferrer">Download Skill + CPU engine ↓</a>
     </div></div>
     <div><b>2</b><div><strong>Choose Astra in Codex</strong>
       <p id="agentExplain"></p>

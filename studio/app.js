@@ -1,3 +1,4 @@
+import {videoInput} from './video.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
 import {initializeApp} from 'firebase/app';
 import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
@@ -56,6 +57,7 @@ function message(err) {
 }
 async function init() {
   settings=await webConfig(location.hostname);
+  movie.configure(settings);
   const {apiKey,projectId,appId,authDomain}=settings;
   hide('socialLogin',!settings.socialLogin);
   hide('localLogin',settings.socialLogin);
@@ -69,7 +71,7 @@ async function init() {
     hide('environment',false);
     text('privacy','Local test mode. Your account and lessons are stored in the emulators on this computer.');
   }
-  text('engine',settings.localEngine?'MuJoCo · Local CPU':'Browser · Fingering preview');
+  text('engine',settings.videoEngine?'Desktop  /  Astra + MuJoCo':'Video to 3D');
   onAuthStateChanged(auth,user=>{
     epoch++;session=user;loading=false;notice();resetFeatures();
     shared=user?community(db,user.uid):null;
@@ -182,9 +184,7 @@ $('upload').onchange=async e=>{
       if(confirm(t('Import this simulated lesson and save it to your private library?')))receiveLesson(decodePacket(value));
       return;
     }
-    if(f.size>65536||!f.name.toLowerCase().endsWith('.json'))throw new Error('Choose a score JSON up to 64 KiB.');
-    const {keywords:tags=[],...score}=value;
-    loadScore(score,tags);notice('Score imported. Review the notes before generating.');
+    throw new Error('Open an exported simulation (.dglesson).');
   }catch(err){if(validSession(id))notice(err instanceof SyntaxError?'Unable to read this score JSON.':message(err),true)}
 };
 const library=()=>collection(db,'users',session.uid,'lessons');
@@ -224,7 +224,7 @@ function paintLibrary(id){
       };
       item.append(body,del);$('lessons').append(item);
     }
-    if(!libraryRows.length)$('lessons').append(el('p',t('Your first saved lesson will appear here. Start with the example or import a score.')));
+    if(!libraryRows.length)$('lessons').append(el('p',t('Your first saved lesson will appear here. Choose a guitar video to begin.')));
 
 }
 click('refresh',()=>{notice();loadLibrary()});click('more',()=>loadLibrary(true));
@@ -258,11 +258,23 @@ async function buildPage(result){
   const get=async file=>{
     const r=await fetch('./player/'+file+revision);if(!r.ok)throw new Error('Player asset unavailable.');return r.text();
   };
+  if(result.replay){
+    const [page,three]=await Promise.all([get('performance.html'),get('three.js')]);
+    const {lesson,sound,replay,review}=result;
+    return page.replace('<html lang="en">',chinese()?'<html lang="zh-CN">':'<html lang="en">').replace('__DG_PROJECT__',base64(new TextEncoder().encode(JSON.stringify({lesson,sound,replay,review}))))
+      .replace('/*__THREE__*/',()=>three.replaceAll(/<\/script/gi,'<\\/script'));
+  }
   const [template,three,{audio}]=await Promise.all([get('player.html'),get('three.js'),runWorker(previewWorker,result.sound)]);
   return template.replace('<html lang="en">',chinese()?'<html lang="zh-CN">':'<html lang="en">').replace('__DG_DATA__',base64(new TextEncoder().encode(JSON.stringify(result.lesson))))
     .replace('__DG_WAV__',base64(new Uint8Array(audio)))
     .replace('/*__THREE__*/',()=>three);
 }
+const localOriginals=new Map();
+window.addEventListener('message',e=>{
+  if(e.source!==$('lesson').contentWindow||e.data?.type!=='dg-ready'||!saveId||publicMeta)return;
+  const file=localOriginals.get(saveId);
+  if(file)e.source.postMessage({type:'dg-video',file},'*');
+});
 function clearPlayer(){
   renderTicket++;$('lesson').removeAttribute('srcdoc');active=null;html='';saveId=null;privateSaved=false;publicMeta=null;
 }
@@ -323,11 +335,27 @@ function download(content,ext,type){
   a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 click('downloadScore',()=>download(JSON.stringify(active.score,null,2),'json','application/json'));
-click('downloadLesson',()=>download(html.replace('__DG_REFERENCE__',''),'html','text/html'));
+click('downloadLesson',async()=>{
+  if(!active||publicMeta)return;
+  const ref=localOriginals.get(saveId),ticket=renderTicket;
+  let source='';
+  if(ref&&$('embedMovie').checked){
+    $('downloadLesson').disabled=true;
+    try{
+      source=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);
+        reader.readAsDataURL(new Blob([ref],{type:/^video\/(mp4|webm|quicktime|x-m4v)$/.test(ref.type)?ref.type:'video/mp4'}));
+      });
+    }catch{notice('Cannot read this clip.',true);return}
+    finally{$('downloadLesson').disabled=false}
+  }
+  if(ticket===renderTicket)download(html.replace('__DG_REFERENCE__',source),'html','text/html');
+});
 // Studio and the local Skill exchange only a bounded, authenticated result.
 let cursor=null,term='',clipAbort=null,excerpt=null,previewURL='',working=false,dialogRev=0;
 const assistant=agentDialog({
-  acceptLesson:receiveLesson,
+  acceptLesson:data=>receiveLesson(data,movie.file()),
   acceptTags:tags=>{
     if(!$('publish').open||!privateSaved)return;
     $('tags').value=tags.join(', ');$('agreeShare').checked=false;updatePublish();
@@ -335,17 +363,19 @@ const assistant=agentDialog({
   }
 });
 for(const btn of document.querySelectorAll('[data-dismiss]'))btn.onclick=()=>btn.closest('dialog').close();
-async function receiveLesson(result){
+async function receiveLesson(result,file){
   if(!session)return;
   const id=epoch;
   try{
     const data=checkedResult(result);
-    await showLesson(data,doc(library()).id,false,id);
+    const key=doc(library()).id;
+    if(file)localOriginals.set(key,file);
+    await showLesson(data,key,false,id);
   }catch(err){if(validSession(id))notice(message(err),true)}
 }
 function resetFeatures(){
   pageToken++;dialogRev++;hide('retry');
-  assistant.cancel();
+  assistant.cancel();movie.reset();localOriginals.clear();
   for(const dlg of ['rights','publish'])$(dlg).close();
   $('publishForm').reset();clearClip();
   $('publicList').replaceChildren();$('query').value='';gallery=[];cursor=null;term='';
@@ -356,13 +386,28 @@ function showActions(){
   const pub=!!publicMeta;
   for(const control of ['editLesson','downloadScore','downloadLesson'])hide(control,pub);
   for(const control of ['share','research'])hide(control,!privateSaved);
+  $('embedMovie').checked=false;hide('clipExport',pub||!localOriginals.has(saveId));
+  hide('editLesson');hide('downloadScore');
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
   $('byline').textContent=pub?[publicMeta.alias,...publicMeta.tags.map(tag=>'#'+tag)].join('  ·  '):'';
   text('back',pub?'← Community':'← Studio');
 }
-click('useAstra',()=>assistant.open());
-click('videoStart',()=>assistant.open());
+const movie=videoInput({
+  skill:()=>assistant.open(),
+  async submit(file){
+    if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')throw Error('Open DexGuitar Desktop.');
+    const id=epoch;
+    const token=await session.getIdToken();
+    if(!validSession(id))return;
+    const r=await fetch('./api/astra',{method:'POST',redirect:'error',body:file,
+      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'astra-6.3','X-Video-Format':file.name.split('.').pop().toLowerCase()}});
+    const result=await r.json();
+    if(!r.ok)throw Error(result.error||'Rendering failed.');
+    if(validSession(id))await receiveLesson(result,file);
+  }
+});
+click('skillHelp',()=>assistant.open());
 click('generateTags',()=>{if(privateSaved&&active)assistant.open(musicSummary(active.lesson))});
 
 // Personal consent and community visibility are distinct, reversible decisions.
@@ -564,6 +609,7 @@ prepareLanguage();
 $('language').onchange=()=>{
   switchLanguage($('language').value);
   for (const [id,value] of messages)text(id,value);
+  movie.status();
   if(auth)auth.languageCode=chinese()?'zh-CN':'en';
   if(session){
     drawRows();

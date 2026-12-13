@@ -6,17 +6,19 @@ Studio uses Firebase Authentication for accounts. Email registration sends your 
 
 ### Private library
 
-**Generate & save** and receiving a simulated lesson in Studio save the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode and available contact counts to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
+Generating or importing a lesson saves the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode, simulated joint motion, contact counts and a review of uncertain passages. Desktop lessons may include estimated fret markers and a coarse loudness envelope. This data is stored to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
 
 The official database is in the US central region. Firestore rules restrict private library access to the owner. Authorized project administrators can access stored data. It is not end-to-end encrypted. Hosting and identity providers may retain operational and security logs.
 
 ### Your agent
 
-**Use my Astra** opens a draft. Video you attach and send in Codex is handled under your agent provider's terms and quota. A keywords-only draft includes tempo, duration, tone, fret range and techniques. Both drafts include a one-time task code. Keep it private. The Skill runs on your computer and saves a local result file. Studio can receive that result through a temporary loopback connection. DexGuitar does not request your agent credentials.
+In the Mac app you select a video and confirm submission. The app runs the local Codex CLI under your own account. The model can process the selected video, sampled frames and audio measurements. Your provider's quota and data terms apply. The app removes its temporary working directory after processing. The source video is excluded from private cloud saves. An offline export with **Include video** contains a recoverable copy.
+
+In the browser, **Continue in Codex** opens a draft. Video you attach and send in Codex is handled under your agent provider's terms and quota. A keywords-only draft includes tempo, duration, tone, fret range and techniques. Both drafts include a one-time task code. Keep it private. The Skill runs on your computer and saves a local result file. Studio can receive that result through a temporary loopback connection. DexGuitar does not request your agent credentials.
 
 ### Community sharing
 
-Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings and optional video. Studio uploads only the compressed video preview you choose, including its sound. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
+Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings, simulated joint motion, review and optional video. Studio uploads only the compressed video preview you choose, including its sound. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
 
 **Unpublish** removes the community entry, playback data and optional video. Your private lesson stays. **Delete** in your library removes the saved lesson, its community post and any research permission. Copies saved by you or other members are independent. Records persist until removed. Sign out on shared devices.
 
@@ -32,15 +34,19 @@ Withdraw through **Research permission** at any time. This removes the permissio
 
 ### 私人曲库
 
-「生成并保存」或接收仿真课程时，练习室会将标题、带时间的乐谱、指法、技法、建议关键词、音色、速度、生成时间、运行模式、声音合成参数和可用的接触统计存入本人账号下的 Cloud Firestore。私人曲库不保存原始录音、视频、密码或 Agent 对话。播放器里的本地参考视频留在设备上。
+生成或导入仿真课程时，练习室会将标题、带时间的乐谱、指法、技法、建议关键词、音色、速度、生成时间、运行模式、声音合成参数、仿真关节轨迹、接触统计和核对报告（桌面版可能还包含指板估计点位与粗略音量包络）存入本人账号下的 Cloud Firestore。私人曲库不保存原始录音、视频、密码或 Agent 对话。播放器里的本地参考视频留在设备上。
 
 数据库位于美国中部。应用通过规则限制私人曲库仅供账号本人访问。具有相应权限的云项目管理员可访问数据，数据没有做端到端加密。托管和身份认证服务可能按各自政策保留运行及安全日志。
 
 ### 个人 Agent
 
-「用我的 Astra」会打开任务草稿。你在 Codex 主动附上并发送的视频由所选服务按其规则和额度处理。仅补关键词的草稿包含速度、时长、音色、品位范围和技法。两类草稿均包含一次性任务码，请勿公开。Skill 在本机生成文件，可通过临时本机连接回传结果。DexGuitar 不要求提供 Agent 账号凭据。
+Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 Astra。模型可处理所选视频、采样画面和音频测量值，使用你自己的额度，适用相应服务的数据条款。处理后应用会清理临时工作目录。勾选「包含视频」导出的离线 HTML 内含可提取的原片。
+
+网页版「在 Codex 中继续」会打开任务草稿。你在 Codex 主动附上并发送的视频由所选服务按其规则和额度处理。仅补关键词的草稿包含速度、时长、音色、品位范围和技法。两类草稿均包含一次性任务码，请勿公开。Skill 在本机生成文件，可通过临时本机连接回传结果。DexGuitar 不要求提供 Agent 账号凭据。
 
 ### 社区分享
+
+公开的互动课程包含仿真轨迹和核对报告。发布前会移除私人指板标记和音量包络。
 
 发布需要单独操作并确认。登录用户可以搜索、查看或保存公开标题、自选昵称、关键词、3D 课程、六线谱、声音合成参数及可选视频。只会上传你选择并预览过的压缩视频片段，包含声音。发布前请检查画面、声音和个人信息。作品归属记录单独保存账号标识，社区作品不含账号邮箱或私人乐谱文档。
 

@@ -1,31 +1,27 @@
 # DexGuitar 吉他练习室
 
-用一段带时间的乐谱生成能旋转视角、变速和循环播放的 3D 吉他课。
+用一段吉他演奏视频生成能旋转视角、变速和循环播放的 3D 吉他课。
 
 [打开练习室](https://dexguitar-b75da6e13d.web.app/) · [English](README.md) · [下载](https://github.com/Xiaoman521/DexGuitar/releases) · [数据与隐私](PRIVACY.md)
 
-![练习界面示例](docs/preview.png)
+[下载 Mac 测试版](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-macOS-arm64.dmg) · [下载离线示例](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/Driftwood.html) · [下载 Skill 和 CPU 引擎](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip)
 
 ## 登录前先试试和弦
 
 拖动首页的 3D 左手切换视角，点击暂停观察指法，也可以选择 **Cmaj7、Dm、G**。机械手指节上的数字是指号，右下角按六弦到一弦依次列出品位，× 表示不弹。演示无声，使用真实的 Shadow Hand 网格和[预先拟合的关节姿态](tools/bake_showcase.py)。设备不支持 WebGL 时显示同场景静帧。
 
-## 先试一段
+## 从演奏视频开始
 
-1. 在[网页版](https://dexguitar-b75da6e13d.web.app/)右上角选择简体中文或 English。用 **Google** 或 **GitHub** 登录，也可以点击「注册账号」创建邮箱密码账号。
-2. 使用自带的 Driftwood 练习曲，或导入[带时间的 JSON 乐谱](skills/dexguitar/assets/demo.json)。可以逐音修改弦品、指号、击勾弦、滑音、闷音和揉弦。
-3. 点击「生成并保存」。乐谱、指法和声音合成参数会同步到当前账号，参考视频留在本机。
-4. 拖动旋转视角，滚轮缩放，点击六线谱定位。用 A/B 设置循环范围，按空格播放，左右方向键按 1/30 秒步进。
-5. 可导出 JSON、WAV 或离线 HTML。已经下载的网页无需账号即可播放，请留意分享范围。
+1. Mac 测试版适用于 Apple Silicon 和 macOS 14 及以上，内置 Python 和 MuJoCo。使用本地签名，尚未通过 Apple 公证，系统可能拦截下载版。也可使用网页版和 Skill。桌面版用邮箱密码登录，另需在本机登录有 GPT-6.3-Astra 权限的 Codex。
+2. 选择有吉他原声的视频，最长 30 秒，最大 250 MiB，推荐 H.264 MP4。点击「用我的 Astra 生成」并确认后，应用会调用你自己的 Codex 额度。本机先提取采样画面和音频特征，模型推断演奏事件，再由本机 CPU 仿真两只 Shadow Hand。每次确认启动一个模型任务。
+3. 打开「核对报告」查看哪些手指看不清、哪些细节来自推测、哪些接触没有实现。点击时间点定位，用原声和半速对照。仿真接触率无法衡量扒谱准确率。
+4. 切换机位、拖动视角、循环练习，跟着六线谱听原声或合成音。可以调节五个效果器，导出 WAV 和 MIDI。课程保存到私人曲库。下载互动网页后，使用支持 WebGL 2 的现代浏览器即可离线播放。原片可以重新选择，也可以勾选「包含视频」一起导出，收件人可提取内嵌视频。
 
-想先看看播放器，可以下载 [Driftwood.html](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/Driftwood.html)，用支持 WebGL 的浏览器打开。这段 6.16 秒的练习由本地 MuJoCo 引擎生成。
+## 网页版与 Skill
 
-## 用自己的 Astra 和电脑制作课程
+安装 [Skill 和 CPU 引擎](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip)，详见[安装说明](desktop/README.md)。在新建的本地 Codex 对话中附上演奏视频，发送「请用 $dexguitar 做成双手互动课，把看不清和推测的地方列出来」。
 
-1. 下载并完整解压 [Skill 与 CPU 引擎安装包](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.1.0/DexGuitar-Setup.zip)。macOS 或 Linux 运行 `Install.command`，Windows 运行 `Install.cmd`（实验性支持）。首次安装需要联网，电脑上需要有 Python 3.9 以上版本和 pip。安装程序会在用户目录里配置独立的 Python 3.12、MuJoCo 和 Skill。
-2. 登录练习室，点击「用我的 Astra → 在 Codex 打开」。如果没有唤起客户端，点「复制指令」，粘贴到新的本地 Codex 对话。在账号支持的情况下选择 Astra，附上演奏视频，核对后发送。使用你自己的账号和额度。
-3. 保持练习室标签页打开。Astra 在扒谱时一并生成 2–4 组中英文关键词。电脑用本机 CPU 完成 MuJoCo 仿真，网页收到结果后自动存入私人曲库。请对照原片核对换把、滑音和遮挡处的指法。
-4. 本机回传窗口为三分钟。浏览器限制本地连接或错过回传时，可手动导入 `.dglesson`。只有乐谱时，可导入 JSON 进行浏览器预览。
+[网页版](https://dexguitar-b75da6e13d.web.app/)支持邮箱、Google 和 GitHub 登录。选视频后点「在 Codex 中继续」，还需在 Codex 里附上同一段视频。保持网页打开等待回传，也可以用「打开课程」导入生成的 `.dglesson`。独立使用 Skill 生成离线文件无需练习室账号。
 
 ## 分享和搜索课程
 
@@ -34,29 +30,20 @@
 - 登录后在「社区广场」按标题、昵称或关键词搜索，例如「滑音」或「Slide」。打开即可旋转视角、看六线谱和变速练习。有视频的课程可点「加载演奏视频」，切换原声与合成音。分享链接也需要登录才能打开。
 - 「下架作品」保留私人课程，移除社区中的课程和视频。「研究授权」按课单独选择，默认关闭，可随时撤回。详见[数据与隐私](PRIVACY.md)。
 
-## 浏览器预览和本地开发版
+## 本地开发与独立导出
 
-网页直接用 Pyodide 运行 Python 指法规划器，在本机合成声音。要让网页直接运行本机 MuJoCo，也可以安装开发版。需要在两个版本之间同步曲库时，请统一使用同一个邮箱密码账号。官方项目的 Google 和 GitHub 登录仅在网页版开放。
-
-macOS 或 Linux 需要 Python 3.12、Node.js 22 或更新版本及 npm。
+需要 Python 3.12 和 Node.js 22 以上版本。运行 `./Studio.command` 可启动本机练习室。要构建 Mac 应用，另需 Xcode 命令行工具和 uv，运行 `desktop/macos/build.sh`。在仓库根目录可用以下命令检查本机仿真及离线导出。
 
 ```sh
-git clone https://github.com/Xiaoman521/DexGuitar.git
-cd DexGuitar
-./Studio.command
-```
-
-## 独立生成离线 HTML
-
-安装 [Skill 压缩包](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/dexguitar.zip)。已安装上述引擎的用户可复用同一个 Skill。在仓库目录运行以下命令启动本地服务，然后请支持音视频理解的 Agent 用 `$dexguitar` 生成离线 3D 课程。
-
-```sh
+npm ci
+npm run build
 core/ops/setup.sh
-core/ops/serve.sh
+client=skills/dexguitar/scripts/studio.py
+python3 "$client" --doctor
+python3 "$client" skills/dexguitar/assets/demo.json --out out/example.dglesson
+python3 "$client" --deliver out/example.dglesson --html out/example.html
 ```
 
-开发者可以独立使用开源引擎和 CLI，不依赖练习室账号，也不会自动上传到曲库。详见 [Skill 指南](docs/skill.zh.md)、[核心说明](core/README.md)和[自行部署](docs/hosting.md)。
+第一步生成的 `out/example.review.md` 会标出需要复核的时间点。引擎会比较按弦深度和横按候选，保留弦品和节奏，只在按弦改善且不损失拨片命中时采用新方案。回看原片依赖当前会话的媒体工具。只看到采样帧和音频特征时应保留推断标记。
 
-目前支持标准调弦、22 品、最多四音同时起奏、每段最多 180 个事件。视觉手型属于教学示意。仿真接触只衡量机械手是否在给定时间内触到目标弦品。录音转谱和真实指法仍需人工检查。
-
-自研代码按 [AGPL-3.0-only](LICENSE) 开源。第三方模型和依赖保留原有授权，详见[第三方声明](THIRD_PARTY.md)。
+当前支持标准调弦、22 品、同时最多 4 根弦，每段最多 180 个演奏事件。详见[Skill 说明](docs/skill.zh.md)、[部署](docs/hosting.md)、[第三方许可](THIRD_PARTY.md)和 [AGPL-3.0](LICENSE)。

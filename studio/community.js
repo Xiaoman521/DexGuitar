@@ -73,7 +73,7 @@ export function community(db,uid){
     const [post,body]=await Promise.all([getDoc(ref.post),getDoc(ref.body)]);
     const meta=metadata(post);
     const raw=JSON.parse(body.data().payload);
-    const result=checkPerformance({mode:raw.mode,lesson:raw.lesson,sound:raw.sound});
+    const result=checkPerformance({mode:raw.mode,lesson:raw.lesson,sound:raw.sound,replay:raw.replay,...(raw.review?{review:raw.review}:{})});
     requireValid(result.lesson.title===meta.title);
     return {meta,result};
   }

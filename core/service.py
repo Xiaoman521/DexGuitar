@@ -22,6 +22,7 @@ def simulate(score, *, contacts_only=False):
         env = dict(PATH=os.environ["PATH"], HOME=work, DG_WORK=work, TMPDIR=work,
                    OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
                    VECLIB_MAXIMUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
+        if contacts_only:env["DG_REPLAY"]="1"
         (directory / "score.json").write_text(json.dumps(score), encoding="utf8")
         commands = [[sys.executable, ROOT/"engine/bake.py"]]
         if not contacts_only:
@@ -45,9 +46,17 @@ def render(request):
     return {"version":1, "lesson":lesson, "audio_wav":base64.b64encode(audio).decode("ascii")}
 
 
-def render_studio(body):
+def render_studio(body, duration=None):
     score = plan(body)
-    return portable_lesson(body, score, simulate(score, contacts_only=True))
+    if duration is not None:
+        score["sourceClip"]["durationSeconds"]=round(max(min(duration,30.),max(e['end'] for e in score['events'])),3)
+    impact=simulate(score,contacts_only=True)
+    result=portable_lesson(body,score,impact)
+    if 'replay' in impact:
+        from inspection import diagnostic
+        result['replay']=impact['replay']
+        result['review']=diagnostic(impact)
+    return result
 
 
 def app(environ, start_response):

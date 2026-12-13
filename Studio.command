@@ -8,4 +8,8 @@ node -e "if(parseInt(process.versions.node)<22) throw Error('Node.js 22+ require
 if [ ! -x core/.venv/bin/python ]; then core/ops/setup.sh; fi
 if [ ! -d node_modules ]; then npm ci --no-fund --no-audit; fi
 npm run build
+if [ "$(uname)" = Darwin ] && command -v swiftc >/dev/null; then
+  mkdir -p out
+  swiftc -O -suppress-warnings desktop/macos/Inspect.swift -o out/inspect
+fi
 exec core/.venv/bin/python tools/studio.py --open "$@"

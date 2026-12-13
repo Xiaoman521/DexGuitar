@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a portable Studio lesson on this device and optionally return it to a waiting tab."""
 import argparse
+import base64
 import json
 import os
 import subprocess
@@ -39,13 +40,42 @@ def make_packet(path,only_tags=False):
     if only_tags:
         if raw or not keywords:raise ValueError('Return only a keywords array.')
         return {'format':'dexguitar-tags-v1','keywords':keywords}
+    observations=raw.pop('inspection',{})
+    if not isinstance(observations,dict) or set(observations)-{'input','duration','coverage','uncertain'}:
+        raise ValueError('Invalid inspection details.')
+    duration=observations.get('duration')
+    if duration is not None and not (type(duration) in (int,float) and 0<duration<=30):
+        raise ValueError('Expected up to 30 seconds of video.')
     # The same allowlist is applied to local and remote score inputs.
     body=json.loads(dexguitar.encode_score(raw))
     if not (CORE/'service.py').exists():raise ValueError('Install the DexGuitar Engine first.')
     sys.path.insert(0,str(CORE))
-    from service import render_studio
-    result=render_studio(body)
+    from inspection import audited_render
+    result=audited_render(body,observations=observations,duration=duration)
     return {'format':'dexguitar-lesson-v1','keywords':keywords,'result':result}
+
+
+def html_page(result,video=None):
+    assets=SCRIPTS.parent/'assets'
+    src=assets/'performance.html'
+    if not src.is_file():src=CORE.parent/'dist/player/performance.html'
+    if not src.is_file():raise ValueError('Install the packaged Skill or run npm run build from the repository.')
+    data={k:result[k] for k in ('lesson','sound','review','replay')}
+    encoded=base64.b64encode(json.dumps(data,allow_nan=False,separators=(',',':')).encode()).decode()
+    ref=''
+    if video:
+        if video.suffix.lower()!='.mp4' or video.stat().st_size>100*1024**2:
+            raise ValueError('Embed an MP4 file up to 100 MiB.')
+        ref='data:video/mp4;base64,'+base64.b64encode(video.read_bytes()).decode()
+    three=(assets/'three.js').read_text(encoding='utf-8').replace('</script','<\\/script')
+    return (src.read_text(encoding='utf-8').replace('__DG_PROJECT__',encoded)
+            .replace('__DG_REFERENCE__',ref).replace('/*__THREE__*/',three)).encode()
+
+
+def write_new(path,data):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open('xb') as f:f.write(data)
+    print('Local result:',path.resolve(),flush=True)
 
 
 def main():
@@ -54,6 +84,9 @@ def main():
     ap.add_argument('--pair',help='Single-use task code supplied by the signed-in Studio tab.')
     ap.add_argument('--out',type=Path,help='New .dglesson file, or .dgtags for a tags-only task')
     ap.add_argument('--keywords-only',action='store_true')
+    ap.add_argument('--deliver',type=Path,help='Return an already inspected .dglesson without rerendering')
+    ap.add_argument('--html',type=Path,help='New standalone full Studio HTML')
+    ap.add_argument('--embed-reference',type=Path,help='Include a matching local MP4 in the HTML only')
     ap.add_argument('--doctor',action='store_true')
     args=ap.parse_args()
     if args.pair:connector.key_bytes(args.pair)
@@ -69,19 +102,39 @@ def main():
         if not (CORE/'engine/bake.py').exists():raise ValueError('Incomplete engine.')
         print('DexGuitar local CPU ready · MuJoCo',mujoco.__version__,'· SciPy',scipy.__version__)
         return 0
-    if not args.score:ap.error('Choose a timed score or keywords JSON.')
-    suffix='.dgtags' if args.keywords_only else '.dglesson'
-    out=args.out or args.score.with_suffix(suffix)
-    if out.suffix.lower()!=suffix or out.exists():raise ValueError(f'Choose a new {suffix} file.')
-    packet=make_packet(args.score,args.keywords_only)
-    payload=json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
-    if len(payload)>400000:raise ValueError('Split the phrase and retry.')
-    out.parent.mkdir(parents=True,exist_ok=True)
-    with out.open('xb') as f:f.write(payload)
-    print('Local result:',out.resolve(),flush=True)
+    if args.embed_reference and not args.html:ap.error('Embedding requires --html.')
+    if args.html and (args.keywords_only or args.html.suffix.lower()!='.html' or args.html.exists()):
+        ap.error('Choose a new lesson HTML file.')
+    if args.deliver:
+        if args.keywords_only or args.score or args.out:ap.error('Use --deliver by itself with --pair or --html.')
+        if args.deliver.suffix.lower()!='.dglesson' or args.deliver.stat().st_size>400000:
+            raise ValueError('Choose an inspected .dglesson.')
+        payload=args.deliver.read_bytes()
+        packet=json.loads(payload)
+        if packet.get('format')!='dexguitar-lesson-v1' or 'result' not in packet:
+            raise ValueError('Invalid Studio lesson.')
+    else:
+        if not args.score:ap.error('Choose a transcription or keywords JSON.')
+        suffix='.dgtags' if args.keywords_only else '.dglesson'
+        out=args.out or args.score.with_suffix(suffix)
+        report=out.with_suffix('.review.md')
+        if out.suffix.lower()!=suffix or out.exists() or (not args.keywords_only and report.exists()):
+            raise ValueError(f'Choose a new {suffix} and report file.')
+        packet=make_packet(args.score,args.keywords_only)
+        payload=json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        if len(payload)>400000:raise ValueError('Split the phrase and retry.')
+        if 'result' in packet:
+            from inspection import markdown
+            write_new(report,markdown(packet['result']).encode())
+        write_new(out,payload)
     if 'result' in packet:
-        c=packet['result']['lesson']['checks']
+        result=packet['result']
+        c=result['lesson']['checks']
         print(f"Contacts matched: {c['fretted']}/{c['targets']} fretted · {c['releases']}/{c['strokes']} picked",flush=True)
+        review=result['review']
+        for t,finger,string,fret in review['missed']:
+            print(f'Recheck {t:.3f}s · S{string} F{fret} finger {finger}')
+        if args.html:write_new(args.html,html_page(result,args.embed_reference))
     if args.pair:
         print('Return to the original DexGuitar tab within 3 minutes.',flush=True)
         try:sent=connector.deliver(args.pair,payload)

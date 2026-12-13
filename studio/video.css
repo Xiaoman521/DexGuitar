@@ -1,0 +1,31 @@
+#movieInput{padding:clamp(16px,2vw,28px)}
+#movieZone{display:grid;justify-items:center;text-align:center;align-content:center;gap:15px;min-height:clamp(265px,39vh,460px);padding:18px;border-radius:15px;border:1px dashed #536151;background:radial-gradient(ellipse at top,#25342777,transparent 73%),#111513}
+#movieZone.over{border-color:#beff79;background:#213124}
+#movieZone h2{font-size:clamp(23px,2.2vw,34px);letter-spacing:-.04em;margin:0}
+#movieZone p,#movieHelp,#movieStatus,#movieInput small{margin:0;color:#afbab3;font-size:13px;line-height:1.6}
+#movieZone svg{color:#c0f679}
+#moviePreview{background:#090b0a;display:block;width:100%;height:clamp(255px,43vh,560px);border-radius:12px}
+#movieChosen .lined{padding-top:12px}
+#movieName{max-width:75%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#movieStatus{margin-top:9px;margin-bottom:10px;font-variant-numeric:tabular-nums}
+#movieStatus.warning{color:#ffbf8c}
+#videoStart{width:100%;min-height:49px;font-size:15px}
+#movieHelp{margin-top:14px}
+#route{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;letter-spacing:.04em;color:#c4cec8;margin-bottom:18px}
+#route b{font-weight:600;color:#ccfc8f}
+#route i{font-style:normal;color:#627268}
+#movieInput .actions{margin-top:8px}
+#movieInput .actions a{font-size:13px;color:#c2f681}
+#movieInput .actions button{font-size:13px}
+#clipExport{font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+#clipExport input{width:16px}
+body:has(#viewer:not([hidden])){max-width:none;padding:0;background:#101213}
+body:has(#viewer:not([hidden]))>header,body:has(#viewer:not([hidden]))>footer{display:none}
+#viewer .intro{margin:0;min-height:48px;padding:5px 12px;gap:10px}
+#viewer .bar button{padding:7px 10px;font-size:13px}
+#viewer #lesson{width:100%;height:calc(100dvh - 54px);min-height:660px;border:none;border-radius:0}
+body:has(#viewer:not([hidden])) #notice{font-size:12px;margin:0;padding:4px 15px}
+body:has(#viewer:not([hidden])):has(#notice:not([hidden])) #lesson{height:calc(100dvh - 86px)}
+#byline{padding-inline:18px}
+@media(max-width:780px){#viewer .intro{align-items:center;flex-direction:row;flex-wrap:wrap}.readerActions{flex-wrap:wrap}#viewer #lesson{min-height:910px}}
+[hidden]{display:none!important}

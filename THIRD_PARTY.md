@@ -4,3 +4,6 @@
 * The bundled [Three.js](https://github.com/mrdoob/three.js) r171 browser build in skills/dexguitar/assets/three.js retains its MIT license header, also included in exported HTML lessons.
 * The browser build includes [Pyodide](https://github.com/pyodide/pyodide) and a Python runtime, the [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) and dependencies under their respective licenses. See the release notices and the pinned npm and Python manifests. Locally installed MuJoCo, NumPy, SciPy, Gunicorn and Node.js are distributed by their upstream projects.
 * The short Driftwood exercise in this repository was authored for DexGuitar. No third-party performance clips, saved accounts, private recordings or user libraries are included.
+
+* The macOS app bundles a standalone CPython runtime, MuJoCo, SciPy, NumPy, certifi and transitive dependencies. Their license files are distributed in the app under `Contents/Resources/Python/lib/python3.12` and its `site-packages` directory. See [runtime builder](desktop/macos/runtime.sh) and [dependencies](core/requirements.txt).
+* The dual-hand viewer includes a compact representation of the original Shadow Hand meshes and rig. It reconstructs the simulated poses from sampled joint angles. See the [asset license and changes](core/engine/shadow_hand/LICENSE). The electric guitar is modeled procedurally.

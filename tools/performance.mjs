@@ -1,0 +1,21 @@
+import {readFile,writeFile} from 'node:fs/promises';
+export async function stageTemplate(){
+  const assets='skills/dexguitar/assets/';
+  const dir=assets+'stage/';
+  const read=async name=>(await readFile(dir+name,'utf8')).trim();
+  const body=await read('index.html');
+  const synth=(await readFile('core/engine/strings.js')).toString('base64');
+  const code=['"use strict";','const rig='+await read('rig.json')+';',
+    'const shadowData="'+await read('shadow.b64')+'",synthData="'+synth+'";',
+    await read('replay.js'),await read('session.js'),await read('player.js'),await read('report.js')].join('\n');
+  // Parse the combined player as part of the build. Never evaluate lesson input.
+  new Function(code);
+  const script=s=>'<script>'+s.replaceAll(/<\/script/gi,'<\\/script')+'</script>';
+  const license=(await readFile('core/engine/shadow_hand/LICENSE')).toString('base64');
+  const page=body.replace('<link rel="icon" type="image/svg+xml" href="./pick.svg">','')
+    .replace('<link rel="stylesheet" href="./studio.css">','<style>'+await read('studio.css')+'</style>')
+    .replace('target="_blank" href="./Shadow-Hand-LICENSE.txt"','download="Shadow-Hand-LICENSE.txt" href="data:text/plain;base64,'+license+'"')
+    .replace('<script src="./three.js"></script>',()=>script('/*__THREE__*/'))
+    .replace('<script src="./player.js"></script>',()=>script(code));
+  await writeFile('dist/player/performance.html',page);
+}

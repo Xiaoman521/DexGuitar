@@ -1,0 +1,136 @@
+import AppKit
+import WebKit
+import Foundation
+
+final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
+    var window:NSWindow!
+    var view:WKWebView!
+    let worker=Process()
+    var origin:URL?
+    var stopping=false
+    private var downloads=[ObjectIdentifier:(URL,URL)]()
+
+    func applicationDidFinishLaunching(_ note:Notification){
+        let menu=NSMenu()
+        let mainItem=NSMenuItem(),main=NSMenu(title:"DexGuitar")
+        main.addItem(withTitle:"About DexGuitar",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        main.addItem(.separator())
+        main.addItem(withTitle:"Quit DexGuitar",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        menu.addItem(mainItem);mainItem.submenu=main
+        let item=NSMenuItem(),edit=NSMenu(title:"Edit")
+        for (name,key) in [("Undo","z"),("Cut","x"),("Copy","c"),("Paste","v"),("Select All","a")]{
+            edit.addItem(withTitle:name,action:Selector(name.replacingOccurrences(of:" ",with:"").prefix(1).lowercased()+name.replacingOccurrences(of:" ",with:"").dropFirst()+":"),keyEquivalent:key)
+        }
+        menu.addItem(item);item.submenu=edit
+        let win=NSMenuItem(),wm=NSMenu(title:"Window")
+        wm.addItem(withTitle:"Minimize",action:#selector(NSWindow.miniaturize(_:)),keyEquivalent:"m")
+        wm.addItem(withTitle:"Close",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        menu.addItem(win);win.submenu=wm
+        NSApp.mainMenu=menu
+        let cfg=WKWebViewConfiguration()
+        cfg.mediaTypesRequiringUserActionForPlayback=[]
+        view=WKWebView(frame:.zero,configuration:cfg)
+        view.uiDelegate=self;view.navigationDelegate=self
+        view.underPageBackgroundColor=NSColor(white:0.07,alpha:1)
+        let size=NSScreen.main?.visibleFrame.size ?? NSSize(width:1400,height:910)
+        let frame=NSRect(x:0,y:0,width:min(1520,size.width-36),height:min(960,size.height-55))
+        window=NSWindow(contentRect:frame,styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
+        window.title="DexGuitar"
+        window.appearance=NSAppearance(named:.darkAqua)
+        window.minSize=NSSize(width:840,height:620)
+        window.contentView=view
+        window.center();window.setFrameAutosaveName("DexGuitarDesktop")
+        window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+        view.loadHTMLString("<body style='background:#101311;color:#bef878;font:600 24px -apple-system;display:grid;place-items:center'>DexGuitar　·　Starting Studio…</body>",baseURL:nil)
+        start()
+    }
+
+    func start(){
+        guard let resources=Bundle.main.resourceURL else{return}
+        let python=resources.appendingPathComponent("Python")
+        worker.executableURL=python.appendingPathComponent("bin/python3.12")
+        worker.currentDirectoryURL=resources
+        var args=["-B","-I",resources.appendingPathComponent("tools/studio.py").path,"--port","0"]
+        #if STUDIO_TEST
+        args.append("--emulators")
+        #endif
+        worker.arguments=args
+        var env=ProcessInfo.processInfo.environment
+        env["SSL_CERT_FILE"]=python.appendingPathComponent("lib/python3.12/site-packages/certifi/cacert.pem").path
+        env["PATH"]="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
+        worker.environment=env
+        let output=Pipe()
+        worker.standardOutput=output
+        worker.terminationHandler={ [weak self] _ in
+            DispatchQueue.main.async {
+                if let app=self,!app.stopping {app.failed()}
+            }
+        }
+        do {try worker.run()} catch {failed();return}
+        DispatchQueue.global().async{[weak self] in
+            let data=output.fileHandleForReading.availableData
+            let prefix="Studio at http://127.0.0.1:"
+            let line=String(decoding:data,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
+            guard line.hasPrefix(prefix),let port=Int(line.dropFirst(prefix.count)),
+                  let url=URL(string:"http://127.0.0.1:\(port)/") else {return}
+            DispatchQueue.main.async{
+                self?.origin=url;self?.view.load(URLRequest(url:url))
+            }
+            _ = output.fileHandleForReading.readDataToEndOfFile()
+        }
+    }
+    func failed(){
+        view.loadHTMLString("<body style='background:#101311;color:#eee;font:16px -apple-system;padding:12%'><h1>DexGuitar</h1><p>Could not start Studio. Check your internet connection and reopen the app.</p><p>请检查网络后重新启动练习室。</p></body>",baseURL:nil)
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
+    func applicationWillTerminate(_ notification:Notification){
+        stopping=true
+        if worker.isRunning {worker.terminate()}
+    }
+    func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
+        guard let url=action.request.url else{decisionHandler(.cancel);return}
+        if action.shouldPerformDownload && ["blob","data"].contains(url.scheme ?? "") {decisionHandler(.download);return}
+        if url.scheme=="about" || (url.scheme=="http" && url.host=="127.0.0.1" && url.port==origin?.port && origin != nil) {
+            decisionHandler(.allow);return
+        }
+        if action.navigationType == .linkActivated && (url.scheme=="https" || url.scheme=="codex"){NSWorkspace.shared.open(url)}
+        decisionHandler(.cancel)
+    }
+    func webView(_ webView:WKWebView,runOpenPanelWith parameters:WKOpenPanelParameters,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping([URL]?)->Void){
+        let panel=NSOpenPanel()
+        panel.allowsMultipleSelection=false;panel.canChooseDirectories=false;panel.canChooseFiles=true
+        panel.beginSheetModal(for:window){completionHandler($0 == .OK ? panel.urls:nil)}
+    }
+    func webView(_ webView:WKWebView,runJavaScriptConfirmPanelWithMessage message:String,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping(Bool)->Void){
+        let panel=NSAlert()
+        panel.messageText="DexGuitar";panel.informativeText=message
+        panel.addButton(withTitle:"OK");panel.addButton(withTitle:"Cancel")
+        panel.beginSheetModal(for:window){completionHandler($0 == .alertFirstButtonReturn)}
+    }
+    func webView(_ webView:WKWebView,navigationAction:WKNavigationAction,didBecome download:WKDownload){download.delegate=self}
+    func download(_ download:WKDownload,decideDestinationUsing response:URLResponse,suggestedFilename:String,completionHandler:@escaping(URL?)->Void){
+        let panel=NSSavePanel()
+        panel.nameFieldStringValue=(suggestedFilename as NSString).lastPathComponent
+        panel.beginSheetModal(for:window){answer in
+            guard answer == .OK,let url=panel.url else{completionHandler(nil);return}
+            let temp=url.deletingLastPathComponent().appendingPathComponent(".dex-"+UUID().uuidString)
+            self.downloads[ObjectIdentifier(download)]=(temp,url);completionHandler(temp)
+        }
+    }
+    func downloadDidFinish(_ download:WKDownload){
+        guard let (from,to)=downloads.removeValue(forKey:ObjectIdentifier(download)) else{return}
+        let fm=FileManager.default
+        do {
+            if fm.fileExists(atPath:to.path){_ = try fm.replaceItemAt(to,withItemAt:from)}
+            else {try fm.moveItem(at:from,to:to)}
+        }catch{NSApp.presentError(error)}
+    }
+    func download(_ download:WKDownload,didFailWithError error:Error,resumeData:Data?){
+        if let (from,_)=downloads.removeValue(forKey:ObjectIdentifier(download)){
+            try? FileManager.default.removeItem(at:from);NSApp.presentError(error)
+        }
+    }
+}
+let app=NSApplication.shared
+let delegate=Studio()
+app.setActivationPolicy(.regular);app.delegate=delegate;app.run()

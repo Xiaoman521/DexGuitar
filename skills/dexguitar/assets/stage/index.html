@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>DexGuitar</title>
+
+<meta name="robots" content="noindex, noarchive">
+<link rel="icon" type="image/svg+xml" href="./pick.svg">
+<link rel="stylesheet" href="./studio.css">
+</head>
+<body class="portrait">
+<div id="app">
+<header>
+  <div class="brand"><svg viewBox="0 0 38 40" width="34" height="36" aria-hidden="true"><path fill="currentColor" d="M7 4Q19-1 31 4Q41 9 34 22Q30 31 23 37Q19 41 14 36Q8 31 3 20Q-3 8 7 4Z"/><path d="M10 16L24 8M10 22L28 12M14 26L25 20" stroke="#111610" stroke-width="2.7" stroke-linecap="round"/></svg>DexGuitar</div>
+  <div class="song"><h1></h1><div>Dual Shadow Hands in MuJoCo</div></div>
+  <button id="fxButton" aria-label="Guitar effects" aria-expanded="false" aria-controls="fxRack" title="Edit guitar tone and effects"><span>FX</span><strong id="patchName">Glass Clean</strong><i class="sliders"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h2m4 0h12"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></i></button>
+  <button id="reviewOpen">Review</button>
+  <button id="info" class="mutebtn" title="How this works and keyboard shortcuts"><i data-icon="info"></i><span>About</span></button>
+</header>
+<main>
+  <div id="duo">
+    <section id="virtual" class="panel">
+      <div class="head"><h2><i data-icon="cube"></i>3D Studio</h2>
+        <div class="toggle" id="views"><button data-view="0" class="on">Both</button><button data-view="1">Fret</button><button data-view="2">Pick</button><button data-view="3">Angle</button><button data-view="4" title="Show the entire guitar">Full</button></div>
+        <button id="autoCam" title="Follow the performance with moving cameras" aria-pressed="false">Auto cam</button><div class="tools">
+          <button id="hand" title="Switch between solid hands, transparent hands and fingertips" aria-label="Change hand display"><i data-icon="hand"></i><span>Solid</span></button>
+          <button id="labels" class="chosen" title="Toggle finger numbers" aria-label="Toggle finger numbers" aria-pressed="true"><i data-icon="dots"></i><span>Labels</span></button>
+          <button id="reset" title="Reset camera" aria-label="Reset camera"><i data-icon="reset"></i></button>
+          <button id="expand" title="Expand the 3D view" aria-label="Expand the 3D view"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div class="canvas" id="stage">
+        <div id="pins"></div>
+        <div class="simBrand"><strong>MJS-Hollow</strong><span>·</span><select aria-label="Choose a virtual pickup" id="pickup" title="Neck for warmth, both for clarity, bridge for brightness"><option value="0">Neck</option><option selected value="1">Both pickups</option><option value="2">Bridge</option></select></div>
+        <button id="phraseChip" title="Choose a phrase"></button><div id="rigLoading">Loading Shadow Hands…</div>
+        <div class="pickRead"><span class="pickIcon"></span><span id="pluck"></span><span id="deflect"></span></div>
+        <div class="tip" id="orbitHint"><i data-icon="orbit"></i>Drag to orbit · Scroll to zoom</div>
+        <div id="fallback" hidden>WebGL 2 is required for 3D. The video and TAB are still available.</div>
+      </div>
+    </section>
+    <section id="source" class="panel">
+      <div class="head"><h2><i data-icon="film"></i>Original</h2><span class="time" id="sourceTime"></span>
+        <div class="toggle" id="crops"><button data-crop="1">Close</button><button class="on" data-crop="0">Full</button></div>
+      </div>
+      <div id="screen"><label id="loadOriginal">+ Open video<input type="file" accept="video/*" hidden id="sourceFile"></label>
+        <div id="frame"><video id="video" preload="auto" playsinline webkit-playsinline></video><div id="focusRing" hidden></div></div>
+        <div id="clipStatus" role="status">Loading video…</div>
+
+        <div id="videoError" hidden>Video unavailable. Reload this page or try another browser.</div>
+      </div>
+      <div class="sourceTools"><button id="target" aria-pressed="false" title="Show the estimated fret contact on the original video"><i data-icon="target"></i><span>Fret marker</span></button><button id="flip" aria-pressed="false" title="Mirror the original video">Mirror</button></div>
+    </section>
+  </div>
+  <section class="panel" id="transport" aria-label="Playback">
+    <div class="controls">
+      <button id="prev" title="Previous note (Shift + ←)" aria-label="Previous note"><i data-icon="prev"></i></button>
+      <button id="play" class="play" title="Play or pause (Space)" aria-label="Play or pause"><i data-icon="play"></i></button>
+      <button id="next" title="Next note (Shift + →)" aria-label="Next note"><i data-icon="next"></i></button>
+    </div>
+    <div id="times"><b id="now">00:00.00</b><span id="total">/ 00:00.00</span></div>
+    <div id="scrub">
+      <canvas id="wave"></canvas>
+      <input type="range" min="0" max="30" step=".001" value="0" id="position" aria-label="Seek through the performance">
+    </div>
+    <div class="right">
+      <div id="audioMode" class="toggle"><button class="on" title="Listen to the simulated strings">Synth</button><button title="Listen to the original audio">Original</button></div>
+      <div id="step"><button id="back" title="Previous frame (←)" aria-label="Previous frame"><i data-icon="back"></i></button><button id="forward" title="Next frame (→)" aria-label="Next frame"><i data-icon="forward"></i></button></div>
+      <div id="tempo" title="17.5 to 240 BPM">
+        <button id="slower" aria-label="Decrease tempo">−</button><label><input type="number" step="0.5" min="17.5" max="240" id="bpm" value="85" aria-label="Beats per minute">BPM</label><button id="faster" aria-label="Increase tempo">+</button></div>
+      <button id="repeat" title="Loop this phrase (L)" aria-label="Loop this phrase" aria-pressed="false"><i data-icon="loop"></i>Loop</button>
+      <button id="sound" title="Mute or unmute (M)" aria-label="Toggle mute"><i data-icon="sound"></i></button>
+    </div>
+  </section>
+  <section class="panel" id="fxRack" aria-label="Guitar effects" hidden>
+    <div class="rackHead">
+      <h2>Effects</h2>
+      <div id="patches" class="toggle"></div>
+      <button id="fxPower" title="Compare the dry and processed sound">Bypass</button>
+      <button id="fxClose" title="Close effects"><i data-icon="tab"></i><span>TAB</span><i data-icon="close"></i></button>
+    </div>
+    <div id="pedals"></div>
+    <div class="rackFoot"><b id="fxState">STEREO</b><span id="fxHint"></span>
+      <button id="fxListen" hidden>Play synth</button>
+      <button id="fxReset"><i data-icon="reset"></i>Reset preset</button>
+      <button id="saveTone" title="Export with current effects"><i data-icon="download"></i>WAV</button>
+    </div>
+  </section>
+  <section class="panel" id="scorePanel">
+    <div id="scoreHead">
+      <h2><i data-icon="tab"></i>TAB</h2><span class="faint" id="draft">Estimate</span>
+      <div id="readout"></div>
+      <div class="spacer"></div>
+      <div id="extras">
+        <span id="renderState" role="status"></span><button id="halftime" title="Play at half speed">0.5×</button><button id="tempoBase" title="Restore original tempo">1×</button>
+        <button id="metronome" title="Add a metronome to the synth" aria-pressed="false"><span id="beat"><i></i><i></i><i></i><i></i></span>Click</button>
+        <button id="wav" title="Export the entire performance at this tempo" disabled><i data-icon="download"></i>WAV</button>
+      </div>
+      <button id="save" title="Export estimated MIDI"><i data-icon="download"></i>MIDI</button>
+    </div>
+    <div id="tabs">
+      <div id="strings"></div>
+      <div id="score"><div id="rail"></div><div id="cursor"></div></div>
+    </div>
+    <div id="phrases" aria-label="Choose a phrase"></div>
+    <div id="lesson"><i data-icon="lesson"></i><span id="guide"></span><div class="spacer"></div><div class="muted" id="legend">1 Index　2 Middle　3 Ring　4 Pinky　× Mute</div></div>
+  </section>
+</main>
+</div>
+<dialog id="reviewDialog">
+  <div class="dhead"><button id="saveReview">Save report ↓</button><button id="reviewClose" aria-label="Close report">✕</button></div>
+  <div id="reviewList"></div>
+</dialog>
+<dialog id="about">
+  <div class="dhead"><h2>How this performance was reconstructed</h2><button id="close" title="Close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <div class="dtext">
+    <h3>Practice controls</h3>
+    <p>Pick a phrase and turn on Loop. Switch to 0.5× or enter a tempo. Click a TAB number to hear that passage from its onset. Drag the model to orbit, scroll or pinch to zoom, and double-click to reset. Solid cycles through transparent hands and fingertip markers.</p>
+    <p class="keys"><kbd>Space</kbd> Play or pause　 <kbd>←</kbd> <kbd>→</kbd> Step a frame　 <kbd>Shift</kbd> + arrows Skip a note　 <kbd>L</kbd> Loop　 <kbd>M</kbd> Mute</p>
+    <h3>Original performance</h3><p>Open the original clip locally for synchronized practice. Use Close to magnify the fretting area and drag the framing guide if needed.</p>
+    <h3>Reading the performance</h3>
+    <p>Transcription estimates combine timing, pitch and visible fingering. The dotted notes and the optional fret marker are estimates. Verify them in the source before practicing.</p>
+    <h3>Dual Shadow Hands</h3>
+    <p>The two <a target="_blank" rel="noopener" href="https://github.com/google-deepmind/mujoco_menagerie/tree/main/shadow_hand">Shadow Hand E3M5</a> models use 24 independently controlled joints per hand. The wrists follow fitted paths. The pick is attached to the right index finger. The simulation includes the neck, frets and compliant string segments. It runs offline at 1 ms per step and stores poses at 100 Hz. Playback interpolates those poses at the chosen tempo.</p>
+    <p><span id="impact"></span>. Local contact does not guarantee a clean note or rule out other contacts. <a target="_blank" href="./Shadow-Hand-LICENSE.txt">Model license and changes</a></p>
+    <h3>Guitar and sound</h3>
+    <p>The guitar is modeled after the <a target="_blank" rel="noopener" href="https://www.deviser.co.jp/products/mjs-hollow-premium-ft-17302">Momose MJS-Hollow Premium/FT</a> with a 648 mm scale and 42 mm nut. The finish, body contours and pickups are approximations. The contact model uses a flat fretboard.</p>
+    <p>Pick release and string displacement drive a damped string model. The pitch curves for slides and vibrato are estimates. Choose Neck for warmth, Both for clarity or Bridge for a brighter attack. FX shapes the synthesized audio and WAV export. Original plays the recording directly. Drag a knob or slider, double-click a knob to reset it, or choose Bypass to hear the dry guitar.</p>
+  </div>
+</dialog>
+<script src="./three.js"></script>
+<script id="dg-session" type="application/octet-stream">__DG_PROJECT__</script>
+<script id="dg-media" type="application/octet-stream">__DG_REFERENCE__</script>
+<script src="./player.js"></script>
+</body></html>

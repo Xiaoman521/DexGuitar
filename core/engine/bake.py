@@ -1,5 +1,6 @@
-"""Compute contacts in a disposable per-request workspace. No geometry export."""
+"""Compute contacts and optionally record the measured two-hand trajectory."""
 from fit import *
+from replay_data import pack,export_rig
 from collections import defaultdict
 DT=.001; FPS=100
 # Rakes retain per-string offsets and order; legato has no pick attack.
@@ -38,7 +39,7 @@ def strokes():
     k=np.array([[t,*coords] for t,coords in {round(x[0],8):x[1:] for x in keys}.items()])
     return PchipInterpolator(k[:,0],k[:,1:]),at
 
-def build():
+def build(adjust=None):
     z=np.load(ROOT/'poses.npz')
     tree=scene(False)
     tree.find(".//geom[@name='pick_tip']").set('pos',svec(z['tip']))
@@ -57,6 +58,14 @@ def build():
     f=PchipInterpolator(z['times'],z['v'])
     ts=np.arange(-240,int(length*1000)+8)*DT
     v=f(np.clip(ts,0,length))
+    # Refit only short intervals that missed a string, then repeat the same
+    # contact test. The time window and force threshold stay fixed.
+    if adjust is not None:
+        depth=np.zeros_like(ts)
+        for center in set(x[0] for x in adjust):
+            k=np.clip((.095-np.abs(ts-center-.015))/.055,0.,1.)
+            depth=np.maximum(depth,k*k*(3-2*k))
+        v[:,2]-=depth*1.15
     g,at=strokes()
     yz=g(np.maximum(ts,-.1))
     q=np.column_stack([np.zeros((len(ts),2)),v[:,6:],np.tile(z['right'],(len(ts),1))])
@@ -80,6 +89,9 @@ def build():
         d.mocap_pos[1],d.mocap_quat[1]=rh.transform(np.array([PICK_X+1.8*np.sin(ts[k]*4.),y,dep])-R@point,R)
     command(0)
     mj.mj_forward(m,d)
+    if os.environ.get('DG_BUILD_RIG'):
+        export_rig(m,os.environ['DG_BUILD_RIG'],lh.fids)
+    frames=[] if os.environ.get('DG_REPLAY') else None
     pickid=m.geom('pick_tip').id
     plucks={m.geom('pluckstring_%d'%s).id:s for s in range(1,7)}
     strings={m.geom('fretstring_%d'%s).id:s for s in range(1,7)}
@@ -96,6 +108,8 @@ def build():
         command(k)
         mj.mj_step(m,d)
         if t<0:continue
+        if frames is not None and k%10==0:
+            frames.append(np.concatenate([d.qpos[:60],d.mocap_pos.ravel(),d.mocap_quat.ravel()]))
         hit=set()
         for j,c in enumerate(d.contact):
             a,b=c.geom
@@ -137,7 +151,16 @@ def build():
             if ok:verified+=1
             else:missed.append([e['time'],e['finger'],e['string'],f])
     summary=dict(targets=fretted,fretted=verified,strokes=len(hits),releases=len(hits)-len(review))
-    (ROOT/'impact.json').write_text(json.dumps(dict(attacks=hits,summary=summary,missed=missed)))
+    impact=dict(attacks=hits,summary=summary,missed=missed)
+    if frames is not None:impact['replay']=pack(frames)
+    return impact
 if __name__=='__main__':
     fit_all()
-    build()
+    first=build()
+    initial=first['summary']
+    if first['missed']:
+        refined=build(first['missed'])
+        if len(refined['missed'])<len(first['missed']) and refined['summary']['releases']>=first['summary']['releases']:
+            first=refined
+    first['initial']=initial
+    (ROOT/'impact.json').write_text(json.dumps(first))

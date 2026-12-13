@@ -51,3 +51,22 @@ test('invalid performance data cannot be published or imported',()=>{
   assert.throws(()=>publicPerformance(result,'Test'));
   assert.throws(()=>decodePacket({format:'dexguitar-lesson-v1',keywords:[],result}));
 });
+
+test('community lessons keep the review but omit private tracking points and waveform',()=>{
+  const lesson={title:'Private',duration:1,bpm:85,tone:'glass',checks:{targets:1,fretted:0,strokes:1,releases:0},
+    events:[{string:1,fret:3,finger:1,midi:67,end:.5,technique:'pick',time:.1,onset:.1,stroke:'down',vibrato:false}]};
+  const sound={length:1,bpm:85,pickup:1,fx:{off:false,params:[8,72,75,19,66]},
+    events:[{s:1,f:3,pitch:67,start:.1,end:.5,slide:null,vibrato:null,muted:false,pick:true,stroke:-1,deflection:0,glide:false}]};
+  const review={markers:[{time:.1,x:.5,y:.4}],wave:Array(420).fill(.7),uncertain:[.1],missed:[[.1,1,1,3]],
+    noPick:[.1],before:0,removed:[],pitchCheck:[],input:'frames_features',
+    coverage:[{start:0,end:1,visibility:'pick',estimated:['finger'],corrected:[],unresolved:['finger']}]};
+  const record={lesson,sound,review,mode:'mujoco',replay:'YQ=='};
+  const published=JSON.parse(publicPerformance(record,'Study'));
+  assert.deepEqual(published.review.markers,[]);
+  assert.equal(published.review.wave[0],.04);
+  assert.equal(published.review.missed.length,1);
+  assert.equal(published.lesson.title,'Study');
+  assert.equal(published.replay,record.replay);
+  review.coverage[0].estimated.push('unsupported');
+  assert.throws(()=>publicPerformance(record,'Study'));
+});

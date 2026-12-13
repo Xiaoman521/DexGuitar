@@ -20,3 +20,23 @@ A picked note leading to a hammer-on and a slide can be expressed as follows.
       {"time":0.45,"duration":0.35,"string":1,"fret":9,"finger":3,"technique":"hammer"},
       {"time":0.8,"duration":0.7,"string":1,"fret":12,"finger":3,"technique":"slide","vibrato":true}
     ]}
+
+## Evidence fields for scripts/studio.py
+
+The Studio wrapper removes `keywords` and `inspection` before validating the musical score. Include them in the same JSON object alongside `notes`. One example for a partly obscured hand follows.
+
+```json
+{
+  "notes": [{"time":0.32,"duration":0.4,"midi":67}],
+  "keywords":["单音","Single notes"],
+  "inspection":{
+    "duration":1.2,"input":"audio_video","uncertain":[0.32],
+    "coverage":[{"start":0,"end":1.2,"visibility":"pick",
+      "estimated":["string","fret","finger"],"unresolved":["finger"],"corrected":["timing"]}]
+  }
+}
+```
+
+- `input` is `audio_video` only after checking both source modalities. Use `frames_features` for frames with measured audio features and `unknown` for incomplete evidence. `duration` is the excerpt length in seconds. `uncertain` lists disputed attacks in seconds.
+- Supply up to 100 consecutive nonoverlapping windows. Use `both`, `fret`, `pick`, `neither` or `unknown` for hand visibility. Missing coverage remains unverified. Specify detail fields even when both hands are in frame.
+- `estimated` means a plausible substitute was rendered. `unresolved` means the original detail could not be recovered. A detail may appear in both. `corrected` records actual changes after rechecking the source. Allowed terms are `pitch`, `timing`, `string`, `fret`, `finger`, `stroke`, `technique`, `slide`, `vibrato`, `mute` and `missing`. Record specific missing sounds and causes in the user-facing summary.

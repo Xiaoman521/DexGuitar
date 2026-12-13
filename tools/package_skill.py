@@ -9,7 +9,7 @@ FILES=["SKILL.md","agents/openai.yaml","references/input.md","scripts/dexguitar.
 out=ROOT/'out'
 out.mkdir(exist_ok=True)
 core=ROOT/'core'
-engine=['planner.py','lesson.py','service.py','engine/bake.py','engine/fit.py','engine/model.py']
+engine=['inspection.py','planner.py','lesson.py','service.py','engine/bake.py','engine/replay_data.py','engine/fit.py','engine/model.py']
 engine += [str(p.relative_to(core)) for p in sorted((core/'engine/shadow_hand').rglob('*'))
            if p.suffix in ('.obj','.xml','.md') or p.name=='LICENSE']
 for setup in (False,True):
@@ -20,6 +20,7 @@ for setup in (False,True):
             if not f.is_file() or f.resolve()!=f:raise SystemExit(f'Bad package member: {path}')
             bundle.write(f,prefix+path)
         for path in FILES:add(SKILL/path,'dexguitar/'+path)
+        add(ROOT/'dist/player/performance.html','dexguitar/assets/performance.html')
         for path in ['LICENSE','THIRD_PARTY.md']:add(ROOT/path,'dexguitar/'+path)
         for path in engine:add(core/path,'dexguitar/scripts/core/'+path)
         deps=(core/'requirements.txt').read_text().splitlines()

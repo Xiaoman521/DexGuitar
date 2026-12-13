@@ -9,8 +9,11 @@ from urllib.error import HTTPError
 ROOT=Path(__file__).resolve().parents[1]
 DIST=ROOT/'dist'
 sys.path.insert(0,str(ROOT/'core'))
+sys.path.insert(0,str(ROOT/'tools'))
 from planner import Invalid
 from service import render_studio
+import astra
+INSPECT=ROOT/"out"/"inspect"
 
 gate=threading.BoundedSemaphore(1)
 
@@ -69,19 +72,31 @@ class Studio(SimpleHTTPRequestHandler):
         return super().do_GET()
     def do_POST(self):
         if not self.local():return self.send_error(403)
-        if self.path!='/api/render':return self.send_error(404)
+        if self.path not in ('/api/render','/api/astra'):return self.send_error(404)
+        video=self.path=='/api/astra'
+        if video and (not self.server.cfg.get('videoEngine') or self.headers.get('X-DexGuitar-Submit')!='astra-6.3'
+                      or self.headers.get('Origin')!='http://'+self.server.host):return self.send_error(403)
         auth=self.headers.get('Authorization','')
         if not auth.startswith('Bearer '):return self.reply(401,{'error':'Sign in to render.'})
         if not self.server.cfg.get('localEngine'):return self.send_error(404)
-        if self.headers.get_content_type()!='application/json':return self.send_error(415)
+        if not video and self.headers.get_content_type()!='application/json':return self.send_error(415)
         try:n=int(self.headers.get('Content-Length','0'))
         except ValueError:n=0
-        if not 0<n<=65536:return self.reply(413,{'error':'Score must be under 64 KiB.'})
+        if video and not 0<n<=astra.MAX_BYTES:return self.reply(413,{'error':'Choose a video under 250 MiB.'})
+        if not video and not 0<n<=65536:return self.reply(413,{'error':'Score must be under 64 KiB.'})
         try:
             if not verify(auth[7:],self.server.cfg):return self.reply(401,{'error':'Your session expired. Sign in again.'})
         except Exception:return self.reply(503,{'error':'Account verification unavailable.'})
         if not gate.acquire(blocking=False):return self.reply(429,{'error':'Another render is running. Try again shortly.'})
         try:
+            if video:
+                try:
+                    result=astra.from_movie(self.rfile,n,self.headers.get('X-Video-Format'),INSPECT)
+                    return self.reply(200,result)
+                except ValueError as exc:
+                    return self.reply(422,{'error':str(exc)[:200]})
+                except Exception:
+                    return self.reply(500,{'error':'Video reconstruction failed. Check Codex and the video format.'})
             body=json.loads(self.rfile.read(n).decode('utf8'))
             self.reply(200,render_studio(body))
         except Invalid as exc:self.reply(422,{'error':str(exc)})
@@ -102,6 +117,8 @@ if __name__=='__main__':
     try:cfg=config(a.emulators,a.config)
     except Exception:sys.exit('Firebase web config unavailable. See the setup guide or use --emulators with the local Firebase suite.')
     cfg['localEngine']=not a.browser_only
+    cfg['videoEngine']=bool(not a.browser_only and INSPECT.is_file())
+    cfg['astraAvailable']=bool(cfg['videoEngine'] and astra.binary())
     host='127.0.0.1'
     http=ThreadingHTTPServer((host,a.port),functools.partial(Studio,directory=str(DIST)))
     http.cfg=cfg
