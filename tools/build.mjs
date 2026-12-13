@@ -24,7 +24,7 @@ await copyFile('studio/download.css','dist/download/download.css');
 await copyFile('docs/dexguitar.png','dist/download/dexguitar.png');
 await packHand();
 await stageTemplate();
-for (const name of ['index.html','return.html','mac-login.html','favicon.ico','pick.svg','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
+for (const name of ['index.html','return.html','mac-login.html','favicon.ico','pick.svg','mark.svg','harmonics.svg','chord.webp','showcase.js','manifest.webmanifest'])
   await copyFile('studio/'+name,'dist/'+name);
 const css=await Promise.all(['style','video','plaza'].map(file=>readFile('studio/'+file+'.css','utf8')));
 await writeFile('dist/style.css',css.join('\n'));
@@ -55,7 +55,7 @@ await build({entryPoints:['studio/audio-worker.js'],bundle:true,minify:true,targ
 const hash=createHash('sha256');
 hash.update(studyHash.digest());
 for(const file of [...separatorFiles,'backing-worker.js'])hash.update(await readFile('dist/separation/'+file));
-for(const file of ['mark.svg','pick.svg','style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
+for(const file of ['mark.svg','pick.svg','harmonics.svg','style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
                    'python/planner.py','python/lesson.py','player/player.html','player/performance.html','player/three.js','hand.json'])
   hash.update(await readFile('dist/'+file));
 const revision=hash.digest('hex').slice(0,16);

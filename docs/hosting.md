@@ -68,3 +68,16 @@ For your own domain, replace the allowed origins in `skills/dexguitar/scripts/co
 Pending listings never enter the public index. The rules deny direct publishing by older clients. Upgrade the web assets and desktop app alongside the rules. Existing published entries remain accessible. Review uses the same stored lesson and video as playback. Rejection and withdrawal delete submitted media. They leave the private library intact. Rejected entries keep the decision and optional note until resubmission or deletion.
 
 The app pages through 12 search records at a time and fetches video on demand. Search uses Firestore array membership for indexed terms, including title words, short Latin prefixes and CJK fragments. It does not rank results by similarity. The official deployment uses Firestore for short compressed clips. Storage, bandwidth and read quotas are shared across accounts. Monitor usage before opening a large community. Plan object storage and per-user rate controls for higher traffic or longer video. This release has no automated moderation or training job.
+
+### Private review email
+
+Owners can run [the notifier](../tools/review-mail/Code.gs) in a standalone, private Google Apps Script. It runs without a browser or a running Mac. It never runs in Studio or on a contributor's device. The site and its rules require no mail credentials.
+
+1. Sign into [Apps Script](https://script.google.com/) as the same verified Google account that owns your project and reviews submissions. Create a private standalone project. Do not share it with editors or deploy it as a web app.
+2. Paste the source into `Code.gs`. For another deployment change `PROJECT` and verify `REVIEW` points to your own HTTPS Studio. Show the manifest in Project Settings and replace it with [appsscript.json](../tools/review-mail/appsscript.json).
+3. Read the scopes before authorizing. The Firestore REST API's `datastore` scope permits writes even though the script only runs a projected read query. Only authorize code you control. MailApp sends to the account that installs the trigger. The code has no inbox-reading scope. Authorize only the reviewer account.
+4. Run `installDexGuitar` once and confirm there is one clock trigger for `notifyDexGuitar`. Reinstalling preserves your cursor. Run `stopDexGuitar` to turn off delivery. Remove the script's access from your Google account if withdrawing authorization or changing owners.
+
+Every five minutes the script checks the pending queue, requesting submission timestamps and document names only. One email covers up to 100 new pending entries and links to `/#review`. Previously pending entries are included on first use. Posts withdrawn or reviewed before the next check will not trigger an alert. Resubmissions count again. A successful send advances the cursor. Failed sends and exhausted quotas leave it unchanged for a later check. If sending succeeds but saving the cursor fails, the same batch can arrive twice. Review decisions always stay inside Studio.
+
+At five-minute intervals an empty queue costs about 288 Firestore query reads per day. Check [Firestore pricing](https://firebase.google.com/docs/firestore/pricing), [Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas) and the Executions tab for failures. The current trigger is independent of Firebase Hosting deployment.
