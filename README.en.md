@@ -94,7 +94,7 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 - Open **Share** under **My lessons** to review the title, alias and bilingual keywords. Use **Generate keywords** or import a `.dgtags` file. Only musical details are sent when requesting keywords.
 - Sign in to [Community](https://dexguitar-b75da6e13d.web.app/#community) to try six official studies. Select the BPM to set the metronome or **Practice** to open the 3D player. Bookmarks stay in this browser or Mac app.
 - Search lessons, creators and keywords. Filters and sorting apply to loaded lessons. Use **Load more** to expand the results. Older posts without a preset index remain visible under **All tones**.
-- Publishing requires confirmation. You may add a clip you have permission to share, up to 30 seconds and 900 KiB. Studio selects a card background locally from your shared clip. Choose **Use current frame** to replace it or **Restore auto** to go back. Removing the video also clears its cover. Signed-in members can search and copy lessons. **Unpublish** keeps your private lesson and leaves any copies others have made. Research permission is a separate opt-in.
+- Publishing requires confirmation. **Include original video and sound** starts checked. Studio prepares a compressed clip (up to 30 seconds and 900 KiB) and selects a cover on your device. Reselect a missing file or uncheck the box to share the lesson alone. Choose **Use current frame** to replace it or **Restore auto** to go back. Removing the video also clears its cover. Signed-in members can search and copy lessons. **Unpublish** keeps your private lesson and leaves any copies others have made. Research permission is a separate opt-in.
 
 </details>
 

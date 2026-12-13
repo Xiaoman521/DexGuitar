@@ -14,8 +14,7 @@ import {visibleTags} from './catalog.js';
 import {createPlaza} from './plaza.js';
 import {community} from './community.js';
 import {agentDialog} from './agent.js';
-import {snapshot,jpegFrame,coverUrl} from './cover.js';
-import {prepareClip} from './clip.js';
+import {shareVideo} from './share-video.js';
 
 const revision=new URL(import.meta.url).search;
 const $=id=>document.getElementById(id);
@@ -370,7 +369,10 @@ click('downloadLesson',async()=>{
   if(ticket===renderTicket)download(html.replace('__DG_REFERENCE__',source),'html','text/html');
 });
 // Studio and the local Skill exchange only a bounded, authenticated result.
-let clipAbort=null,excerpt=null,previewURL='',working=false,dialogRev=0;
+let working=false,dialogRev=0;
+const media=shareVideo({$,text,changed(){
+  $('agreeShare').checked=false;updatePublish();
+}});
 const assistant=agentDialog({
   acceptLesson:data=>receiveLesson(data,movie.file()),
   acceptTags:tags=>{
@@ -394,7 +396,7 @@ function resetFeatures(){
   pageToken++;dialogRev++;hide('retry');
   assistant.cancel();movie.reset();localOriginals.clear();
   for(const dlg of ['rights','publish'])$(dlg).close();
-  $('publishForm').reset();clearClip();
+  working=false;$('publishForm').reset();media.reset();
   plaza.reset(session?.uid);$('selectShare').close();$('shareChoices').replaceChildren();
   $('permalink').value='';$('rightsTitle').textContent='';$('byline').textContent='';
   libraryRows=[];libraryDirty=true;extraTags=[];
@@ -457,8 +459,10 @@ function setPublished(on){
   hide('publishForm',on);hide('posted',!on);
   $('permalink').value=on?linkFor(saveId):'';
   $('retract').disabled=false;
-  if(!on){
-    $('publishForm').reset();clearClip();
+  if(on)media.close();
+  else{
+    $('publishForm').reset();
+    media.open(saveId,active.lesson.duration,localOriginals.get(saveId));
     $('publicName').value=active.lesson.title;
     const tags=active.keywords||[];
     $('tags').value=(tags.length?tags:suggestedTags(active.lesson)).join(', ');
@@ -478,9 +482,15 @@ async function manage(kind){
     const s=await shared.status(saveId);
     if(rev!==dialogRev||!$(kind).open)return;
     if(permission)setGrant(s.granted);else setPublished(s.published);
-  }catch(e){if(rev===dialogRev)statusError(status,e)}
+  }catch(e){
+    if(rev===dialogRev){if(!permission)media.close();statusError(status,e)}
+  }
 }
-click('research',()=>manage('rights'));click('share',()=>manage('publish'));
+click('research',()=>manage('rights'));
+click('share',()=>{
+  media.primeLesson(saveId,localOriginals.get(saveId));
+  manage('publish');
+});
 $('agreeResearch').onchange=()=>{$('grant').disabled=!$('agreeResearch').checked};
 async function grant(on){
   if(!privateSaved||!$('rights').open||(on&&!$('agreeResearch').checked))return;
@@ -494,112 +504,29 @@ async function grant(on){
   }
 }
 click('grant',()=>grant(true));click('revoke',()=>grant(false));
-let choosingCover=false;
-function drawCover(){
-  hide('coverPreview',!excerpt);
-  if(!excerpt){
-    $('coverStill').removeAttribute('src');$('clipPreview').removeAttribute('poster');return;
-  }
-  const custom=excerpt.cover!==excerpt.automatic;
-  hide('coverStill',!excerpt.cover);
-  if(excerpt.cover)$('coverStill').src=coverUrl(excerpt.cover);
-  else $('coverStill').removeAttribute('src');
-  text('coverMode',custom?'Custom cover':excerpt.cover?'Automatic cover':'Default artwork');
-  hide('restoreStill',!custom);
-}
-click('pickStill',async()=>{
-  const current=excerpt;
-  if(!current||working||choosingCover)return;
-  choosingCover=true;$('agreeShare').checked=false;updatePublish();
-  try{
-    const player=$('clipPreview');player.pause();
-    const canvas=!player.seeking&&snapshot(player,true);
-    const bytes=canvas&&await jpegFrame(canvas);
-    if(!bytes)throw Error();
-    if(excerpt!==current)return;
-    current.cover=bytes;drawCover();
-    text('clipState','Review the clip and its audio before publishing.');
-  }catch{
-    if(excerpt===current)text('clipState','Choose another frame once the preview is ready.');
-  }finally{
-    if(excerpt===current){choosingCover=false;updatePublish()}
-  }
-});
-click('restoreStill',()=>{
-  if(!excerpt||working||choosingCover)return;
-  excerpt.cover=excerpt.automatic;drawCover();
-  $('agreeShare').checked=false;updatePublish();
-});
 function updatePublish(){
+  const pending=media.attachment(saveId)===undefined;
   $('publish').querySelector('[data-dismiss]').disabled=working;
   for(const field of $('publishForm').elements)field.disabled=working;
-  for(const id of ['pickStill','restoreStill','agreeShare'])$(id).disabled=working||choosingCover;
-  $('publishAction').disabled=working||choosingCover||!$('agreeShare').checked||!!(attachedFile&&!excerpt);
+  for(const id of ['pickStill','restoreStill'])$(id).disabled=working||media.choosing;
+  $('agreeShare').disabled=working||pending;
+  $('publishAction').disabled=working||pending||!$('agreeShare').checked;
 }
-// Start Web Audio while the file input still has a user gesture on Safari.
-let primedAudio=null,attachedFile=null;
-function releaseAudio(){
-  primedAudio?.close().catch(()=>{});primedAudio=null;
-}
-$('clipFile').onclick=()=>{
-  releaseAudio();
-  if(window.AudioContext){
-    try{primedAudio=new AudioContext();primedAudio.resume().catch(()=>{})}catch{releaseAudio()}
-  }
-};
-$('clipFile').oncancel=releaseAudio;
-function clearClip(){
-  releaseAudio();hide('retryClip');attachedFile=null;
-  hide('attachOriginal',!localOriginals.has(saveId));hide('clipFile',false);
-  clipAbort?.abort();clipAbort=null;excerpt=null;choosingCover=false;drawCover();
-  if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';
-  $('clipPreview').pause();$('clipPreview').removeAttribute('src');$('clipPreview').load();
-  hide('clipPreview');hide('clearClip');$('clipFile').value='';$('agreeShare').checked=false;
-  working=false;text('clipState','');updatePublish();
-}
-click('clearClip',clearClip);
 $('publish').oncancel=e=>{if(working)e.preventDefault()};
-$('publish').onclose=()=>{if(!$('publish').open)clearClip()};
+$('publish').onclose=()=>{if(!$('publish').open)media.close()};
 $('publishForm').oninput=e=>{
   if(e.target!==$('agreeShare'))$('agreeShare').checked=false;
   updatePublish();
 };
-$('clipFile').onchange=()=>prepareSelectedClip($('clipFile').files[0]);
-click('attachOriginal',()=>{
-  if(privateSaved&&$('publish').open&&!publicMeta)prepareSelectedClip(localOriginals.get(saveId));
-});
-click('retryClip',()=>prepareSelectedClip(attachedFile));
-async function prepareSelectedClip(file){
-  if(!file)return clearClip();
-  attachedFile=file;hide('retryClip');hide('attachOriginal');hide('clipFile',file===localOriginals.get(saveId));
-  const audio=primedAudio;primedAudio=null;
-  clipAbort?.abort();excerpt=null;choosingCover=false;drawCover();
-  if(previewURL)URL.revokeObjectURL(previewURL);
-  $('clipPreview').pause();hide('clipPreview');hide('clearClip',false);
-  const task=clipAbort=new AbortController();$('agreeShare').checked=false;updatePublish();
-  text('clipState','Preparing preview locally… Keep this tab visible.');
-  try{
-    const data=await prepareClip(file,active.lesson.duration,task.signal,audio);
-    if(task.signal.aborted)return;
-    excerpt={...data,automatic:data.cover};drawCover();previewURL=URL.createObjectURL(data.blob);
-    if(data.cover)$('clipPreview').poster=$('coverStill').src;
-    $('clipPreview').src=previewURL;hide('clipPreview',false);text('clipState','Review the clip and its audio before publishing.');
-    $('agreeShare').checked=false;updatePublish();
-  }catch(err){
-    if(!task.signal.aborted){
-      hide('retryClip',false);
-      text('clipState',err instanceof DOMException?'Cannot read this clip.':err.message);updatePublish();
-    }
-  }
-}
 $('publishForm').onsubmit=async e=>{
   e.preventDefault();
-  if(!privateSaved||!$('publish').open||working||choosingCover||!$('agreeShare').checked||(attachedFile&&!excerpt))return;
+  const clip=media.attachment(saveId);
+  if(!privateSaved||publicMeta||!$('publish').open||working||!$('agreeShare').checked||clip===undefined)return;
   const rev=dialogRev;
   try{
     working=true;updatePublish();text('publishState','Publishing…');
-    await shared.publish(saveId,active,{title:$('publicName').value,alias:$('alias').value,tags:splitTags($('tags').value),clip:excerpt});
-    if(rev===dialogRev){clearClip();setPublished(true);$('publish').scrollTop=0}
+    await shared.publish(saveId,active,{title:$('publicName').value,alias:$('alias').value,tags:splitTags($('tags').value),clip});
+    if(rev===dialogRev){setPublished(true);$('publish').scrollTop=0}
   }catch(err){
     if(rev===dialogRev){
       if(!err.code)text('publishState','Check the title, alias and keywords. No email addresses or links.');
@@ -672,11 +599,13 @@ function paintChoices(){
     button.append(el('span',title),el('span',bpm+' BPM →'));
     button.onclick=async()=>{
       if(!validSession(account))return;
+      media.primeLesson(doc.id,localOriginals.get(doc.id));
       $('selectShare').close();toStudio();
       try{
         await showLesson(checkedResult(JSON.parse(payload)),doc.id,true,account);
         if(validSession(account)&&saveId===doc.id&&privateSaved)manage('publish');
-      }catch(err){if(validSession(account))notice(message(err),true)}
+        else if(!$('publish').open)media.close();
+      }catch(err){if(!$('publish').open)media.close();if(validSession(account))notice(message(err),true)}
     };
     list.append(button);
   }

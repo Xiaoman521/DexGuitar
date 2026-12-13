@@ -158,6 +158,13 @@ html[lang^=zh] h1,html[lang^=zh] h2{letter-spacing:0;line-height:1.2}
 .subject{margin-top:12px;display:block;overflow-wrap:anywhere;color:#c4d4cb}
 .publishMeta{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;margin:17px 0 12px}
 .mediaPanel{border:1px solid var(--line);padding:14px 16px;border-radius:12px;margin:16px 0}
+.mediaPanel .lined{align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.sheet .mediaPanel label.check{align-items:center;margin:0;color:var(--ink);font-size:15px;cursor:pointer}
+.sheet .mediaPanel label.check input{margin:0}
+.mediaPanel .lined .text{padding:4px 0}
+.mediaPanel:has(#shareOriginal:checked){border-color:#bff58250;background:#bff58206}
+.mediaPanel #clipMissing{color:var(--ink)}
+.mediaPanel p:last-child{margin-bottom:0}
 .mediaPanel video{width:100%;max-height:165px;border-radius:9px;background:#0b0e0d}
 #byline{margin-bottom:11px;font-size:14px;color:#c1cec7;overflow-wrap:anywhere}
 .bar{flex-wrap:wrap}.readerActions{margin-left:auto}

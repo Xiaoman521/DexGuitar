@@ -25,6 +25,7 @@ export async function prepareClip(file,duration,signal,primedAudio){
       audio.resume().then(resolve,reject);
     });
     clearTimeout(startTimeout);
+    if(signal.aborted)throw Error('Cancelled');
     await new Promise((resolve,reject)=>{
       player.onloadeddata=resolve;
       player.onerror=()=>reject(Error('Cannot read this clip.'));
@@ -64,6 +65,7 @@ export async function prepareClip(file,duration,signal,primedAudio){
     });
     const mime=supported.split(';')[0],blob=new Blob(parts,{type:mime});
     if(blob.size>clipLimit||!blob.size)throw Error('The compressed clip exceeds 900 KiB. Trim it and retry.');
+    if(signal.aborted)throw Error('Cancelled');
     const cover=await sampler.finish();
     return {mime,bytes:new Uint8Array(await blob.arrayBuffer()),blob,cover};
   }finally{

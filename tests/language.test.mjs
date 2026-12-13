@@ -11,7 +11,10 @@ test('the chosen language applies to authentication, error states and the player
       for(const source of ['Continue with Google','Continue with GitHub','Create account','Sign in','Download','Download app ↓',
         'Select GPT-6.3-Astra in Codex. We recommend a reasoning effort of xhigh or higher.',
         'In Codex, select GPT-6.3-Astra and attach your video. We recommend a reasoning effort of xhigh or higher.',
-        'Check your email and password.',
+        'Check your email and password.','Include original video and sound','Replace video',
+        'Only the lesson will be shared. No video, original audio or cover.',
+        'The video is unavailable here. Select it again or uncheck the box to share just the lesson.',
+        'Publishing uploads a compressed clip of up to 30 seconds and its cover. Signed-in members can watch and save them.',
         'Library · The cloud service is offline. Please retry.','Save failed. Your session expired. Sign in again. Export your lesson before leaving.',
         'Edit note 3','12 notes','MuJoCo · 4/5 fretted contacts · 3/4 pick releases','Saved to cloud']){
         assert.equal(/[\u4e00-\u9fff]/.test(t(source)),lang==='zh',source);
