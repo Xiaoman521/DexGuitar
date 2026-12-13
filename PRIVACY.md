@@ -4,6 +4,10 @@
 
 Studio uses Firebase Authentication for accounts. Email registration sends your email and password directly to Firebase Authentication. Google and GitHub sign-in share your account identity and email with Firebase. Studio does not request repository access. The app uses a session in this browser tab and stores your language choice locally.
 
+### Mac updates
+
+On launch and when you choose **Check for Updates…**, the Mac app requests the latest public DexGuitar release from GitHub. GitHub receives your IP address and standard request headers. The app compares versions locally and stores a skipped version on this Mac. The check sends no account, lesson, video or prompt. Choosing **Update Now** opens the GitHub download in your browser.
+
 ### Private library
 
 Generating or importing a lesson saves the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode, simulated joint motion, contact counts and a review of uncertain passages. Desktop lessons may include estimated fret markers and a coarse loudness envelope. This data is stored to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
@@ -33,6 +37,10 @@ Withdraw through **Research permission** at any time. This removes the permissio
 ## 简体中文
 
 应用通过 Firebase Authentication 管理账号。邮箱密码直接交给身份认证服务。使用 Google 或 GitHub 登录时，相应平台会向 Firebase 提供账号身份资料和邮箱。练习室不会申请代码仓库访问权限。登录会话保留在当前浏览器标签页，语言偏好保存在本机。
+
+### Mac 更新
+
+Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexGuitar 最新公开正式版。GitHub 会收到 IP 地址和常规请求头。版本比较在本机完成，跳过的版本号也只保存在这台 Mac 上。检查时不会发送账号、课程、视频或提示词。选择「立即更新」后，浏览器会打开 GitHub 下载链接。
 
 ### 私人曲库
 

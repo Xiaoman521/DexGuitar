@@ -6,6 +6,14 @@ if [ ! -x core/.venv/bin/python ]; then core/ops/setup.sh; fi
 if [ ! -d node_modules ]; then npm ci; fi
 npm run build
 npm test
+if [ "$(uname -s)" = Darwin ]; then
+  (
+    testdir=$(mktemp -d)
+    trap 'rm -rf "$testdir"' EXIT
+    swiftc desktop/macos/Updates.swift tests/MacUpdates.swift -o "$testdir/check-updates"
+    "$testdir/check-updates"
+  )
+fi
 core/.venv/bin/python -m unittest discover -s tests -v
 core/.venv/bin/python tools/package_skill.py
 (cd core && .venv/bin/python -m unittest discover -s tests -v)

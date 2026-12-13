@@ -6,6 +6,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
     var window:NSWindow!
     var view:WKWebView!
     let worker=Process()
+    private let updates=MacUpdates()
     var origin:URL?
     var stopping=false
     private var downloads=[ObjectIdentifier:(URL,URL)]()
@@ -14,6 +15,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         let menu=NSMenu()
         let mainItem=NSMenuItem(),main=NSMenu(title:"DexGuitar")
         main.addItem(withTitle:"About DexGuitar",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        main.addItem(updates.menuItem)
         main.addItem(.separator())
         main.addItem(withTitle:"Quit DexGuitar",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         menu.addItem(mainItem);mainItem.submenu=main
@@ -44,6 +46,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
         view.loadHTMLString("<body style='background:#101311;color:#bef878;font:600 24px -apple-system;display:grid;place-items:center'>DexGuitar　·　Starting Studio…</body>",baseURL:nil)
         start()
+        updates.start(in:window)
     }
 
     func start(){
@@ -114,6 +117,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         var prefs=UserDefaults.standard.dictionary(forKey:prefName) ?? [:]
         prefs[key]=value
         UserDefaults.standard.set(prefs,forKey:prefName)
+        if key=="dexguitar-language" {updates.refreshMenu()}
     }
     func failed(){
         view.loadHTMLString("<body style='background:#101311;color:#eee;font:16px -apple-system;padding:12%'><h1>DexGuitar</h1><p>Could not start Studio. Check your internet connection and reopen the app.</p><p>请检查网络后重新启动练习室。</p></body>",baseURL:nil)
@@ -167,6 +171,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         }
     }
 }
-let app=NSApplication.shared
-let delegate=Studio()
-app.setActivationPolicy(.regular);app.delegate=delegate;app.run()
+@main
+enum DexGuitar {
+    @MainActor static func main(){
+        let app=NSApplication.shared
+        let delegate=Studio()
+        app.setActivationPolicy(.regular);app.delegate=delegate
+        withExtendedLifetime(delegate){app.run()}
+    }
+}

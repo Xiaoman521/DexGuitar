@@ -6,6 +6,7 @@ if [ ! -f out/Runtime-arm64.tar.gz ]; then desktop/macos/runtime.sh; fi
 npm run build
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
+version="$(node -p 'require("./package.json").version')"
 name=DexGuitar
 options=()
 if [[ "${1:-}" == "--test" ]]; then name=DexGuitarTest; options=(-D STUDIO_TEST); fi
@@ -13,7 +14,7 @@ bundle="$stage/install/$name.app"
 app="$bundle/Contents"
 res="$app/Resources"
 mkdir -p "$app/MacOS" "$res/"{tools,core/engine,out} "$stage/Main.iconset"
-swiftc -O -target arm64-apple-macosx14.0 ${options[@]+"${options[@]}"} desktop/macos/Studio.swift -o "$app/MacOS/$name"
+swiftc -O -target arm64-apple-macosx14.0 ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift -o "$app/MacOS/$name"
 swiftc -O -suppress-warnings -target arm64-apple-macosx14.0 desktop/macos/Inspect.swift -o "$res/out/inspect"
 swift desktop/macos/Icon.swift "$stage/Main.iconset"
 iconutil -c icns "$stage/Main.iconset" -o "$res/DexGuitar.icns"
@@ -35,8 +36,8 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>DexGuitar.icns</string>
-<key>CFBundleVersion</key><string>123</string>
-<key>CFBundleShortVersionString</key><string>1.2.3</string>
+<key>CFBundleVersion</key><string>124</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

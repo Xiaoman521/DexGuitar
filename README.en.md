@@ -82,6 +82,7 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 - Get [DexGuitar-Setup.zip](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-Setup.zip) from the [latest release](https://github.com/Xiaoman521/DexGuitar/releases/latest). Extract the whole archive, then follow the [installer guide](desktop/README.md) to check the engine and render the example. Reuse a working installation of the same version.
 - Setup needs Python 3.9+ and pip on macOS or Linux. It installs Python 3.12 and MuJoCo in your user directory. Windows support is experimental.
 - The Mac beta bundles its runtime. Use Apple Silicon and macOS 14 or newer, email sign-in for Studio and a local Codex login with Astra access. Use clips up to 250 MiB, preferably H.264 MP4. The app has an ad hoc signature and no Apple notarization. Gatekeeper may block it.
+- **Mac updates**　If you have v1.2.3 or earlier, [download the new version once](https://dexguitar-b75da6e13d.web.app/download/?lang=en). Starting in v1.2.4, DexGuitar checks for the latest stable GitHub release at launch. **Update Now** downloads the DMG in your browser. Quit the app, open the DMG and drag DexGuitar into Applications to replace the old copy. **Remind Me Later** prompts at the next launch. **Skip This Version** only skips that release. **DexGuitar → Check for Updates…** also shows skipped releases.
 - Choose **Open lesson** to import the `.dglesson` if several tabs are waiting, another browser opens or your browser blocks local connections.
 
 </details>
