@@ -34,13 +34,19 @@ export function spanLabel({from,to}){
 export async function lessonBacking(track,range){
   if(!track||!range)return track;
   const {from,to}=range;
-  const header=await track.blob.slice(0,44).arrayBuffer(),v=new DataView(header);
+  if(track.guitar&&track.guitar.size!==track.blob.size)throw Error('Cannot align the backing with this section.');
+  const [blob,guitar]=await Promise.all([sliceWav(track.blob,from,to),track.guitar&&sliceWav(track.guitar,from,to)]);
+  return {...track,blob,guitar,offset:track.offset-from/1000};
+}
+
+async function sliceWav(source,from,to){
+  const header=await source.slice(0,44).arrayBuffer(),v=new DataView(header);
   if(header.byteLength!==44||v.getUint32(36)!==0x64617461||v.getUint16(20,true)!==1||
      v.getUint16(22,true)!==2||v.getUint16(34,true)!==16||v.getUint32(24,true)!==44100)
     throw Error('Cannot align the backing with this section.');
   const first=44+4*Math.round(from*44.1),last=44+4*Math.round(to*44.1);
-  const audio=track.blob.slice(first,last);
+  const audio=source.slice(first,last);
   if(!audio.size)throw Error('Cannot align the backing with this section.');
   v.setUint32(4,36+audio.size,true);v.setUint32(40,audio.size,true);
-  return {...track,blob:new Blob([header,audio],{type:'audio/wav'}),offset:track.offset-from/1000};
+  return new Blob([header,audio],{type:'audio/wav'});
 }

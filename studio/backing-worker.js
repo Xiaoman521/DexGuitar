@@ -72,16 +72,18 @@ async function separate({left,right,weights}){
     for(let i=0;i<length;i++){
       const guitar=out[i]/totals[i];
       guitarPower+=guitar*guitar;
+      // Reuse the transferred input buffers for the isolated instrument.
       out[i]=source[i]-guitar;
-      peak=Math.max(peak,Math.abs(out[i]));
+      source[i]=guitar;
+      peak=Math.max(peak,Math.abs(out[i]),Math.abs(guitar),Math.abs(out[i]+guitar));
     }
   }
   if(!Number.isFinite(peak))throw Error('Invalid output');
   const accompaniment=envelope(...band),level=energy(accompaniment);
   const grid=(level>power*.01&&(estimateGrid(percussion(...band))||estimateGrid(accompaniment)))||estimateGrid(input);
   const warning=level<power*.01?'quiet':guitarPower<2*hop*power*.04**2?'weak':'';
-  if(peak>.98)for(const side of band)for(let i=0;i<length;i++)side[i]*=.98/peak;
-  const audio=wav(rate,...band);
-  postMessage({audio,grid,warning},[audio]);
+  if(peak>.98)for(const side of [...band,...channels])for(let i=0;i<length;i++)side[i]*=.98/peak;
+  const audio=wav(rate,...band),guitar=wav(rate,...channels);
+  postMessage({audio,guitar,grid,warning},[audio,guitar]);
 }
 self.onmessage=({data})=>separate(data).catch(e=>postMessage({error:e.message==='silent'?'The audio track is silent.':'Could not separate the guitar. Try another recording.'}));

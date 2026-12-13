@@ -39,7 +39,7 @@ header a{font-size:13px;font-weight:500;letter-spacing:0}header .tag{letter-spac
 #file{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 #reference{background:#080a0b;border-radius:10px;width:100%;height:clamp(152px,15vw,200px);object-fit:contain}
 #videoControls{margin-top:5px;color:#b3bcbb}#videoControls input{width:66px;padding:5px;border-radius:6px;background:#101215;border:1px solid #454d49}
-#videoControls button{padding:4px 7px}.withVideo #rows,.withVideo #direction,.withVideo .line{display:none}.withVideo #videoBox{margin:0}
+#videoControls{flex-wrap:wrap;gap:5px}#videoControls button{padding:4px 7px}#videoControls button[aria-pressed=true]{background:var(--a);color:var(--bg)}.withVideo #rows,.withVideo #direction,.withVideo .line{display:none}.withVideo #videoBox{margin:0}
 [hidden]{display:none!important}
 .transport{margin:14px 0;gap:16px;padding:15px 18px}.play{border-radius:50%;background:var(--a);width:48px;height:48px;flex:none;display:grid;place-items:center;color:#111712;padding:0}.play:hover{background:#d6ffa1}
 #play svg{width:24px;height:24px}time{white-space:nowrap;font-size:13px}time span{color:var(--muted)}
@@ -78,7 +78,7 @@ footer{padding:15px 3px;color:#95a09f;font-size:12px}.subtle{color:#95a09f}
 <div id="videoBox">
 <label class="button" id="chooser">＋ Add reference video<input type="file" accept="video/*" id="file" aria-label="Add local reference video"></label>
 <div id="attached" hidden><video id="reference" muted playsinline></video>
-<div class="flex between mono" id="videoControls"><label>Start (s) <input id="offset" type="number" min="0" value="0" step="0.05"></label><button type="button" id="monitor">Original</button><button id="remove">Remove</button></div></div>
+<div class="flex between mono" id="videoControls"><label>Start (s) <input id="offset" type="number" min="0" value="0" step="0.05"></label><button type="button" id="monitor" aria-pressed="false">Original</button><button type="button" id="monitorSynth" aria-pressed="true">Synth</button><button id="remove">Remove</button></div></div>
 </div></aside></div>
 <section class="card transport flex"><button id="restart" title="Restart" aria-label="Restart">|◀</button><button id="play" class="play" aria-label="Play"></button>
 <time id="timer"></time><input type="range" id="seek" min="0" max="1" value="0" step="0.001" aria-label="Timeline">
@@ -133,10 +133,14 @@ for(const e of L.events){
  if(!g||g.time!==e.onset){g={time:e.onset,notes:[]};groups.push(g)}
  g.notes.push(e);
 }
-$('monitor').onclick=()=>{
-  video.muted=!video.muted;audio.muted=!video.muted;
-  $('monitor').textContent=tr(video.muted?'Original':'Synth');
-};
+function monitorLevels(){
+  const gain=!video.muted&&!audio.muted ? .5 : 1;
+  video.volume=audio.volume=gain;
+  $('monitor').setAttribute('aria-pressed',String(!video.muted));
+  $('monitorSynth').setAttribute('aria-pressed',String(!audio.muted));
+}
+$('monitor').onclick=()=>{video.muted=!video.muted;monitorLevels();sync(true)};
+$('monitorSynth').onclick=()=>{audio.muted=!audio.muted;monitorLevels()};
 const fingers=['Open','Index','Middle','Ring','Little'],strings=['','e','B','G','D','A','E'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t;
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10;
@@ -206,7 +210,7 @@ if(url){video.src=url;$('chooser').hidden=true;$('attached').hidden=false;$('inf
 video.onerror=()=>{if(url)txt("status","This video format cannot be decoded. Try an H.264 MP4.")};
 $('offset').oninput=()=>sync(true);
 $('remove').onclick=()=>{video.muted=true;audio.muted=false;$('monitor').textContent=tr('Original');if(url.startsWith('blob:'))URL.revokeObjectURL(url);url='';video.pause();video.removeAttribute('src');video.load();$('file').value='';$('attached').hidden=true;$('chooser').hidden=false;$('info').classList.remove('withVideo')};
-video.onended=()=>{if(audio.muted)$('monitor').click()};audio.onplay=audio.onpause=playIcon;audio.onended=()=>{if(loop){seek(a);toggle()}};
+audio.onplay=audio.onpause=playIcon;audio.onended=()=>{if(loop){seek(a);toggle()}};
 $('restart').onclick=()=>seek(loop?a:0);$('play').onclick=toggle;playIcon();
 $('seek').max=L.duration;$('seek').oninput=e=>seek(+e.target.value);
 function tabs(id,fn){[...$(id).children].forEach((el,i)=>el.onclick=()=>{for(const n of $(id).children)n.classList.toggle('active',n===el);fn(i)})}
@@ -418,7 +422,7 @@ function language(zh){
  for(const [n,s] of words)if(n.isConnected)n.nodeValue=tr(s);
  for(const [el,k,s] of labels)el.setAttribute(k,tr(s));
  $('lang').textContent=zh?'EN':'中文';
- $('monitor').textContent=tr(video.muted?'Original':'Synth');
+ monitorLevels();
  txt('tone',toneLabel);
  cols.forEach((v,i)=>v.title=(zh?'跳到 ':'Jump to ')+fmt(groups[i].time));
  if($('camera').hidden)txt('mode','2D guide');

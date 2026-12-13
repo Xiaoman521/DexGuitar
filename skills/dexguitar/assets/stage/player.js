@@ -1078,14 +1078,26 @@ function placeTarget(t){
   ring.hidden=!showTarget||(!customMarker&&!review.markers?.length);
   ring.style.left=pt.x*100+'%';ring.style.top=pt.y*100+'%';
 }
-// The chosen media element is the time source. null uses the synth clock.
-let bpm=sourceTempo,playing=false,sourceAudio=null,muted=false,metronome=false;
-const band=new Audio(),bandPulse=mediaPulse();
-let grid=null,sourceOffset=0;
+// The recording is the master clock when audible. With no recording the
+// Web Audio clock still runs, even for silent TAB practice.
+let bpm=sourceTempo,playing=false,sourceAudio=null,synthOn=true,muted=false,metronome=false;
+const band=new Audio(),solo=new Audio(),combined=new Audio(),bandPulse=mediaPulse();
+const recording=$('recording'),trackNames=handZh?
+  {off:'录音关',mix:'原声合奏',backing:'伴奏',guitar:'吉他独轨'}:
+  {off:'Track off',mix:'Full mix',backing:'Backing',guitar:'Guitar only'};
+for(const opt of recording.options)opt.textContent=trackNames[opt.value];
+recording.title=handZh?'原声合奏包含伴奏和原演奏吉他，可另开合成音':'Full mix includes backing and the recorded guitar. Synth can play alongside any track.';
+recording.setAttribute('aria-label',handZh?'录音轨道':'Recording track');
+$('audioMode').setAttribute('aria-label',handZh?'练习混音':'Practice mix');
+$('synthLabel').textContent=handZh?'合成音':'Synth';
+$('synthMode').title=handZh?'开关合成吉他':'Toggle synthesized guitar';
+let grid=null,sourceOffset=0,synthTouched=false;
+const useGrid=()=>!!(sourceAudio&&grid);
+const recordedOffset=()=>sourceAudio===video?sourceOffset:0;
+const clickOn=()=>useGrid()?grid.click:metronome;
 function refreshClick(){
   bandPulse.reset();
-  $('metronome').disabled=sourceAudio===video;
-  indicate('metronome',sourceAudio===band?grid.click:metronome);
+  indicate('metronome',clickOn());
 }
 let ctx,channel,buffer,voice,soundStart=0,anim=0,job=0,rendered=0,pending=false;
 let previousNote=null,readyVideo=false;
@@ -1095,7 +1107,7 @@ const fromSong=s=>origin+seconds(s*bpm/60);
 function updateClock(t){
   $('now').textContent=clock(toSong(t));
   $('total').textContent='/ '+clock(toSong(origin+duration));
-  const beat=sourceAudio===band?(t-origin-grid.offset)*grid.bpm/60:beats(t-origin)-beats(anchors[0]);
+  const beat=useGrid()?(t-origin-grid.offset)*grid.bpm/60:beats(t-origin)-beats(anchors[0]);
   $('beat').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('lit',((Math.floor(beat)%4)+4)%4===i));
   const ev=currentEvent(t),sec=t-origin;
   const pk=lastPick(sec+.013),evIndex=events.indexOf(ev),atk=rig.attacks[evIndex];
@@ -1112,15 +1124,19 @@ function updateClock(t){
   const def=current?.contact?.[3];
   $('deflect').textContent=def!=null?def.toFixed(2)+' mm':'—';
 }
-function muteVideo(){
-  video.muted=sourceAudio!==video||muted;
-  band.muted=muted;
+function mixLevels(){
+  const gain=sourceAudio&&synthOn ? .5 : 1;
+  for(const media of [video,band,solo,combined]){
+    media.muted=media!==sourceAudio||muted;
+    media.volume=gain;
+  }
+  if(channel)channel.gain.setTargetAtTime(muted||!synthOn?0:gain,ctx.currentTime,.008);
   if(muted)bandPulse.reset();
 }
 function openContext(){
   if(!ctx){
     ctx=new (window.AudioContext||window.webkitAudioContext)();
-    channel=ctx.createGain();channel.connect(ctx.destination);channel.gain.value=muted?0:1;
+    channel=ctx.createGain();channel.connect(ctx.destination);channel.gain.value=muted||!synthOn?0:sourceAudio ? .5 : 1;
   }
   if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
 }
@@ -1139,8 +1155,12 @@ function kill(fade=false){
     try{old.stop(t+.052)}catch{}
   }else{try{old.stop()}catch{}old.disconnect();oldGain?.disconnect()}
 }
+// Map the media cursor to the tempo-specific synth render. Re-anchor on
+// a seek, loop boundary or stall instead of letting a second clock drift.
+let voiceEpoch=0,voiceRate=1;
 function audioStart(fade=false){
-  if(!ctx||!buffer||!playing||sourceAudio)return;
+  if(!ctx||!buffer||!playing||!synthOn)return;
+  if(sourceAudio&&(sourceAudio.paused||sourceAudio.seeking||sourceAudio.readyState<3))return;
   kill(fade);
   voice=ctx.createBufferSource();
   if(!buffer.decoded){
@@ -1149,20 +1169,26 @@ function audioStart(fade=false){
   }
   voice.buffer=buffer.decoded;
   rackGain=ctx.createGain();voice.connect(rackGain);rackGain.connect(channel);
-  if(fade){rackGain.gain.setValueAtTime(0,ctx.currentTime+.013);rackGain.gain.linearRampToValueAtTime(1,ctx.currentTime+.049)}
-  const offset=clamp(toSong(time),0,Math.max(.001,voice.buffer.duration-.001));
-  const when=ctx.currentTime+.013;
-  if(!fade)soundStart=when-offset;
-  if(loop>=0){
+  const when=ctx.currentTime+.008;
+  if(fade){rackGain.gain.setValueAtTime(0,when);rackGain.gain.linearRampToValueAtTime(1,when+.04)}
+  voiceRate=sourceAudio?sourceAudio.playbackRate*60*beatSlope(beatIndex(time-origin))/bpm:1;
+  voice.playbackRate.value=voiceRate;
+  let cursor=sourceAudio?toSong(origin+sourceAudio.currentTime-recordedOffset())+.008*voiceRate:when-soundStart;
+  if(loop>=0&&!sourceAudio){
     voice.loop=true;
     voice.loopStart=toSong(segments[loop].start);
     voice.loopEnd=toSong(segments[loop].end);
+    if(cursor>=voice.loopEnd)cursor=voice.loopStart+(cursor-voice.loopStart)%(voice.loopEnd-voice.loopStart);
   }
-  if(fade){
-    const where=Math.max(0,when-soundStart);
-    if(loop<0)voice.start(when,Math.min(where,voice.buffer.duration-.001));
-    else voice.start(when,voice.loopStart+((Math.max(0,where-voice.loopStart))%(voice.loopEnd-voice.loopStart)));
-  }else voice.start(when,offset);
+  const offset=clamp(cursor,0,Math.max(0,voice.buffer.duration-.001));
+  voiceEpoch=when-offset/voiceRate;
+  voice.start(when,offset);
+}
+function followRecording(t){
+  if(!synthOn||!ctx||!buffer)return;
+  if(sourceAudio.seeking||sourceAudio.paused||sourceAudio.readyState<3){kill();return}
+  const error=toSong(t)-(ctx.currentTime-voiceEpoch)*voiceRate;
+  if(!voice||Math.abs(error)>.055)audioStart(!!voice);
 }
 let renderBusy=false,queued=null;
 function postRender(spec){renderBusy=true;worker.postMessage(spec)}
@@ -1171,7 +1197,7 @@ function requestRender(){
   $('renderState').textContent='Rendering…';
   $('wav').disabled=true;
   $('saveTone').disabled=true;
-  const next={...audioPlan(bpm,metronome),id:++job,pickup:pickupMode,fx:{off:bypass,params:knobs.slice()}};
+  const next={...audioPlan(bpm,false),id:++job,pickup:pickupMode,fx:{off:bypass,params:knobs.slice()}};
   if(renderBusy)queued=next;else postRender(next);
 }
 worker.onmessage=e=>{
@@ -1189,9 +1215,14 @@ worker.onmessage=e=>{
   }
   const max=Math.max(...w)||1;
   simWave=w.map(y=>y/max);paintWave(time);
-  if(pending){pending=false;startPlayback()}else if(playing&&!sourceAudio)audioStart(true)
+  if(pending){pending=false;startPlayback()}else if(playing&&synthOn)audioStart(true)
 };
-worker.onerror=()=>{$('renderState').textContent='Synth unavailable. Try Original.';pending=false;};
+worker.onerror=()=>{
+  $('renderState').textContent=handZh?'合成音不可用，可选录音轨道。':'Synth unavailable. Choose a recording.';
+  const resume=pending;pending=false;synthOn=false;
+  $('synthMode').disabled=true;updateMix();
+  if(resume&&sourceAudio)startPlayback();
+};
 function exportAudio(){
   if(!buffer)return;
   const data=buffer.out,buf=new ArrayBuffer(44+data.length*4),v=new DataView(buf);
@@ -1207,9 +1238,9 @@ function exportAudio(){
   el.download='DexGuitar-'+(acoustic?'acoustic-':['neck-','both-','bridge-'][pickupMode])+(bypass?'dry':presets[selectedTone].name)+'-'+bpm+'bpm.wav';el.click();setTimeout(()=>URL.revokeObjectURL(el.href),15000);
 }
 $('wav').onclick=()=>{
-  if(sourceAudio!==band)return exportAudio();
+  if(sourceAudio!==band&&sourceAudio!==solo)return exportAudio();
   const link=document.createElement('a');
-  link.download='DexGuitar-backing.wav';link.href=band.src;link.click();
+  link.download=sourceAudio===solo?'DexGuitar-guitar.wav':'DexGuitar-backing.wav';link.href=sourceAudio.src;link.click();
 };
 function paint(t){
   window.studyTime=time=clamp(t,origin,origin+duration);
@@ -1226,38 +1257,42 @@ function seek(t){
   const dest=clamp(t-origin,0,duration);
   if(loop>=0)loop=activeSegment(origin+dest);
   if(video.readyState>=1)video.currentTime=sourceOffset+dest;
-  if(sourceAudio===band)band.currentTime=dest;
+  if(sourceAudio&&sourceAudio!==video)sourceAudio.currentTime=dest;
   paint(dest+origin);
-  if(playing&&!sourceAudio)audioStart();
+  if(playing){
+    kill();
+    if(!sourceAudio)soundStart=ctx.currentTime-toSong(time);
+    audioStart();
+  }
 }
 function syncRate(t){
   const rate=clamp(bpm/(60*beatSlope(beatIndex(t-origin))),.25,3);
   if(Math.abs(rate-video.playbackRate)>.0001)video.playbackRate=rate;
-  if(sourceAudio===band&&Math.abs(rate-band.playbackRate)>.0001)band.playbackRate=rate;
+  if(sourceAudio&&sourceAudio!==video&&Math.abs(rate-sourceAudio.playbackRate)>.0001)sourceAudio.playbackRate=rate;
 }
 function pause(){
   pending=false;playing=false;clearInterval(anim);kill();video.pause();
-  band.pause();bandPulse.reset();
+  sourceAudio?.pause();bandPulse.reset();
   $('play').querySelector('i').innerHTML=icon('play');
 }
 function tick(){
   if(!playing)return;
   let t;
   if(sourceAudio){
-    const offset=sourceAudio===video?sourceOffset:0;
+    const offset=recordedOffset();
     t=origin+sourceAudio.currentTime-offset;
     if(loop>=0&&t>=segments[loop].end-.003){
-      t=segments[loop].start;sourceAudio.currentTime=t-origin+offset;bandPulse.reset();
+      seek(segments[loop].start);return;
     }
-    if(sourceAudio===band){
-      bandPulse.sync(ctx,band,grid.bpm,grid.offset,grid.click&&!muted?grid.level:0,
-        loop>=0?segments[loop].end-origin:duration);
-    }
+    followRecording(t);
   }else{
     let now=ctx.currentTime-soundStart;
     if(loop>=0){
       const start=toSong(segments[loop].start),end=toSong(segments[loop].end);
-      if(now>=end)now=start+(now-start)%(end-start);
+      if(now>=end){
+        const next=start+(now-start)%(end-start);
+        soundStart=ctx.currentTime-next;now=next;bandPulse.reset();
+      }
     }
     t=fromSong(Math.max(0,now));
   }
@@ -1266,123 +1301,182 @@ function tick(){
     if(video.paused&&t<origin+duration-.05)video.play().catch(()=>{});
   }
   if(t>=origin+duration-.0006&&loop===-1){pause();paint(origin+duration);return}
-  syncRate(t);paint(t);
+  syncRate(t);
+  // One real-time click for the entire mix. The rendered instrument contains no click.
+  if(clickOn()&&!muted){
+    const timeline=sourceAudio||{currentTime:t-origin,playbackRate:bpm/sourceTempo,paused:false,seeking:false,readyState:4};
+    const offset=recordedOffset();
+    bandPulse.sync(ctx,timeline,useGrid()?grid.bpm:sourceTempo,offset+(useGrid()?grid.offset:anchors[0]),
+      useGrid()?grid.level:1,offset+(loop>=0?segments[loop].end-origin:duration));
+  }
+  paint(t);
 }
 function startPlayback(){
   if(playing)return;
   if(time>=origin+duration-.009)seek(loop<0?origin:segments[loop].start);
   selected=null;
-  if(!sourceAudio){
-    openContext();
-    if(rendered!==job||!buffer){pending=true;return}
-  }else if(sourceAudio===video&&!readyVideo){pending=true;return}
-  playing=true;muteVideo();syncRate(time);
-  if(sourceAudio===band){
-    if(grid.click)openContext();
-    band.currentTime=time-origin;
-    band.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===band)mediaFailed()});
+  openContext();
+  if((synthOn&&(rendered!==job||!buffer))||(sourceAudio===video&&!readyVideo)){pending=true;return}
+  pending=false;playing=true;mixLevels();syncRate(time);
+  if(sourceAudio&&sourceAudio!==video){
+    const current=sourceAudio;
+    current.currentTime=time-origin;
+    current.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===current)mediaFailed({target:current})});
   }
   if(readyVideo){
     if(Math.abs(video.currentTime-(sourceOffset+time-origin))>.018)video.currentTime=sourceOffset+time-origin;
-    video.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===video){pause();$('videoError').hidden=false}});
+    video.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===video)mediaFailed({target:video})});
   }
-  if(!sourceAudio)audioStart();
+  if(!sourceAudio)soundStart=ctx.currentTime-toSong(time);
+  audioStart();
   $('play').querySelector('i').innerHTML=icon('pause');
   clearInterval(anim);anim=setInterval(tick,1000/40);
 }
 function play(){if(playing||pending)pause();else startPlayback()}
-video.onended=band.onended=e=>{
-  if(playing&&sourceAudio===e.target){
-    if(loop>=0){seek(segments[loop].start);sourceAudio.play().catch(()=>pause())}
+for(const media of [video,band,solo,combined]){
+  media.preservesPitch=true;
+  media.onended=()=>{
+    if(!playing||sourceAudio!==media)return;
+    if(loop>=0){seek(segments[loop].start);media.play().catch(()=>pause())}
     else{pause();paint(origin+duration)}
-  }
-};
+  };
+  media.onwaiting=media.onseeking=()=>{
+    if(playing&&sourceAudio===media){kill();bandPulse.reset()}
+  };
+  media.onplaying=()=>{if(playing&&sourceAudio===media&&!voice)audioStart()};
+  media.onerror=mediaFailed;
+}
 video.onloadedmetadata=()=>{
-  readyVideo=true;$('videoError').hidden=true;frameVideo();muteVideo();
+  readyVideo=true;$('videoError').hidden=true;frameVideo();mixLevels();
   video.currentTime=sourceOffset+Math.max(0,time-origin);syncRate(time);
   $('clipStatus').hidden=true;
-  if(pending&&sourceAudio){pending=false;startPlayback()}
+  if(pending)startPlayback();
   else if(playing)video.play().catch(()=>{});
 };
-video.onerror=mediaFailed;
-function mediaFailed(){
-  $('clipStatus').hidden=true;$('videoError').hidden=false;
-  if(sourceAudio){pause();chooseSource(null)}
+function mediaFailed({target}){
+  if(!target.src)return;
+  if(target===video){readyVideo=false;$('clipStatus').hidden=true;$('videoError').hidden=false}
+  else $('renderState').textContent=handZh?'录音轨道不可用。':'Recording unavailable.';
+  if(sourceAudio===target){pause();sourceAudio=null;updateMix()}
 }
 function loadPerformance(){
   const initial=$('dg-media').textContent.trim();
-  const choose=$('audioMode').querySelectorAll('button')[1];
-  choose.disabled=true;$('clipStatus').hidden=true;
-  function setBacking(backing,src){
-    grid={...backing,bpm:backing.manual?backing.bpm:lessonTempo(backing.bpm,sourceTempo)};
-    band.preservesPitch=true;band.src=src;
-    $('bandMode').textContent=document.documentElement.lang.startsWith('zh')?'伴奏':'Backing';
-    $('bandMode').hidden=false;
+  $('clipStatus').hidden=true;
+  function release(media){
+    media.pause();
+    if(media.src.startsWith('blob:'))URL.revokeObjectURL(media.src);
+    media.removeAttribute('src');media.load();
+  }
+  function setTrack(media,value){
+    if(value instanceof Blob&&value.type==='audio/wav')media.src=URL.createObjectURL(value);
+    else if(typeof value==='string'&&value.startsWith('data:audio/wav;base64,'))media.src=value;
+  }
+  function setBacking(backing){
+    const {blob,audio,guitar,bpm,manual,offset,click,level}=backing;
+    grid={bpm:manual?bpm:lessonTempo(bpm,sourceTempo),offset:offset||0,click:!!click,level:level??.6};
+    setTrack(band,blob||audio);setTrack(solo,guitar);
+    // Offline exports can contain both aligned stems without the original movie.
+    // Their common gain makes an exact mix possible up to PCM rounding.
+    if(!video.src&&band.src&&solo.src){
+      const a=bytes64(audio.split(',')[1]),b=bytes64(guitar.split(',')[1]);
+      if(a.byteLength===b.byteLength&&a.byteLength>44){
+        const sum=new DataView(a.buffer,a.byteOffset,a.byteLength),other=new DataView(b.buffer,b.byteOffset,b.byteLength);
+        for(let i=44;i+1<a.byteLength;i+=2){
+          sum.setInt16(i,clamp(sum.getInt16(i,true)+other.getInt16(i,true),-32768,32767),true);
+        }
+        setTrack(combined,new Blob([a],{type:'audio/wav'}));
+      }
+    }
+    updateMix();
   }
   function setSource(file,backing,offset=0){
     if(!file)return;
+    const resume=playing||pending;
+    pause();readyVideo=false;sourceAudio=null;
     sourceOffset=Number.isFinite(offset)&&offset>=0&&offset<=300?offset:0;
-    if(sourceAudio===band){pause();chooseSource(null)}
-    if(grid){
-      URL.revokeObjectURL(band.src);band.removeAttribute('src');band.load();grid=null;
-      $('bandMode').hidden=true;
-    }
-    if(backing?.blob instanceof Blob&&backing.blob.type==='audio/wav'){
-      setBacking(backing,URL.createObjectURL(backing.blob));
-    }
+    for(const track of [band,solo,combined])if(track.src)release(track);
+    grid=null;
     if(video.src.startsWith('blob:'))URL.revokeObjectURL(video.src);
     video.src=typeof file==='string'?file:URL.createObjectURL(file);
-    video.load();choose.disabled=false;$('videoError').hidden=true;
+    video.load();$('videoError').hidden=true;
     $('loadOriginal').classList.add('loaded');
+    if(backing?.blob instanceof Blob)setBacking(backing);
+    updateMix();
+    if(resume)startPlayback();
+  }
+  function selectRecording(track){
+    if(!track?.src)return;
+    if(!synthTouched)synthOn=false;
+    chooseSource(track);
   }
   $('sourceFile').onchange=e=>setSource(e.target.files[0]);
   if(initial)setSource(initial);
   const embedded=$('dg-backing')?.textContent;
   if(embedded){
-    const {audio,...settings}=JSON.parse(embedded);
-    if(audio.startsWith('data:audio/wav;base64,')){
-      setBacking(settings,audio);
-      chooseSource(band);
-    }
+    setBacking(JSON.parse(embedded));
+    selectRecording(band.src?band:solo);
   }
   window.addEventListener('message',e=>{
     if(parent===window||e.source!==parent||e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;
-    if(e.data.selectBand)pause();
-    setSource(e.data.file,e.data.backing,e.data.offset);
-    if(e.data.selectBand&&grid)chooseSource(band);
+    const {file,backing,offset,selectBand}=e.data;
+    setSource(file,backing,offset);
+    if(backing?.recording==='guitar')selectRecording(solo);
+    else if(backing?.recording==='mix')selectRecording(video);
+    else if(selectBand)selectRecording(band);
   });
   if(parent!==window)parent.postMessage({type:'dg-ready'},'*');
 }
 // Preserve playback speed across sources even if the detected groove
 // differs from the lesson tempo (e.g. a double-time transcription).
 function showTempo(){
-  const backing=sourceAudio===band;
+  const backing=useGrid();
   $('bpm').step=backing?'.01':'.5';
   $('bpm').value=backing?+(grid.bpm*clamp(bpm/sourceTempo,.25,3)).toFixed(2):bpm;
 }
 function changeTempo(n,force=false){
   n=clamp(n||sourceTempo,17.5,240);
-  n=sourceAudio===band?+n.toFixed(3):Math.round(n*2)/2;
+  n=useGrid()?+n.toFixed(3):Math.round(n*2)/2;
   if(bpm===n&&!force){showTempo();return}
   const resume=playing||pending;pause();bpm=n;showTempo();syncRate(time);requestRender();paint(time);
   if(resume)startPlayback();
 }
 function setDisplayedTempo(n){
-  if(sourceAudio!==band)return changeTempo(n);
+  if(!useGrid())return changeTempo(n);
   changeTempo(clamp((n||grid.bpm)/grid.bpm,.25,3)*sourceTempo);
 }
+function updateMix(){
+  const tracks={off:null,mix:video.src?video:combined,backing:band,guitar:solo};
+  for(const option of recording.options){
+    const media=tracks[option.value];
+    option.disabled=!!media&&!media.src;
+    option.classList.toggle('on',media===sourceAudio);
+    if(media===sourceAudio)recording.value=option.value;
+  }
+  recording.disabled=![...recording.options].some(o=>o.value!=='off'&&!o.disabled);
+  indicate('synthMode',synthOn);
+  $('wav').title=(sourceAudio===band||sourceAudio===solo)?
+    (handZh?'按原速保存所选录音轨，不含节拍和合成音':'Save the recording stem at original speed without click or synth'):
+    (handZh?'导出当前速度下的合成音':'Export the synthesized performance at this tempo');
+  mixLevels();refreshClick();showTempo();showFx();paintWave(time);
+}
 function chooseSource(v){
-  const resume=playing||pending;pause();sourceAudio=v;muteVideo();press('audioMode',v===band?2:v?1:0);
-  $('wav').title=v===band?'Save backing at original speed without the click':'Export the synthesized performance at this tempo';
-  refreshClick();showTempo();showFx();paintWave(time);
+  if(v&&!v.src)return;
+  const resume=playing||pending;pause();sourceAudio=v;updateMix();
   if(resume)startPlayback();
 }
-$('audioMode').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>chooseSource([null,video,band][i]));
+function toggleSynth(on){
+  synthTouched=true;synthOn=on;
+  if(!on)kill(true);
+  updateMix();
+  if(playing&&on&&rendered===job)audioStart(true);
+  if(pending&&!on){pending=false;startPlayback()}
+}
+recording.onchange=()=>chooseSource({off:null,mix:video.src?video:combined,backing:band,guitar:solo}[recording.value]);
+$('synthMode').onclick=()=>toggleSynth(!synthOn);
 $('metronome').onclick=()=>{
-  if(sourceAudio===band){
-    grid.click=!grid.click;if(grid.click)openContext();refreshClick();return;
-  }
-  metronome=!metronome;refreshClick();changeTempo(bpm,true);
+  if(useGrid())grid.click=!grid.click;else metronome=!metronome;
+  if(clickOn())openContext();
+  refreshClick();
 };
 $('bpm').onchange=e=>setDisplayedTempo(+e.target.value);
 $('bpm').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
@@ -1395,7 +1489,7 @@ $('repeat').onclick=()=>{
   loop=loop===-1?seg:-1;bandPulse.reset();indicate('repeat',loop!==-1);paintWave(time);
   if(playing&&!sourceAudio)audioStart();
 };
-$('sound').onclick=()=>{muted=!muted;muteVideo();if(channel)channel.gain.value=muted?0:1;$('sound').querySelector('i').innerHTML=icon(muted?'mute':'sound')};
+$('sound').onclick=()=>{muted=!muted;mixLevels();$('sound').querySelector('i').innerHTML=icon(muted?'mute':'sound')};
 let resume=false;
 $('position').onpointerdown=()=>{resume=playing;pause()};
 $('position').oninput=e=>seek(origin+Number(e.target.value));
@@ -1457,9 +1551,10 @@ function showFx(){
   $('fxPower').textContent=bypass?'Enable FX':'Bypass';
   $('fxPower').setAttribute('aria-pressed',String(bypass));
   $('fxRack').classList.toggle('dry',bypass);
-  $('fxHint').textContent=sourceAudio?'Choose Synth to hear the effects.':bypass?'Dry guitar signal. Effects are bypassed.':preset.info;
-  $('fxState').textContent=sourceAudio===band?$('bandMode').textContent:sourceAudio?'Original':bypass?'BYPASS':'STEREO';
-  $('fxListen').hidden=!sourceAudio;
+  $('fxHint').textContent=!synthOn?(handZh?'打开合成音试听效果。':'Turn on Synth to hear the effects.'):bypass?'Dry guitar signal. Effects are bypassed.':preset.info;
+  $('fxState').textContent=!synthOn?trackNames[recording.value]:bypass?'BYPASS':'STEREO';
+  $('fxListen').hidden=synthOn||$('synthMode').disabled;
+  $('fxListen').textContent=handZh?'开启合成音':'Enable synth';
   press('patches',selectedTone);
   document.querySelectorAll('.fxKnob').forEach((box,i)=>{
     box.style.setProperty('--turn',(knobs[i]*2.7)+'deg');
@@ -1469,7 +1564,6 @@ function showFx(){
   });
 }
 function commitFx(slide=false){
-  if(sourceAudio)chooseSource(null);
   showFx();
   try{localStorage.setItem('dexGuitar.session',JSON.stringify({preset:selectedTone,params:knobs,off:bypass}))}catch{}
   clearTimeout(updateFx);
@@ -1479,7 +1573,7 @@ function commitFx(slide=false){
   }else requestRender();
 }
 $('fxPower').onclick=()=>{bypass=!bypass;commitFx()};
-$('fxListen').onclick=()=>chooseSource(false);
+$('fxListen').onclick=()=>toggleSynth(true);
 $('fxReset').onclick=()=>{knobs=presets[selectedTone].values.slice();bypass=false;commitFx()};
 $('saveTone').onclick=()=>exportAudio();
 presets.forEach((p,i)=>{
@@ -1502,7 +1596,7 @@ presets.forEach((p,i)=>{
 });
 showFx();
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('reviewDialog').open&&!$('fxRack').hidden&&!$('about').open)setRack(false)});
-press('audioMode',0);muteVideo();video.preservesPitch=true;requestRender();loadPerformance();
+updateMix();video.preservesPitch=true;requestRender();loadPerformance();
 window.addEventListener('keydown',e=>{
   if($('about').open||$('reviewDialog').open||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT'||e.target.id==='bpm'||e.target.closest?.('.fxKnob'))return;
   switch(e.code){

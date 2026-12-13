@@ -110,9 +110,11 @@ Acoustic lessons use a cutaway steel-string body, bridge and soundboard synthesi
 
 Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guitar & practice**. Choose audio or video up to 5 minutes and 250 MiB, or use the same button below a video preview. Separation runs on your device without Astra. On first use, the browser downloads a 44 MiB model and its runtime. It uses WebGPU when available and can run more slowly on the CPU. The Mac model is about 105 MiB. Browser support for media formats varies.
 
-1. Press **Play**, then compare **Backing** and **Original mix**. The click follows the playback speed.
+1. Press **Play**, then compare **Backing**, **Guitar only** and **Original mix**. The click follows the playback speed.
 2. If needed, enter the original BPM, pause on a downbeat, choose **Set beat here** and fine-tune the offset in milliseconds. The estimate assumes a steady tempo.
 3. Mark **A** and **B** to loop a passage. **Save backing WAV** saves the stereo accompaniment at original speed without the click.
+
+In the 3D player, use the recording menu and **Synth** independently. **Full mix** plays the original guitar and accompaniment together. After separation, turn on **Synth** with **Backing** to hear the simulated guitar play with the band. Turn it off with **Guitar only** to study the recorded part. **Track off** leaves the synthesized guitar and the optional metronome under their own controls.
 
 Once a community 3D lesson loads its reference clip, you can also select **Remove guitar & practice** there. For your own video, separate first and then confirm Astra generation to enable **Backing** in the live 3D lesson. The player uses the lesson tempo to resolve half-time and double-time estimates.
 
@@ -128,7 +130,7 @@ The private library shows one continuous lesson with a single timeline, includin
 
 Some official demos, including [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3), include a prepared track. Select **Backing** in the player to practice without downloading the model.
 
-The player aligns your backing to the selected section and keeps it selected if you were practicing with it. Select **Include backing** before downloading the interactive HTML to keep an extractable copy offline. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
+The player aligns your backing to the selected section and keeps it selected if you were practicing with it. Select **Include backing** and **Include guitar stem** independently before downloading interactive HTML. Both stems together can reconstruct the original mix. Each included track is extractable. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
 
 ## Development
 

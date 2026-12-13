@@ -55,7 +55,10 @@ export async function webBacking(file,signal,progress){
     worker.onerror=()=>finish(null,Error('Could not separate the guitar. Try another recording.'));
     worker.onmessage=({data})=>{
       if(data.error)return finish(null,Error(data.error));
-      if(data.audio)return finish({blob:new Blob([data.audio],{type:'audio/wav'}),grid:data.grid,warning:data.warning});
+      if(data.audio){
+        const asWav=bytes=>new Blob([bytes],{type:'audio/wav'});
+        return finish({blob:asWav(data.audio),guitar:data.guitar?asWav(data.guitar):null,grid:data.grid,warning:data.warning});
+      }
       if(!Number.isInteger(data.percent))return;
       watch();
       progress?.(data.cpu?'Separating guitar on CPU…':'Separating guitar…',data.percent);
