@@ -19,7 +19,7 @@ await build({entryPoints:['studio/backing-worker.js'],bundle:true,minify:true,ta
     format:'iife',outfile:'dist/separation/backing-worker.js'});
 const {version}=JSON.parse(await readFile('package.json','utf8'));
 const downloads=await readFile('studio/download.html','utf8');
-await writeFile('dist/download/index.html',downloads.replaceAll('__VERSION__',version));
+await writeFile('dist/download/index.html',downloads.replaceAll('__VERSION__',version.replace(/\.0$/,'')));
 await copyFile('studio/download.css','dist/download/download.css');
 await copyFile('docs/dexguitar.png','dist/download/dexguitar.png');
 await packHand();

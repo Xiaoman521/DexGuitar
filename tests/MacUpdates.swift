@@ -15,6 +15,11 @@ struct TestMacUpdates {
     }
 
     static func main() throws {
+        let consolidated = try release("v1.0")
+        let same = try consolidated.update(installed: "1.0.0", skipped: nil, chinese: true)
+        assert(same == nil)
+        let first = try consolidated.update(installed: "0.9.0", skipped: nil, chinese: true)
+        assert(first?.url.absoluteString.contains("/download/v1.0/") == true)
         let next = try release("v1.2.10")
         let update = try next.update(installed: "1.2.9", skipped: "1.2.8", chinese: true)
         assert(update?.version == "1.2.10" && update?.notes == "• 新指法")
@@ -28,7 +33,7 @@ struct TestMacUpdates {
             assert(result == nil)
         }
         for invalid in try [release("v2.0.0", draft: true), release("v2.0.0", beta: true),
-                            release("v2.0.0-beta.1"), release("v2.0"), release("v2.0.0/../other"),
+                            release("v2.0.0-beta.1"), release("v2"), release("v2."), release("v2.0.0/../other"),
                             release("v2.0.0", file: "DexGuitar-Setup.zip"), release("v2.0.0", size: 0),
                             release("v2.0.0", state: "open"), release("v2.0.0", host: "example.org")] {
             do {

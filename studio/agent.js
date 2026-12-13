@@ -162,7 +162,7 @@ export function agentDialog({acceptLesson,acceptTags}){
       $('agentReturn').textContent=t('Review the suggested keywords before publishing.');
     }else{
       $('agentTitle').textContent=t('Make a video lesson');
-      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with DexGuitar 1.3.6 or later.':'Attach your guitar video in Astra and send this sentence.');
+      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with the latest DexGuitar skill.':'Attach your guitar video in Astra and send this sentence.');
       $('agentReturn').textContent=t('Open the HTML to practice offline. Keep this tab open to save the lesson privately. Uses your Codex quota.');
     }
     $('taskPreview').textContent=prompt;

@@ -46,7 +46,9 @@ struct MacRelease: Decodable {
     func update(installed: String, skipped: String?, chinese: Bool) throws -> Update? {
         guard !draft, !prerelease else { throw URLError(.badServerResponse) }
         let version = tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name
-        guard try components(installed).lexicographicallyPrecedes(components(version)),
+        // Public tags omit a zero patch number (v1.0), while app bundles use 1.0.0.
+        let comparable = version.filter { $0 == "." }.count == 1 ? version + ".0" : version
+        guard try components(installed).lexicographicallyPrecedes(components(comparable)),
               skipped != version else { return nil }
         let path = "https://github.com/Xiaoman521/DexGuitar/releases/download/\(tag_name)/\(Self.dmg)"
         guard let url = URL(string: path), assets.contains(where: {

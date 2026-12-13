@@ -17,7 +17,7 @@ for setup in (False,True):
     name='DexGuitar-Setup' if setup else 'dexguitar'
     prefix='DexGuitar-Setup/' if setup else ''
     with zipfile.ZipFile(out/(name+'.zip'),'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as bundle:
-        version=json.loads((ROOT/'package.json').read_text())['version']
+        version=json.loads((ROOT/'package.json').read_text())['version'].removesuffix('.0')
         bundle.writestr(prefix+'dexguitar/VERSION',version+'\n')
         def add(f,path):
             if not f.is_file() or f.resolve()!=f:raise SystemExit(f'Bad package member: {path}')

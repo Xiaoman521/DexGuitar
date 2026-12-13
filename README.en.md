@@ -120,7 +120,7 @@ Once a community 3D lesson loads its reference clip, you can also select **Remov
 
 Choose a video up to 5 minutes and 250 MiB. Use **Choose a 3D section** beside the file name for a custom section, a specific number of 30-second sections, or the whole recording. Selecting three sections starting at 15 seconds covers seconds 15 through 105. The last section ends at the end of the file if necessary.
 
-On the web, install or update the DexGuitar skill to version 1.3.6 or later. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
+On the web, install the latest DexGuitar skill. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
 
 Studio fits up to 360 notes per simulation, then automatically splits denser passages between complete attacks, preferring rests. It reuses the transcription and keeps every chord voice. A 408-note phrase still counts as one 30-second selection.
 

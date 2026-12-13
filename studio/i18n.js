@@ -6,7 +6,7 @@ const zh={
   "Video up to 5 minutes · 3D lessons in 30-second sections · 250 MiB":"视频最长 5 分钟 · 每 30 秒分段生成 3D 课程 · 250 MiB",
   "Lesson scope":"处理范围","Custom section":"单段自选","30-second sections":"按 30 秒分段",
   "Combine in Codex with the latest DexGuitar skill":"在 Codex 中使用最新版 DexGuitar 技能合并",
-  "Attach the original video in Codex. Send this request with DexGuitar 1.3.6 or later.":"请在 Codex 中附上原视频，并用 DexGuitar 1.3.6 或更新版本的技能发送这段请求。",
+  "Attach the original video in Codex. Send this request with the latest DexGuitar skill.":"请在 Codex 中附上原视频，并用最新版 DexGuitar 技能发送这段请求。",
   "This lesson does not match the selected sections.":"这门课程与所选段数或时长不符，请导入合并后的课程文件。",
   "Whole video":"整首","Sections to process":"处理段数","sections":"段",
   "Up to {n} Astra requests":"最多调用 Astra {n} 次","Completed":"已完成",
