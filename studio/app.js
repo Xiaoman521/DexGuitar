@@ -1,3 +1,4 @@
+import {saveRows,releaseQuota} from './quota.js';
 import {videoInput} from './video.js';
 import {lessonBacking} from './lesson-range.js';
 import {decodeStudioPacket,joinSong,renderResult,songInfo,songRecords} from './song.js';
@@ -8,7 +9,7 @@ import {initializeApp} from 'firebase/app';
 import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,signInWithCredential,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
   signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,collection,doc,getDocs,query,orderBy,limit,startAfter,
-  serverTimestamp,setDoc,getDoc,writeBatch} from 'firebase/firestore/lite';
+  serverTimestamp,getDoc,writeBatch} from 'firebase/firestore/lite';
 import example from '../skills/dexguitar/assets/demo.json';
 import {checkedResult,normalize,record} from './data.js';
 import {webConfig} from './config.js';
@@ -294,9 +295,10 @@ function paintLibrary(id){
         if(!validSession(id)||!confirm(chinese()?'永久删除「'+title+'」并同时下架作品、撤回研究授权？':'Delete “'+title+'”, unpublish it and withdraw any research permission?'))return;
         try{
           if(song){
-            const batch=writeBatch(db);
+            const sharedUid=session.uid,batch=writeBatch(db);
             for(const key of song.ids)if(key)batch.delete(doc(library(),key));
             await batch.commit();
+            await releaseQuota(db,sharedUid,song.ids.filter(Boolean));
           }else await shared.remove(d.id,true);
           if(validSession(id)){localOriginals.delete(song?.key||d.id);notice('Lesson removed.');libraryDirty=true;await loadLibrary()}
         }
@@ -412,11 +414,8 @@ async function saveLesson(data,key,id){
   if(!validSession(id))return;
   hide('retry');text('syncState','Saving…');
   try{
-    if(data.song){
-      const batch=writeBatch(db);
-      for(const row of songRecords(key,data,serverTimestamp()))batch.set(doc(library(),row.id),row.value);
-      await batch.commit();
-    }else await setDoc(doc(library(),key),record(data,serverTimestamp()));
+    const rows=data.song?songRecords(key,data,serverTimestamp()):[{id:key,value:record(data,serverTimestamp())}];
+    await saveRows(db,session.uid,key,rows);
     if(validSession(id)){
       libraryDirty=true;
       if(recovery.lesson===key)recovery.discard();

@@ -1,4 +1,9 @@
 const zh={
+  "Daily cloud save limit reached (30).":"今日云保存已达 30 次，北京时间早上 8 点重置。",
+  "Daily submission limit reached (5).":"今日投稿已达 5 次，北京时间早上 8 点重置。",
+  "Cloud space is full (64 MiB).":"64 MiB 云空间已满。请删除私人课程或撤回投稿后重试。",
+  "This item is already saved or submitted.":"此作品已保存或投稿。",
+
   "My account":"个人中心","← My account":"← 返回个人中心","My submissions":"我的投稿","Submit a lesson":"投稿","Submit":"投稿",
   "All":"全部","Pending":"待审核","Published":"已发布","Returned":"已退回",
   "Previous":"上一页","Next":"下一页","Cancel":"取消","Member":"用户",

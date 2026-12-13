@@ -1,3 +1,4 @@
+import {saveRows} from '../studio/quota.js';
 // Targets the two local emulators only. Never runs against a live project.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -18,14 +19,15 @@ const a=setup(),b=setup(),visitor=setup();
 const denied=p=>assert.rejects(p,err=>err.code==='permission-denied');
 const signup=async c=>(await createUserWithEmailAndPassword(c.auth,randomUUID()+'@example.com',randomUUID())).user;
 const owner=await signup(a),guest=await signup(b);
-const prefix='users/'+owner.uid+'/lessons',path=prefix+'/'+randomUUID();
+const prefix='users/'+owner.uid+'/lessons',path=prefix+'/'+doc(collection(a.db,prefix)).id;
 const ref=doc(a.db,path);
 const example={title:'Smoke test',schema:1,created:serverTimestamp(),mode:'browser',count:1,
   bpm:85,tone:'glass',duration:.5,payload:'{}'};
 try{
-  await setDoc(ref,example);
-  const dense=doc(a.db,prefix+'/'+randomUUID());
-  await setDoc(dense,{...example,count:360});
+  await denied(setDoc(ref,example));
+  await saveRows(a.db,owner.uid,ref.id,[{id:ref.id,value:example}]);
+  const dense=doc(collection(a.db,prefix));
+  await saveRows(a.db,owner.uid,dense.id,[{id:dense.id,value:{...example,count:360}}]);
   assert.equal((await getDoc(dense)).data().count,360);
   await deleteDoc(dense);
   await denied(setDoc(dense,{...example,count:361}));
@@ -79,7 +81,7 @@ const sample={
 const form={title:'岸边练习',alias:'Cloud',tags:['摇滚乐','Guitar']};
 try{
   await denied(A.consent(id,true));
-  await setDoc(privateRef,{...example,created:serverTimestamp()});
+  await saveRows(a.db,uidA,id,[{id,value:example}]);
   assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
   await A.consent(id,true);
   await denied(read(doc(b.db,'users',uidA,'grants',id)));
@@ -112,7 +114,7 @@ try{
   await denied(setDoc(doc(a.db,'community',id),{...form,created:serverTimestamp()}));
   await denied(updateDoc(doc(a.db,'submissions',id),{title:'edited'}));
   await denied(setDoc(doc(a.db,'clips',id),{mime:'video/mp4',media:Bytes.fromUint8Array(Uint8Array.of(1))}));
-  await denied(A.submit(id,sample,form));
+  await assert.rejects(A.submit(id,sample,form),/already saved|permission/i);
   assert.equal(await B.lookup(id),null);
   assert.ok(!(await B.list('Cloud')).items.some(x=>x.id===id));
   await denied(B.open(id));
@@ -225,12 +227,63 @@ try{
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);
   await denied(getDoc(doc(b.db,'clips',id)));
   console.log('PASS: grants, publication, keyword search, clip access, retraction and atomic removal');
+  // Two concurrent saves compete for the last daily slot. A rejected write
+  // leaves both the quota ledger and the multi-section lesson unchanged.
+  const quotaRef=doc(a.db,'users',uidA,'limits','usage');
+  const quotaURL='http://127.0.0.1:8787/v1/projects/'+project+'/databases/(default)/documents/'+quotaRef.path;
+  const patchQuota=(field,value)=>admin(quotaURL+'?updateMask.fieldPaths='+field,{fields:{[field]:value}},'PATCH');
+  await patchQuota('saves',{integerValue:'29'});
+  const single=()=>doc(collection(a.db,'users',uidA,'lessons')).id;
+  const save=key=>saveRows(a.db,uidA,key,[{id:key,value:example}]);
+  const results=await Promise.allSettled([save(single()),save(single())]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.match(results.find(r=>r.status==='rejected').reason.message,/Daily cloud save/);
+  assert.equal((await read(quotaRef)).get('saves'),30);
+  await denied(updateDoc(quotaRef,{saves:0}));
+  await denied(deleteDoc(quotaRef));
+  await patchQuota('time',{timestampValue:'2000-01-01T00:00:00Z'});
+  const song=single(),rows=[0,1].map(i=>({id:'song1-'+song+'-60000-11-'+i,value:example}));
+  await saveRows(a.db,uidA,song,rows);
+  await saveRows(a.db,uidA,song,rows);
+  assert.equal((await read(quotaRef)).get('saves'),1);
+  assert.equal((await read(quotaRef)).get('posts'),0);
+  const denseKey=single(),group=Array.from({length:25},(_,i)=>({
+    id:'song2-'+denseKey+'-'+Array(25).fill('1000').join('_')+'-'+i,value:example}));
+  await saveRows(a.db,uidA,denseKey,group);
+  const brokenKey=single(),broken=[0,1].map(i=>({
+    id:'song1-'+brokenKey+'-60000-11-'+i,value:{...example,count:i?361:1}}));
+  await denied(saveRows(a.db,uidA,brokenKey,broken));
+  assert.equal((await read(doc(a.db,'users',uidA,'lessons',broken[0].id))).exists(),false);
+  const snapshot=(await read(quotaRef)).data();
+  assert.equal(snapshot.saves,2);
+  await denied(updateDoc(quotaRef,{kind:'small',root:rows[0].id,action:'release',
+    small:snapshot.small.filter(id=>id!==rows[0].id)}));
+  const legacyIDs=Array.from({length:64},single);
+  await patchQuota('wide',{arrayValue:{values:legacyIDs.map(stringValue=>({stringValue}))}});
+  const attempt=single();
+  await denied(setDoc(quotaRef,{...snapshot,wide:legacyIDs,kind:'small',action:'add',root:attempt,
+    small:[...snapshot.small,attempt],saves:3,time:serverTimestamp()}));
+  // Old documents have been deleted outside Studio. The next save can reclaim
+  // their reservations after verifying absence, even if cleanup was interrupted.
+  await save(attempt);
+  assert.equal((await read(quotaRef)).get('wide').length,0);
+  assert.equal((await read(quotaRef)).get('saves'),3);
+  console.log('PASS: concurrent daily boundary, UTC reset, song atomicity, storage ceiling and reclamation');
   // The second author is a verified, ordinary member. Cross a query boundary.
   const keys=Array.from({length:21},()=>doc(collection(b.db,'users',uidB,'lessons')));
-  const batch=writeBatch(b.db);
-  for(const key of keys)batch.set(key,{...example,created:serverTimestamp()});
-  await batch.commit();
-  for(const key of keys)await B.submit(key.id,sample,form);
+  for(const key of keys)await saveRows(b.db,uidB,key.id,[{id:key.id,value:example}]);
+  // Model historical submissions from prior UTC days so pagination still crosses 20.
+  const usageURL='http://127.0.0.1:8787/v1/projects/'+project+'/databases/(default)/documents/users/'+uidB+'/limits/usage';
+  async function advanceDay(){
+    await admin(usageURL+'?updateMask.fieldPaths=time',{fields:{time:{timestampValue:'2000-01-01T00:00:00Z'}}},'PATCH');
+  }
+  for(const [i,key] of keys.entries()){
+    if(i && i%5===0){
+      await assert.rejects(B.submit(key.id,sample,form),/Daily submission limit/);
+      await advanceDay();
+    }
+    await B.submit(key.id,sample,form);
+  }
   const page1=await B.mine(),page2=await B.mine(page1.more);
   assert.equal(page1.items.length,20);
   assert.equal(page2.items.length,1);

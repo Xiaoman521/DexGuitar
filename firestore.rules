@@ -4,6 +4,61 @@ service cloud.firestore {
     function owner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+    function usage(uid) {
+      return /databases/$(database)/documents/users/$(uid)/limits/usage;
+    }
+    function emptyUsage() {
+      return {'small':[], 'large':[], 'wide':[], 'post':[], 'saves':0, 'posts':0, 'time':timestamp.value(0)};
+    }
+    function previousUsage(uid) {
+      return exists(usage(uid)) ? get(usage(uid)).data : emptyUsage();
+    }
+    function capacity(q) {
+      return q.small.size()*131072 + q.large.size()*524288 + q.post.size()*2621440 + q.wide.size()*1048576;
+    }
+    function addsQuota(q,old) {
+      let k=q.kind;
+      let n=q[k].size()-old[k].size();
+      let today=old.time.date()==request.time.date();
+      return q.action=='add' && q.time==request.time
+        && q.root is string && (q.root.matches('[A-Za-z0-9]{20}')
+          || (k!='post' && q.root.matches('song[12]-[A-Za-z0-9]{20}-[0-9n_-]+-')))
+        && q[k] is list && q[k].toSet().size()==q[k].size()
+        && q[k].hasAll(old[k]) && n>=1 && n<=200
+        && (k!='post' || (n==1 && q.root in q.post && !(q.root in old.post)))
+        && q.saves==(today?old.saves:0)+(k=='post'?0:1) && q.saves<=30
+        && q.posts==(today?old.posts:0)+(k=='post'?1:0) && q.posts<=5
+        && capacity(q)<=67108864;
+    }
+    function releasesQuota(uid,q,old) {
+      let k=q.kind;
+      let id=q.root;
+      return q.action=='release' && id is string && !id.matches('.*/.*')
+        && id in old[k] && q[k]==old[k].removeAll([id])
+        && q.time==old.time && q.saves==old.saves && q.posts==old.posts
+        && (k=='post' ? !exists(/databases/$(database)/documents/performances/$(id))
+                      : !exists(/databases/$(database)/documents/users/$(uid)/lessons/$(id)));
+    }
+    function validUsage(uid,q,old) {
+      return q.keys().hasOnly(['small','large','wide','post','saves','posts','time','kind','root','action'])
+        && q.kind in ['small','large','wide','post']
+        && q.diff(old).affectedKeys().hasOnly([q.kind,'saves','posts','time','kind','root','action'])
+        && (addsQuota(q,old) || releasesQuota(uid,q,old));
+    }
+    match /users/{uid}/limits/usage {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && validUsage(uid,request.resource.data,emptyUsage());
+      allow update: if owner(uid) && validUsage(uid,request.resource.data,resource.data);
+    }
+    function charged(uid,id,post) {
+      let q=getAfter(usage(uid)).data;
+      let k=q.kind;
+      return q.action=='add' && q.time==request.time && id in q[k]
+        && !(id in previousUsage(uid)[k])
+        && (post ? k=='post' && id==q.root :
+          k in ['small','large','wide'] && (id==q.root || (q.root.matches('song[12]-.*') && id.matches(q.root+'[0-9]{1,3}')))
+          && request.resource.data.payload.toUtf8().size()<=(k=='small'?126976:(k=='large'?520192:1048576)));
+    }
     function valid(data) {
       return data.keys().hasOnly(['title','created','schema','mode','count','bpm','tone','duration','payload'])
         && data.schema == 1 && data.created == request.time
@@ -21,7 +76,7 @@ service cloud.firestore {
         && !existsAfter(/databases/$(database)/documents/users/$(uid)/grants/$(lessonId))
         && !existsAfter(/databases/$(database)/documents/owners/$(lessonId));
       allow list: if owner(uid) && request.query.limit <= 20;
-      allow create: if owner(uid) && valid(request.resource.data);
+      allow create: if owner(uid) && valid(request.resource.data) && charged(uid,lessonId,false);
       allow update: if false;
     }
     // A grant always refers to a private, immutable lesson. No copy is created.
@@ -59,7 +114,7 @@ service cloud.firestore {
       return /databases/$(database)/documents/clips/$(id);
     }
     function submits(id) {
-      return signedIn() && id.matches('[a-zA-Z0-9]{20}')
+      return signedIn() && charged(request.auth.uid,id,true) && id.matches('[a-zA-Z0-9]{20}')
         && getAfter(binding(id)).data.uid == request.auth.uid
         && getAfter(binding(id)).data.state == 'pending'
         && (!exists(binding(id)) || get(binding(id)).data.state == 'rejected')
