@@ -7,6 +7,7 @@ const HANDLER = 'notifyDexGuitar';
 const BATCH = 100;
 
 function installDexGuitar() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   // Check access first. Reinstalling keeps the last successfully mailed position.
   recipient_();
   pending_(PropertiesService.getUserProperties().getProperty(CURSOR));

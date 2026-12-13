@@ -11,6 +11,11 @@ function harness(){
     console:{log(){}},
     Session:{getEffectiveUser:()=>({getEmail:()=>'owner@example.test'})},
     ScriptApp:{
+      AuthMode:{FULL:'full'},
+      requireAllScopes(mode){
+        assert.equal(mode,'full');
+        if(state.partialConsent)throw Error('Consent required');
+      },
       getOAuthToken:()=>'local-only',getProjectTriggers:()=>state.jobs,
       newTrigger:name=>({timeBased:()=>({everyMinutes:n=>({create(){
         assert.equal(n,5);state.jobs.push(job(name));
@@ -50,6 +55,15 @@ function harness(){
   vm.runInNewContext(source,globals);
   return Object.assign(state,{install:globals.installDexGuitar,tick:globals.notifyDexGuitar,stop:globals.stopDexGuitar,job});
 }
+
+test('incomplete OAuth consent stops installation before the first query',()=>{
+  const s=harness();
+  s.partialConsent=true;s.status=403;
+  assert.throws(()=>s.install(),/Consent required/);
+  assert.equal(s.jobs.length,0);assert.equal(s.sent.length,0);
+  s.partialConsent=false;s.status=200;s.install();
+  assert.equal(s.jobs.length,1);
+});
 
 test('installation is idempotent and never sends an email for an empty queue',()=>{
   const s=harness();s.jobs.push(s.job('unrelated'));
