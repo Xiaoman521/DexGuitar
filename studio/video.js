@@ -2,7 +2,7 @@ import {t} from './i18n.js';
 import {backingPlayer} from './backing.js';
 import {lessonRange,spanLabel,sections} from './lesson-range.js';
 
-export function videoInput({submit,skill,separate,identify}){
+export function videoInput({submit,skill,separate,identify,recovery}){
   const $=id=>document.getElementById(id);
   const zone=$('movieZone'),video=$('moviePreview'),go=$('videoStart');
   let current=null,url='',busy=false,desktop=false,model=false,warning='',clock=0,start=0;
@@ -15,6 +15,14 @@ export function videoInput({submit,skill,separate,identify}){
   const longVideo=()=>!!current&&!audioOnly&&!warning&&video.duration>30.05;
   const mode=$('sectionMode'),count=$('sectionCount');
   let pending=null,step=0;
+  let restoring=null;
+  function remember(){
+    if(!desktop&&current&&!restoring&&!warning&&video.readyState>=1){
+      recovery?.snapshot(current,{instrument:choice.value,mode:mode.value,count:count.value,
+        from:from.value,length:length.value,separating:!!task},band.snapshot(true));
+    }
+  }
+  for(const event of ['input','change','click'])$('backingControls').addEventListener(event,remember);
   function selection(){
     if(!longVideo())return [];
     if(mode.value==='whole')return sections(video.duration);
@@ -43,6 +51,7 @@ export function videoInput({submit,skill,separate,identify}){
       previewTimer=setTimeout(()=>{previewTimer=0;previewInstrument()},300);
     }
     status();
+    remember();
   }
   function setRange(start,seconds,message){
     from.value=(Math.round(start*1000)/1000).toString();
@@ -84,7 +93,7 @@ export function videoInput({submit,skill,separate,identify}){
   }
   choice.onchange=()=>{
     if(choice.value!=='auto')cancelPreview();
-    status();previewInstrument();
+    status();previewInstrument();remember();
   };
   function status(){
     const practiceOnly=audioOnly;
@@ -157,6 +166,8 @@ export function videoInput({submit,skill,separate,identify}){
       video.duration.toFixed(2)+' s   ·   '+(current.size/1048576).toFixed(1)+' MB'+(audioOnly?'':'   ·   '+video.videoWidth+' × '+video.videoHeight):'';
   }
   function clear(){
+    if(current&&!desktop)recovery?.discard();
+    restoring=null;
     if(pending)pending.stop=true;
     pending=null;step=0;mode.value='single';count.replaceChildren();
     cancelPreview();preparing=false;rangeNotice='';from.value='0';length.value='30';
@@ -169,14 +180,15 @@ export function videoInput({submit,skill,separate,identify}){
     $('movieChosen').hidden=true;zone.hidden=false;status();
   }
   function reset(){clearInterval(clock);busy=false;clear()}
-  function choose(file,practice=false){
+  function choose(file,practice=false,resume=null){
     if(!file||busy)return;
     clear();
     audioOnly=enabled&&/\.(wav|mp3|m4a|aac|aiff?|flac)$/i.test(file.name);
     if((!audioOnly&&!/\.(mov|mp4|m4v|webm)$/i.test(file.name))||!file.size||file.size>250*1048576){
       warning=enabled?'Choose MP4, MOV, WebM, WAV, MP3, M4A, AAC, AIFF or FLAC up to 250 MiB.':'Choose an MP4, MOV, M4V or WebM up to 250 MiB.';status();return;
     }
-    auto=practice||audioOnly;video.classList.toggle('audioOnly',audioOnly);
+    restoring=resume;
+    auto=resume?resume.form.separating:practice||audioOnly;video.classList.toggle('audioOnly',audioOnly);
     current=file;
     url=URL.createObjectURL(file);video.src=url;
     $('movieName').textContent=file.name;$('movieChosen').hidden=false;zone.hidden=true;status();
@@ -186,8 +198,17 @@ export function videoInput({submit,skill,separate,identify}){
     if(!Number.isFinite(video.duration)||video.duration>300.05||video.duration<=.15)
       warning='Choose audio or video up to 5 minutes.';
     from.max=String(Math.max(0,video.duration-.2));
+    const saved=restoring;restoring=null;
+    if(saved&&!warning){
+      const form=saved.form;
+      choice.value=form.instrument;from.value=form.from;length.value=form.length;mode.value=form.mode;
+      unitChoices();count.value=form.count;
+      if(saved.track){band.restore(saved.track,video.duration,audioOnly);ready=true;auto=false}
+    }
     unitChoices();
     status();
+    if(saved&&!warning)saved.loaded({file:current,duration:video.duration,hasBacking:ready});
+    if(!saved&&!auto)remember();
     if(auto&&!warning){auto=false;generate()}
     else previewInstrument();
   };
@@ -195,7 +216,7 @@ export function videoInput({submit,skill,separate,identify}){
   async function generate(){
     if(!enabled||!current||busy||task||warning||ready)return;
     video.pause();error='';percent=null;
-    const controller=task=new AbortController();status();
+    const controller=task=new AbortController();status();remember();
     try{
       const data=await separate(current,controller.signal,(label,p)=>{
         if(task===controller){phase=label;percent=p;status()}
@@ -205,7 +226,7 @@ export function videoInput({submit,skill,separate,identify}){
     }catch(e){
       if(!controller.signal.aborted)error=e instanceof TypeError?'Could not separate the guitar. Try another recording.':e.message;
     }finally{
-      if(task===controller){task=null;status();if(!previewTimer)previewInstrument()}
+      if(task===controller){task=null;status();remember();if(!previewTimer)previewInstrument()}
     }
   }
   $('chooseBacking').onclick=()=>$('backingFile').click();
@@ -225,7 +246,7 @@ export function videoInput({submit,skill,separate,identify}){
     const ranges=selection(),multi=ranges.length>1;
     const range=ranges.length?{from:ranges[0].from,to:ranges.at(-1).to}:null;
     if(longVideo()&&!range)return;
-    if(!desktop){skill(instrument,range&&{...range,units:ranges.length},{file:current,duration:video.duration,hasBacking:ready});return}
+    if(!desktop){remember();skill(instrument,range&&{...range,units:ranges.length},{file:current,duration:video.duration,hasBacking:ready});return}
     const file=current;
     const done=resumable(ranges)||0;
     const message=multi?spanLabel(range)+' · '+ranges.length+' '+t('sections')+'\n'+
@@ -263,5 +284,7 @@ export function videoInput({submit,skill,separate,identify}){
     $('getMac').hidden=desktop;$('skillHelp').hidden=desktop;
     status();
   },reset,status,pause:band.pause,file:range=>audioOnly||warning||(video.duration>30.05&&!range)?null:current,
+    processing:()=>!!(task||busy||restoring),
+    restore(saved,loaded){if(!current&&!desktop)choose(saved.file,false,{...saved,loaded})},
     backing:file=>file===current?band.snapshot():null};
 }

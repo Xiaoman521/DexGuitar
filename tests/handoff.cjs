@@ -7,13 +7,14 @@ const {execFile}=require('node:child_process');
 const run=require('node:util').promisify(execFile);
 const {randomUUID}=require('node:crypto');
 const {chromium}=require('playwright');
-const root='http://127.0.0.1:8766';
+const root='http://127.0.0.1:'+(process.env.DG_TEST_PORT||'8766');
 const home=process.env.DG_HOME;
 const skill=home?path.join(home,'.agents/skills/dexguitar'):path.resolve('skills/dexguitar');
 const work=fs.mkdtempSync(path.resolve('out/handoff-'));
 const source=fs.readFileSync(process.argv[2]);
 const multi=process.argv.includes('--multi');
 const backing=process.argv.includes('--backing');
+const reload=process.argv.includes('--reload');
 const lang=multi?'en':'zh';
 const studio=async(...args)=>{
   const {stdout}=await run(process.env.PYTHON||'python3',[path.join(skill,'scripts/studio.py'),...args],
@@ -26,10 +27,14 @@ const studio=async(...args)=>{
     args:['--enable-unsafe-swiftshader','--mute-audio']});
   const page=await browser.newPage({viewport:{width:1250,height:920}});
   let commits=0;
+  let steps;
+  const assets=[];
+  page.on('dialog',dialog=>dialog.type()==='beforeunload'?dialog.accept():dialog.dismiss());
   const errors=[];
   page.setDefaultTimeout(15000);
   page.on('pageerror',err=>errors.push(err.message));
   page.on('request',request=>{
+    if(request.url().includes('/player/'))assets.push(new URL(request.url()).pathname);
     if(request.url().includes(':commit')){
       commits++;
       assert.doesNotMatch(request.postData(),/source\.mp4|private-take|--connect|data:video|data:audio|dg-backing/);
@@ -97,6 +102,16 @@ const studio=async(...args)=>{
     assert.doesNotMatch(prompt,/private-take|blob:|data:video/);
     assert.match(prompt,multi?/5–35, 35–65/:/15 秒至第 21 秒/);
     const job=prompt.match(/--connect ([a-f0-9]{32})/)[1];
+    const build=await page.evaluate(()=>document.querySelector('meta[name="studio-build"]')?.content);
+    async function refresh(selector){
+      await page.reload({waitUntil:'commit'});
+      await page.waitForSelector(selector);
+      assert.equal(await page.evaluate(()=>document.querySelector('meta[name="studio-build"]')?.content),build);
+      assert.equal(await page.inputValue('#sectionStart'),multi?'5':'15');
+      assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage['dg-studio-resume']).task.job),job);
+      if(backing)assert.equal(await page.inputValue('#bandTempo'),'91');
+      assert.equal(commits,0);
+    }
     await page.locator('#agent').screenshot({path:work+'/draft.png'});
     await page.evaluate(()=>{
       const label=document.getElementById('jobLabel');
@@ -111,6 +126,10 @@ const studio=async(...args)=>{
     const received=(await connecting).match(/Video received: (.+)/)[1];
     assert.deepEqual(fs.readFileSync(received),source);
     if(multi)assert.equal(await page.evaluate(()=>globalThis.interrupted),true);
+    if(reload){
+      steps=await page.evaluate(()=>steps);
+      await refresh('#jobSteps li:nth-child(2)[aria-current]');
+    }
     assert.equal(commits,0);
     await page.locator('#agent').screenshot({path:work+'/progress.png'});
     const score=JSON.parse(fs.readFileSync(path.join(skill,'assets/demo.json')));
@@ -128,6 +147,7 @@ const studio=async(...args)=>{
     const result=await studio(...deliver,'--html','lesson.html','--language',lang,'--job',job);
     assert.match(result,/Lesson ready for Studio/);
     await page.waitForSelector('#acceptResult');
+    if(reload)await refresh('#acceptResult');
     assert.equal(fs.existsSync(received),false);
     assert.equal(commits,0);
     await page.locator('#agent').screenshot({path:work+'/ready.png'});
@@ -135,6 +155,11 @@ const studio=async(...args)=>{
     await page.waitForSelector('#viewer');
     await page.waitForFunction(()=>/模拟器|emulator/i.test(document.querySelector('#syncState').textContent));
     assert.equal(commits,1);
+    if(reload)assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
+    if(build){
+      assert.ok(assets.some(asset=>asset.endsWith('/performance.html')));
+      assert.ok(assets.every(asset=>asset.startsWith('/versions/'+build+'/player/')));
+    }
     const frame=page.frameLocator('#lesson');
     await frame.locator('#stage canvas').first().waitFor();
     const reference=await frame.locator('body').evaluate(async()=>{
@@ -202,7 +227,7 @@ const studio=async(...args)=>{
       }
       await practice.close();
     }
-    const steps=await page.evaluate(()=>steps);
+    steps??=await page.evaluate(()=>steps);
     assert.ok(steps.some(s=>/[1-9]\d?%/.test(s)));
     assert.deepEqual(errors,[]);
     console.log({work,steps,commits,reference});

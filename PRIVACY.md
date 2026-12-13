@@ -12,6 +12,8 @@ On launch and when you choose **Check for Updates…**, the Mac app requests the
 
 ### Private library
 
+**Refresh recovery in Web Studio.** When you select a file, Studio can keep an encrypted temporary copy of the original, separated tracks and pending lesson in this browser's IndexedDB. The signed-in tab holds the key, filename, selection, settings, progress, temporary pairing code and build ID in session storage. These recovery copies stay on this device. Remove the file, sign out or finish saving to clear the recovery entry. Recovery expires after two hours. Leftover encrypted files from a closed tab are cleared on a subsequent visit after expiry. Keep the tab open if storage is unavailable or a copy is still being written. Studio checks the site's public version file without sending your recording or task details.
+
 **Guitar detection.** Selecting a lesson video in automatic mode may download a verified classifier from Apple to `~/Library/Caches/DexGuitar`. The Mac app checks frames locally and removes the temporary copy. The model download sends no media. You can select a guitar type manually. The choice and how it was determined may be stored in the lesson. Submitting a clip to Astra requires a separate confirmation.
 
 **Local backing tracks.** When you choose guitar separation, signed-in Studio processes the media on your device. The browser downloads the separation model and runtime from the Studio site and can cache them on this device. It checks the model before use. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. Studio keeps the separated backing and guitar in memory for this session. The browser only embeds each track in an offline lesson when you choose its checkbox. Included audio can be extracted. The guitar stem contains your playing, and both stems together can reconstruct the original mix. Neither stem goes to the private library or the Codex handoff. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
@@ -53,6 +55,8 @@ Mac 版通过系统浏览器完成 Google 和 GitHub 授权。官方 Firebase �
 Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexGuitar 最新公开正式版。GitHub 会收到 IP 地址和常规请求头。版本比较在本机完成，跳过的版本号也只保存在这台 Mac 上。检查时不会发送账号、课程、视频或提示词。选择「立即更新」后，浏览器会打开 GitHub 下载链接。
 
 ### 私人曲库
+
+**网页版刷新恢复。** 选取文件后，练习室可将原片、分离的音轨及待确认的课程加密暂存在本浏览器的 IndexedDB 中。当前登录标签页的会话存储保留密钥、文件名、选段、设置、制作进度、临时配对码和网页版本号。恢复副本仅留在本机。移除文件、退出登录或成功保存课程后清除本次暂存。恢复有效期为两小时，若提前关闭标签页，遗留的加密数据会在到期后再次进入练习室时清理。若浏览器无法暂存或仍在写入，请保留本页。检查网站版本时只读取公开的版本信息，不发送录音或任务详情。
 
 **琴型识别。** 在自动识别模式下选择课程视频时，Mac 版可能从 Apple 下载并校验模型，缓存于 `~/Library/Caches/DexGuitar`。客户端在本机检查画面，随后删除临时副本。下载模型时不会发送视频。你也可以手动选择琴型。选用的琴型及其判断方式可能随课程保存。提交视频给 Astra 仍需单独确认。
 

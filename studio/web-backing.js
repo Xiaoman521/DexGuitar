@@ -38,7 +38,7 @@ export async function webBacking(file,signal,progress){
   const weights=await model(signal,progress);
   signal.throwIfAborted();
   return new Promise((resolve,reject)=>{
-    const worker=new Worker('./separation/backing-worker.js'+new URL(import.meta.url).search);
+    const worker=new Worker(new URL('./separation/backing-worker.js'+new URL(import.meta.url).search,import.meta.url));
     const abort=()=>finish(null,Error('Cancelled'));
     // Bound stalled work per window, independently of the length of a song.
     let timeout;
