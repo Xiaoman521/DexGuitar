@@ -20,6 +20,10 @@ core/.venv/bin/python tools/studio.py --emulators --port 8766 --open
 
 For the in-browser Python planner, append `--browser-only`. The Google and GitHub buttons use the Auth Emulator's mock identities when emulation is enabled. Avoid real credentials in test mode.
 
+## Browser backing tracks
+
+The first build retrieves a versioned separation graph from the official Studio site and caches it in `.state/`. Subsequent builds check that file against the expected SHA-256 digest. Keep the `runtime/` directory in the deployed site, including its versioned audio runtime and model. Only starting a separation in the browser loads these files. Recordings stay in the browser. The model is provided separately for non-commercial use.
+
 ## Host your own project
 
 1. In [Firebase](https://console.firebase.google.com/), register a web app and create the default Cloud Firestore database in Native mode. Check [plan limits](https://firebase.google.com/docs/firestore/quotas) before inviting others.

@@ -36,8 +36,14 @@ const studio=async(...args)=>{
     }
   });
   try{
-    if(process.env.DG_MODEL)await page.route('https://raw.githubusercontent.com/**/htdemucs_6s.ort.gzipped',
-      route=>route.fulfill({path:process.env.DG_MODEL,headers:{'Access-Control-Allow-Origin':'*'}}));
+    if(process.env.DG_MODEL){
+      const {parts}=await import('../studio/separation-model.js');
+      const weights=fs.readFileSync(process.env.DG_MODEL);
+      await page.route('**/runtime/track-*.bin',route=>{
+        const part=parts.find(p=>route.request().url().endsWith('/'+p.path));
+        return route.fulfill({body:weights.subarray(part.offset,part.offset+part.length)});
+      });
+    }
     await page.addInitScript(({language,dropReply})=>{
       if(window===top)localStorage.setItem('dexguitar-language',language);
       if(window===top&&dropReply){
@@ -69,7 +75,7 @@ const studio=async(...args)=>{
     await page.waitForSelector('#sectionStart');
     if(backing){
       await page.click('#backingStart');
-      await page.waitForSelector('#backingControls',{timeout:180000});
+      await page.waitForSelector('#backingControls',{timeout:900000});
       await page.fill('#bandTempo','91');
       await page.fill('#bandOffset','125');
       await page.click('#justBand');

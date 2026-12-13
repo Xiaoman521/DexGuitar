@@ -108,7 +108,7 @@ Acoustic lessons use a cutaway steel-string body, bridge and soundboard synthesi
 
 ## Practice with a backing track
 
-Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guitar & practice**. Choose audio or video up to 5 minutes and 250 MiB, or use the same button below a video preview. Separation runs on your device without Astra. First use downloads a model of about 39 MiB on the web or 105 MiB on Mac. Browser support for media formats varies.
+Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guitar & practice**. Choose audio or video up to 5 minutes and 250 MiB, or use the same button below a video preview. Separation runs on your device without Astra. On first use, the browser downloads a 44 MiB model and its runtime. It uses WebGPU when available and can run more slowly on the CPU. The Mac model is about 105 MiB. Browser support for media formats varies.
 
 1. Press **Play**, then compare **Backing** and **Original mix**. The click follows the playback speed.
 2. If needed, enter the original BPM, pause on a downbeat, choose **Set beat here** and fine-tune the offset in milliseconds. The estimate assumes a steady tempo.
