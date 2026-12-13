@@ -1,13 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
-test('the chosen language applies to authentication, error states and the player',async()=>{
-  // Only the stored language is needed for testing the translation function.
-  for(const lang of ['en','zh']){
-    const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
-    try{
-      Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>lang}});
-      const {t}=await import('../studio/i18n.js?locale='+lang);
+test('Studio defaults to English even on a Chinese device and respects saved choices',async ctx=>{
+  ctx.mock.getter(globalThis,'navigator',()=>({language:'zh-CN'}));
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  try{
+    for(const lang of [null,'en','zh','invalid','blocked']){
+      Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){
+        if(lang==='blocked')throw new Error('Storage disabled');
+        return {getItem:key=>key==='dexguitar-language'?lang:null};
+      }});
+      const {t,chinese}=await import('../studio/i18n.js?locale='+lang);
+      assert.equal(chinese(),lang==='zh');
       for(const source of ['Continue with Google','Continue with GitHub','Create account','Sign in','Download','Mac · Coming soon',
         'From performance to practice','Learning guitar,','redefined.',
         'Start with a performance video you love.','Slow it down and follow both hands with synced TAB.',
@@ -23,9 +27,9 @@ test('the chosen language applies to authentication, error states and the player
         'Edit note 3','12 notes','MuJoCo · 4/5 fretted contacts · 3/4 pick releases','Saved to cloud']){
         assert.equal(/[\u4e00-\u9fff]/.test(t(source)),lang==='zh',source);
       }
-    }finally{
-      if(previous)Object.defineProperty(globalThis,'localStorage',previous);
-      else delete globalThis.localStorage;
     }
+  }finally{
+    if(previous)Object.defineProperty(globalThis,'localStorage',previous);
+    else delete globalThis.localStorage;
   }
 });

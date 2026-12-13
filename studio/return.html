@@ -15,7 +15,9 @@
   // before handing the signing key to that tab. This page never reads a lesson.
   const match=/^#([a-f0-9]{64})\.([a-f0-9]{32})$/.exec(location.hash);
   history.replaceState(null,'',location.pathname);
-  if((localStorage.getItem('dexguitar-language')||navigator.language).startsWith('zh')){
+  let saved;
+  try{saved=localStorage.getItem('dexguitar-language')}catch{}
+  if(saved==='zh'){
     document.documentElement.lang='zh-CN';
     document.getElementById('status').textContent='请回到原来的练习室标签页查看结果，也可以在那里导入本地文件。';
   }

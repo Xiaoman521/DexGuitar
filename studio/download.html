@@ -10,10 +10,9 @@
 <link rel="stylesheet" href="/download/download.css">
 <script>
   const requested=new URLSearchParams(location.search).get('lang');
-  const defaultLang=/^zh/i.test(navigator.language)?'zh':'en';
   let saved;
   try{saved=localStorage.getItem('dexguitar-language')}catch{}
-  const initial=['zh','en'].includes(requested)?requested:saved||defaultLang;
+  const initial=['zh','en'].includes(requested)?requested:saved;
   document.documentElement.lang=initial==='zh'?'zh-CN':'en';
 </script>
 </head>

@@ -282,7 +282,9 @@ const zh={
   'Render failed. Check the score and try a shorter phrase.':'生成失败。请检查乐谱或缩短乐句后重试。',
   'Missing Firebase web configuration. Check the setup guide.':'缺少 Firebase 网页配置，请查阅安装说明。','Another render is running. Try again shortly.':'另一段课程正在生成，请稍后再试。'
 };
-let language=localStorage.getItem('dexguitar-language')||(/^zh/i.test(navigator.language)?'zh':'en');
+const languageKey='dexguitar-language';
+let language='en';
+try{if(localStorage.getItem(languageKey)==='zh')language='zh'}catch{}
 const originals=[];
 const compact=s=>s.trim().replace(/\s+/g,' ');
 export const chinese=()=>language==='zh';
@@ -307,15 +309,18 @@ export function prepareLanguage(){
     if(Object.hasOwn(zh,k))originals.push([node,k]);
   }
   document.querySelectorAll('input[placeholder]').forEach(el=>{el.dataset.placeholder=el.placeholder});
-  switchLanguage(language);
+  applyLanguage();
 }
 export function switchLanguage(lang){
   language=lang==='zh'?'zh':'en';
+  applyLanguage();
+  try{localStorage.setItem(languageKey,language)}catch{}
+  globalThis.webkit?.messageHandlers?.dexPreferences?.postMessage({key:languageKey,value:language});
+}
+function applyLanguage(){
   document.documentElement.lang=chinese()?'zh-CN':'en';
   document.title=chinese()?'DexGuitar 吉他练习室':'DexGuitar Studio';
   document.querySelector('#language').value=language;
   for(const [node,k] of originals)if(node.isConnected)node.nodeValue=t(k);
   for(const el of document.querySelectorAll('[data-placeholder]'))el.placeholder=t(el.dataset.placeholder);
-  localStorage.setItem('dexguitar-language',language);
-  globalThis.webkit?.messageHandlers?.dexPreferences?.postMessage({key:'dexguitar-language',value:language});
 }
