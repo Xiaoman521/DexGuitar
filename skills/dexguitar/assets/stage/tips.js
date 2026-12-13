@@ -16,6 +16,7 @@ function practiceTips(doc,r,copy,zh){
     for(const n of notes){
       if(n.onset<w.start||n.onset>=w.end)continue;
       if(w.unresolved.includes('vibrato')&&n.vibrato)offer('vibrato',n.onset);
+      if(w.unresolved.includes('bend')&&n.bend)offer('bend',n.onset);
       if(w.unresolved.includes('slide')&&'slide_to' in n)offer('slide',n.onset);
     }
   }
@@ -24,6 +25,7 @@ function practiceTips(doc,r,copy,zh){
     if(n.motion==='single'&&n.rightHand==='fingerstyle')offer('fingerstyle',n.onset);
     if(['strum','roll','pinch'].includes(n.motion))offer(n.motion,n.onset);
     if('slide_to' in n||n.technique==='slide')offer('slide',n.onset);
+    if(n.bend)offer('bend',n.onset);
     if(n.vibrato)offer('vibrato',n.onset);
     if(['hammer','pull'].includes(n.technique))offer('legato',n.onset);
     if(n.technique==='mute')offer('mute',n.onset);
@@ -50,6 +52,7 @@ function practiceTips(doc,r,copy,zh){
     if(['rightHand','pluck','motion'].some(k=>fields.has(k)))parts.push(tr('right-hand actions','右手动作'));
     if(fields.has('stroke'))parts.push(tr('pick directions','拨向'));
     if(fields.has('slide'))parts.push(tr('slide targets','滑音落点'));
+    if(fields.has('bend'))parts.push(tr('bend amounts','推弦幅度'));
     if(fields.has('vibrato'))parts.push(tr('vibrato depths','揉弦幅度'));
     const names=new Intl.ListFormat(zh?'zh-CN':'en').format(parts.slice(0,3));
     bits.push(tr('Some '+(names||'details')+' are estimates.','部分'+(names||'演奏细节')+'为推测。'));

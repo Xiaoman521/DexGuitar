@@ -81,6 +81,7 @@ def lesson_data(score, checks=None):
             item.update(rightHand=e['rightHand'],motion=e['motion'],pluck=e['pluck'])
         item.update(time=round(e["time"]+e["rakeOffset"],4), onset=e["time"],
                     stroke={1:"up",-1:"down",0:None}[e["stroke"]], vibrato=bool(e.get("vibrato")))
+        if "bend" in e:item.update(bend=e["bendAmount"],bend_type=e["bendType"])
         if e["technique"]=="slide":
             events[-1].update(slide_to=e["fret"],slide_start=e["slide"][0][0],slide_end=e["time"])
         elif "slide" in e:
@@ -108,6 +109,7 @@ def portable_lesson(body, score=None, impact=None):
                            end=e["end"],slide=e.get("slide"),vibrato=e.get("vibrato"),
                            muted=e["muted"],pick=bool(e["stroke"]) and e.get("pluck","pick")=="pick",stroke=e["stroke"],
                            **({"pluck":e["pluck"]} if "pluck" in e else {}),
+                           **({"bend":e["bend"]} if "bend" in e else {}),
                            deflection=c[3] if c else 0,glide=e["technique"]=="slide"))
     tone=score["tone"]
     sound=dict(length=lesson["duration"],bpm=score["bpm"],events=events,pickup=1,

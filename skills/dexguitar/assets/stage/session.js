@@ -7,7 +7,7 @@ const analysis={wave:review.wave||new Array(420).fill(.04)};
 const events=lesson.events.map((e,i)=>{
   const x=sound.events[i];
   return {release:e.time,rightHand:e.rightHand,pluck:e.pluck,thumbPick:e.thumbPick,motion:e.motion,stroke:e.stroke,t:e.onset,end:e.end,s:e.string,f:e.fret,d:e.finger,pitch:e.midi,muted:x.muted,
-    slide:x.slide,vibrato:x.vibrato,uncertain:!!review.uncertain?.includes(e.onset)||
+    slide:x.slide,vibrato:x.vibrato,bend:x.bend||null,bendAmount:e.bend,bendType:e.bend_type,uncertain:!!review.uncertain?.includes(e.onset)||
       !!review.coverage?.some(c=>e.onset>=c.start&&e.onset<c.end&&(c.estimated.length||c.unresolved.length)),
     tech:({hammer:'Hammer-on',pull:'Pull-off',mute:'Mute',slide:'Slide in',pick:['i','m','a','p','c'].includes(e.pluck)?e.pluck:'Pick'})[e.technique]};
 });
@@ -52,10 +52,10 @@ const segments=session.showcase?.segments??sections.map((start,i)=>{
   const end=sections[i+1]??duration;
   const phrase=events.filter(e=>e.t>=start&&e.t<end);
   const lead=phrase.find(e=>!e.muted)||phrase[0]||events[0];
-  const slide=phrase.some(e=>e.slide),vib=phrase.some(e=>e.vibrato);
-  const title=slide?'Slide':vib?'Vibrato':phrase.some(e=>e.muted)?'Muted strokes':
+  const slide=phrase.some(e=>e.slide),vib=phrase.some(e=>e.vibrato),bend=phrase.some(e=>e.bend);
+  const title=bend?'Bend':slide?'Slide':vib?'Vibrato':phrase.some(e=>e.muted)?'Muted strokes':
      phrase.some((e,j)=>e.t===phrase[j-1]?.t)?'Chord changes':'Picking';
-  const guide=slide?'Follow the same finger into the next position.':vib?'Listen to the pitch movement after the attack.':
+  const guide=bend?'Push the string until it reaches the target pitch, then hold it steady.':slide?'Follow the same finger into the next position.':vib?'Listen to the pitch movement after the attack.':
     'Check which strings the right hand plays and compare both hands with the video.';
   return {start,end,title,chord:'S'+lead.s+' · F'+lead.f,guide};
 });

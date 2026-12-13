@@ -189,6 +189,11 @@ function loadScore(raw,tags=[]){
 function el(tag,content,css){
   const n=document.createElement(tag);n.textContent=content;if(css)n.className=css;return n;
 }
+// Guitar Pro names bends in whole steps: ¼, ½, full, 1½, 2.
+function bendText(semitones){
+  const steps=semitones/2,whole=Math.floor(steps+1e-6),part=Math.round((steps-whole)*4);
+  return whole===1&&!part?'full':(whole||'')+['','¼','½','¾'][part];
+}
 function drawRows(){
   notes.sort((a,b)=>a.time-b.time);
   text('total',notes.length+' notes');hide('emptyScore',!!notes.length);
@@ -198,7 +203,9 @@ function drawRows(){
     const label=n.string!=null&&n.fret!=null?n.string+' / '+n.fret:'MIDI '+n.midi;
     const hand=n.thumbPick?t('Thumb pick'):n.rightHand?t(({pick:'Flat pick',hybrid:'Hybrid',fingerstyle:'Fingerstyle'})[n.rightHand]):'';
     const action=[hand,n.pluck&&n.pluck!=='pick'?n.pluck:'',n.motion&&n.motion!=='single'?t(({roll:'Roll',strum:'Strum',pinch:'Pinch'})[n.motion]):'',
-      (n.stroke==='up'?'↑ ':'')+(n.slide_to?(chinese()?'滑音 → ':'Slide → ')+n.slide_to:t(tech[n.technique||'pick']))+(n.vibrato?' ~':'')].filter(Boolean).join(' · ');
+      (n.stroke==='up'?'↑ ':'')+(n.slide_to?(chinese()?'滑音 → ':'Slide → ')+n.slide_to:t(tech[n.technique||'pick']))+
+      (n.bend?' · '+t('Bend')+' '+bendText(n.bend)+(n.bend_type&&n.bend_type!=='bend'?' ('+t(({release:'Bend and release',prebend:'Pre-bend',prebend_release:'Pre-bend and release'})[n.bend_type])+')':''):'')+
+      (n.vibrato?' ~':'')].filter(Boolean).join(' · ');
     for(const value of [n.time.toFixed(2),n.duration.toFixed(2),label,n.finger??t('Auto'),action])tr.append(el('td',value));
     const btn=el('button',t('Edit'),'text');btn.onclick=()=>editNote(i);btn.setAttribute('aria-label',t('Edit note '+(i+1)));
     const td=el('td','');td.append(btn);tr.append(td);$('rows').append(tr);
@@ -219,7 +226,8 @@ function editNote(i=-1){
 form.onsubmit=e=>{
   e.preventDefault();
   const n={};
-  for(const [k,v] of new FormData(form))if(v!=='')n[k]=['vibrato','thumbPick'].includes(k)?true:['stroke','technique','rightHand','motion','pluck'].includes(k)?v:Number(v);
+  for(const [k,v] of new FormData(form))if(v!=='')n[k]=['vibrato','thumbPick'].includes(k)?true:['stroke','technique','rightHand','motion','pluck','bend_type'].includes(k)?v:Number(v);
+  if(n.bend===undefined)delete n.bend_type;
   if(editing>=0&&notes[editing].spread&&n.motion===notes[editing].motion)n.spread=notes[editing].spread;
   if(['hammer','pull','slide'].includes(n.technique))for(const k of ['rightHand','motion','pluck','thumbPick','spread'])delete n[k];
   try{normalize({notes:[n]})}catch(err){text('noteError',err.message);$('noteError').classList.add('warning');return}

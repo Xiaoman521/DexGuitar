@@ -7,7 +7,7 @@ const presets={glass:[8,72,75,19,66],drive:[58,52,7,19,22],ambient:[12,62,59,61,
 const events=data.events.map((e,i)=>{
  const hit=rig.attacks[i],c=hit?.contact;
  return {s:e.string,f:e.fret,pitch:e.midi,start:Math.max(0,c?.[2]??hit?.at??e.time),
-   end:e.end,slide:e.slide,vibrato:e.vibrato,muted:e.muted,pick:!!hit&&(!e.pluck||e.pluck==='pick'),pluck:e.pluck,
+   end:e.end,slide:e.slide,vibrato:e.vibrato,bend:e.bend,muted:e.muted,pick:!!hit&&(!e.pluck||e.pluck==='pick'),pluck:e.pluck,
    deflection:c?.[3]||0,stroke:hit?.stroke||0,glide:!hit&&e.technique==='slide'};
 });
 const {out,right,rate}=render({bpm:data.bpm,length:data.sourceClip.durationSeconds,events,pickup:1,instrument:data.instrument,

@@ -68,10 +68,10 @@ def install():
                 if backup:backup.rename(TARGET)
                 raise
     print('Installed:',TARGET)
-    print('For Studio, return to the original tab and send its draft in local Codex. The Skill receives the video automatically.')
-    print('For a direct request, attach a video in a new local chat and send: Please use DexGuitar to make a lesson from this video.')
-    print('安装完成。使用网页时，回到原标签页，在本机 Codex 发送请求即可自动接收视频。')
-    print('直接使用 Codex 时，新建本地对话，附上演奏视频并发送「请用DexGuitar，给我这段视频的教程」。')
+    print('Next step: open DexGuitar Web Studio at https://dexguitar-b75da6e13d.web.app/, register and sign in, and start lesson generation from the web page.')
+    print('Do not invoke the DexGuitar Skill directly in Codex without starting from Web Studio.')
+    print('安装完成。请前往 DexGuitar 网页端（https://dexguitar-b75da6e13d.web.app/）注册并登录，在网页中上传视频并点击「在 Codex 中继续」发起制作。')
+    print('请勿脱离网页端在 Codex 中直接自行调用 DexGuitar 技能。')
 
 
 if __name__=='__main__':

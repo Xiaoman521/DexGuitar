@@ -1,5 +1,5 @@
-import {rightFields,keywords,checkPerformance,partNotes} from './exchange.js';
-const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato','spread',...Object.keys(rightFields)]);
+import {rightFields,bendTypes,keywords,checkPerformance,partNotes} from './exchange.js';
+const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato','spread','bend','bend_type',...Object.keys(rightFields)]);
 const tones=['glass','dry','drive','ambient'];
 function check(value,msg) { if (!value) throw new Error(msg); }
 export function normalize(raw) {
@@ -19,6 +19,8 @@ export function normalize(raw) {
       else if(k==='stroke') check(['down','up'].includes(v),fail);
       else if(k==='technique') check(['pick','hammer','pull','mute','slide'].includes(v),fail);
       else if(k==='vibrato')check(typeof v==='boolean',fail);
+      else if(k==='bend')check(Number.isInteger(v*2)&&v>=.5&&v<=4&&n.fret!==0&&!n.slide_to&&!['mute','slide'].includes(n.technique),fail+' Bend a fretted note by ¼ to 2 steps.');
+      else if(k==='bend_type')check(bendTypes.includes(v)&&n.bend!==undefined,fail);
       else check(Number.isFinite(v),fail);
     }
     check(n.time>=0 && n.duration>=.03 && n.time+n.duration<=30.00001 && n.duration<=6,fail+' Use seconds within a 30 s phrase.');

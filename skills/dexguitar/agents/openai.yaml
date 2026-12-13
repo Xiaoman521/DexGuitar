@@ -1,7 +1,7 @@
 interface:
   display_name: "DexGuitar"
-  short_description: "Turn guitar videos into checked 3D lessons"
-  default_prompt: "请用 $dexguitar 给我这段视频的教程"
+  short_description: "Turn guitar videos into checked 3D lessons via DexGuitar Web Studio"
+  default_prompt: "请先在 DexGuitar 网页端（https://dexguitar-b75da6e13d.web.app/）注册并登录发起任务"
 
 policy:
   allow_implicit_invocation: true

@@ -10,6 +10,14 @@ function renderDry({events,length,pickup=1,instrument='electric'}){
   const harmonics=22;
   const sine=new Float32Array(16384);
   for(let j=0;j<sine.length;j++)sine[j]=Math.sin(j*tau/16384);
+  // Linear value of a [time, cents] curve, zero outside it.
+  const level=(curve,t)=>{
+    if(!curve||t<curve[0][0]||t>curve.at(-1)[0])return 0;
+    let i=0;
+    while(i<curve.length-2&&curve[i+1][0]<=t)i++;
+    const [a,x]=curve[i],[b,y]=curve[i+1]||curve[i];
+    return b>a?x+(y-x)*(t-a)/(b-a):y;
+  };
   const paths=[];
   for(let s=1;s<=6;s++){
     const part=events.filter(e=>e.s===s);
@@ -74,10 +82,16 @@ function renderDry({events,length,pickup=1,instrument='electric'}){
     }
     // Accurately timed slides include plateaus. All time points have already
     // been projected to the selected BPM, so vibrato can be slowed for study.
-    const shape=[[start,note.pitch]];
+    const shape=[[start,note.pitch+(note.bend?.[0][1]||0)*.01]];
     for(const segment of [note,...moves]){
       for(const [at,fret] of segment.slide||[])shape.push([at,note.pitch-note.f+fret]);
-      for(const [at,cents] of segment.vibrato||[])shape.push([at,segment.pitch+(segment.slide?.at(-1)?.[1]??segment.f)-segment.f+cents*.01]);
+      const base=segment.pitch+(segment.slide?.at(-1)?.[1]??segment.f)-segment.f;
+      if(segment.bend){
+        // A bend and the vibrato on top of it share one pitch curve. A pre-bend
+        // already sounds raised at the attack.
+        const times=[...new Set([...segment.bend,...segment.vibrato||[]].map(p=>p[0]))].sort((a,b)=>a-b);
+        for(const at of times)shape.push([at,base+(level(segment.bend,at)+level(segment.vibrato,at))*.01]);
+      }else for(const [at,cents] of segment.vibrato||[])shape.push([at,base+cents*.01]);
     }
     let k=0,current=note.pitch,prior=start,lp=0;
     const fade=Math.min(.064,(end-start)*.47);

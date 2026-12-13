@@ -4,8 +4,8 @@ from math import isfinite
 from pathlib import Path
 import json
 
-DETAILS=('pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing','rightHand','pluck','motion')
-LABELS=dict(zip(DETAILS,('音高','节奏','弦号','品位','指号','拨弦方向','技法','滑音终点','揉弦幅度','闷音','遗漏音符','右手奏法','拨弦手指','拨弦动作')))
+DETAILS=('pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing','rightHand','pluck','motion','bend')
+LABELS=dict(zip(DETAILS,('音高','节奏','弦号','品位','指号','拨弦方向','技法','滑音终点','揉弦幅度','闷音','遗漏音符','右手奏法','拨弦手指','拨弦动作','推弦幅度')))
 VISIBILITY={'both':'双手可见','fret':'仅按弦手可见','pick':'仅拨弦手可见','neither':'手部遮挡或出画','unknown':'可见性未确认'}
 INPUTS={'audio_video':'有画面和原声','frames_features':'仅有采样画面与音频特征','unknown':'未提供直接视听证据'}
 
@@ -283,6 +283,7 @@ def practice_points(doc,review,lang="zh"):
         for n in notes:
             if not w['start']<=n['onset']<w['end']:continue
             if 'vibrato' in w['unresolved'] and n.get('vibrato'):offer('vibrato',n['onset'])
+            if 'bend' in w['unresolved'] and n.get('bend'):offer('bend',n['onset'])
             if 'slide' in w['unresolved'] and 'slide_to' in n:offer('slide',n['onset'])
     for n in notes:
         t=n['onset']
@@ -290,6 +291,7 @@ def practice_points(doc,review,lang="zh"):
         if n.get('rightHand')=='fingerstyle' and n.get('motion')=='single':offer('fingerstyle',t)
         if n.get('motion') in ('strum','roll','pinch'):offer(n['motion'],t)
         if 'slide_to' in n or n['technique']=='slide':offer('slide',t)
+        if n.get('bend'):offer('bend',t)
         if n.get('vibrato'):offer('vibrato',t)
         if n['technique'] in ('hammer','pull'):offer('legato',t)
         if n['technique']=='mute':offer('mute',t)
@@ -330,6 +332,7 @@ def practice_note(doc,r,lang="zh"):
         if fields.intersection(('rightHand','pluck','motion')):choices.append(tr('right-hand actions','右手动作'))
         if 'stroke' in fields:choices.append(tr('pick directions','拨向'))
         if 'slide' in fields:choices.append(tr('slide targets','滑音落点'))
+        if 'bend' in fields:choices.append(tr('bend amounts','推弦幅度'))
         if 'vibrato' in fields:choices.append(tr('vibrato depths','揉弦幅度'))
         names=join(choices[:3]) or tr('details','演奏细节')
         bits.append(tr(f'Some {names} are estimates.',f'部分{names}为推测。'))

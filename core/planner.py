@@ -4,7 +4,8 @@ import math
 
 OPEN = (64,59,55,50,45,40)
 TONES = ("glass","dry","drive","ambient")
-FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique","spread"}
+FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique","spread","bend","bend_type"}
+BENDS = ("bend","release","prebend","prebend_release")
 RIGHT_FIELDS = {'rightHand':('pick','fingerstyle','hybrid'),'pluck':('pick','p','i','m','a','c'),
                 'motion':('single','pinch','roll','strum'),'thumbPick':(True,)}
 FIELDS.update(RIGHT_FIELDS)
@@ -70,6 +71,15 @@ def validate(body):
             check(s and f is not None and not k and not to and not vib,msg+' mute needs string and fret without finger')
         if tech=='slide':
             check(not to,msg+' use one slide format at a time')
+        # A bend raises the fretted pitch in half steps. midi, string and fret
+        # always describe the unbent note.
+        bend=row.get('bend');kind=row.get('bend_type')
+        if bend is not None:
+            check(type(bend) in (int,float) and .5<=bend<=4 and float(bend*2).is_integer(),msg+' bend must be 0.5 to 4 semitones in half steps')
+            check(tech in ('pick','hammer','pull') and not to and f!=0 and d>=.1,msg+' bend needs a fretted note of at least 0.10 s without slide or mute')
+            check(kind in (None,)+BENDS,msg+' unknown bend_type')
+        else:
+            check(kind is None,msg+' bend_type requires bend')
         rh={key:row[key] for key in RIGHT_FIELDS if key in row}
         if 'thumbPick' in rh:check(rh['thumbPick'] is True,msg+' invalid thumb pick')
         for key,value in rh.items():check(value in RIGHT_FIELDS[key],msg+' invalid '+key)
@@ -77,7 +87,7 @@ def validate(body):
         spread=number(row['spread'],.005,.25,'spread') if 'spread' in row else None
         if spread:check(row.get('motion') in ('strum','roll'),msg+' spread requires a roll or strum')
         notes.append(dict(spread=spread,rh=rh,directed='stroke' in row,time=t,end=round(t+d,3),midi=p,s=s,f=f,k=k,to=to,vib=vib,
-                          stroke=-1 if stroke=='down' else 1,tech=tech))
+                          stroke=-1 if stroke=='down' else 1,tech=tech,bend=bend,kind=kind or 'bend'))
     groups=[list(g) for _,g in groupby(sorted(notes,key=lambda e:e['time']),lambda e:e['time'])]
     prev=-1
     for group in groups:
@@ -105,6 +115,7 @@ def shapes(group,acoustic=False):
             f=n['midi']-tune
             if n['s'] not in (None,s) or n['f'] not in (None,f) or not 0<=f<=22:continue
             if n['to'] is not None and (not f or f==n['to']):continue
+            if n['bend'] and not f:continue
             for k in (range(1,5) if f and n['tech']!='mute' else (0,)):
                 if n['k'] in (None,k):options.append((s,f,k))
         layers.append(options)
@@ -243,6 +254,21 @@ def right_action(order,previous):
     return [dict(rightHand=mode,motion=motion,pluck=p,**({'thumbPick':True} if thumb else {})) for p in tools]
 
 
+def bend_curve(t,end,semitones,kind):
+    """Cents above the fretted pitch. Times are absolute, like slide and vibrato."""
+    cents=round(semitones*100);d=end-t;rise=min(.16,.4*d)
+    if kind.startswith('prebend'):
+        points=[[t,cents]]
+        if kind=='prebend_release':
+            hold=t+.35*d;points+=[[hold,cents],[hold+min(rise,.4*d),0]]
+    else:
+        lift=t+min(.03,.15*d);points=[[t,0],[lift,0],[lift+rise,cents]]
+        if kind=='release':
+            hold=max(lift+rise,t+.55*d);points+=[[hold,cents],[min(end,hold+min(rise,.35*d)),0]]
+    points.append([end,points[-1][1]])
+    return [[round(x,4),c] for x,c in points]
+
+
 def plan(body):
     title,bpm,tone,groups=validate(body)
     acoustic=body.get('instrument')=='acoustic'
@@ -308,6 +334,7 @@ def plan(body):
                     ev['stroke']=-1 if ev['pluck']=='p' else 1
             vibstart=t
             if n['tech']=='slide':
+                check(not previous.get('bend'),'A slide cannot continue a bent note')
                 ev['slide']=[[start,previous.get('slide',[[0,previous['fret']]])[-1][1]],[t,f]]
             if n['to'] is not None:
                 check(next_t>=n['end']-.0001,"Finish the slide before the next attack")
@@ -317,6 +344,10 @@ def plan(body):
                 frame(start,a);a=anchors(exitbase,[(s,n['to'],k)])
                 frame(arrival,a)
                 vibstart=arrival
+            if n['bend']:
+                ev.update(bend=bend_curve(t,n['end'],n['bend'],n['kind']),bendAmount=n['bend'],bendType=n['kind'])
+                # Vibrato on a held bend starts at the top of the bend.
+                if n['kind'] in ('bend','prebend'):vibstart=ev['bend'][-2][0]
             if n['vib']:
                 count=max(1,math.ceil((n['end']-vibstart)*32))
                 ev['vibrato']=[[round(vibstart+x*(n['end']-vibstart)/count,5),

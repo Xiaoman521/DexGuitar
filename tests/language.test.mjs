@@ -25,6 +25,7 @@ test('Studio defaults to English even on a Chinese device and respects saved cho
         'Unpublish lesson?','Withdraw submission?','Revise and resubmit','No submissions yet',
         'Review submissions','Submit for review','Pending review · Hidden from the community.',
         'Approve and publish','Withdraw submission','Return for changes',
+        'During beta, we recommend trying under 30s.',
         'Library · The cloud service is offline. Please retry.','Save failed. Your session expired. Sign in again. Export your lesson before leaving.',
         'Edit note 3','12 notes','MuJoCo · 4/5 fretted contacts · 3/4 pick releases','Saved to cloud']){
         assert.equal(/[\u4e00-\u9fff]/.test(t(source)),lang==='zh',source);

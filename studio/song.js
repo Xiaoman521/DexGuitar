@@ -105,7 +105,7 @@ export function joinSong(parts,totalMs,lengths){
     }
     for(const e of part.sound.events){
       const points=curve=>curve?.map(([t,y])=>[shift(t),y])??null;
-      sound.events.push({...e,start:shift(e.start),end:shift(e.end),slide:points(e.slide),vibrato:points(e.vibrato)});
+      sound.events.push({...e,start:shift(e.start),end:shift(e.end),slide:points(e.slide),vibrato:points(e.vibrato),...(e.bend?{bend:points(e.bend)}:{})});
     }
     const r=part.review||{};
     review.before+=r.before||0;

@@ -11,6 +11,10 @@
     ["和弦指法", "试着先按住 {spot}，再让其他手指一起落下。"],
     ["Chord shape", "Try anchoring on {spot}, then land the other fingers together."]
   ],
+  "bend": [
+    ["推弦", "先弹出目标音，再推弦到同样的音高，并在顶点保持稳定。"],
+    ["Bend", "Play the target note first, then bend up to the same pitch and hold it steady."]
+  ],
   "vibrato": [
     ["揉弦", "先把音按稳，再跟着原声轻轻揉弦。"],
     ["Vibrato", "Hold a steady note first, then match the pulse of the recording."]

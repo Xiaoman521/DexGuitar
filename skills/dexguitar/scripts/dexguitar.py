@@ -14,7 +14,7 @@ import urllib.request
 
 ASSETS = Path(__file__).resolve().parents[1]/"assets"
 LOCAL = "http://127.0.0.1:8765"
-NOTE_FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique","pluck","motion","rightHand","thumbPick","spread"}
+NOTE_FIELDS = {"time","duration","midi","string","fret","finger","slide_to","vibrato","stroke","technique","pluck","motion","rightHand","thumbPick","spread","bend","bend_type"}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -51,7 +51,8 @@ def encode_score(body):
             if k=="technique" and v in ("hammer","pull","pick","mute","slide"):continue
             if k=="stroke" and v in ("down","up"):continue
             if k=="vibrato" and type(v) is bool:continue
-            if k not in ("thumbPick","technique","stroke","vibrato") and type(v) in (int,float):continue
+            if k=="bend_type" and v in ("bend","release","prebend","prebend_release"):continue
+            if k not in ("thumbPick","technique","stroke","vibrato","bend_type") and type(v) in (int,float):continue
             raise ValueError("Invalid note field: "+k)
     return json.dumps(body, ensure_ascii=False, separators=(",",":"), allow_nan=False).encode()
 

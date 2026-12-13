@@ -70,7 +70,7 @@ function audioPlan(bpm,click=false){
   return {bpm,instrument:lesson.instrument,length:stamp(duration),click:click?stamp(anchors[0]):null,events:events.map((e,i)=>{
     const p=rig.attacks[i];
     return {s:e.s,f:e.f,pitch:e.pitch,start:stamp(p?.contact?.[2]??p?.at??e.t-origin),end:stamp(e.end-origin),
-          slide:e.slide?.map(([t,f])=>[stamp(t),f]),vibrato:e.vibrato?.map(([t,c])=>[stamp(t),c]),
+          slide:e.slide?.map(([t,f])=>[stamp(t),f]),vibrato:e.vibrato?.map(([t,c])=>[stamp(t),c]),bend:e.bend?.map(([t,c])=>[stamp(t),c]),
           muted:!!e.muted,pick:!!p&&(!e.pluck||e.pluck==='pick'),pluck:e.pluck,deflection:p?.contact?.[3]||0,stroke:p?.stroke||0,glide:!p&&/Slide in|Slide up|Slide down/.test(e.tech)};
   })};
 }
@@ -83,13 +83,28 @@ function valueAt(curve,t){
   const [a,x]=curve[i],[b,y]=curve[i+1],k=clamp((t-a)/(b-a),0,1);
   return x+(y-x)*k*k*(3-2*k);
 }
-const gestures=events.filter(e=>e.slide||e.vibrato);
+const gestures=events.filter(e=>e.slide||e.vibrato||e.bend);
+// A bend and the vibrato on its peak combine. c is vibrato cents, b bend cents.
 function motionAt(t){
+  const within=curve=>curve&&t>=curve[0][0]&&t<=curve.at(-1)[0];
   for(const ev of gestures){
-    if(ev.vibrato&&t>=ev.vibrato[0][0]&&t<=ev.vibrato.at(-1)[0])return {ev,vib:true,f:ev.f,c:valueAt(ev.vibrato,t)};
-    if(ev.slide&&t>=ev.slide[0][0]&&t<=ev.slide.at(-1)[0])return {ev,vib:false,f:valueAt(ev.slide,t),c:0};
+    const vib=within(ev.vibrato),bent=within(ev.bend);
+    if(vib||bent)return {ev,vib:!!vib,bent:!!bent,slide:false,f:ev.f,c:vib?valueAt(ev.vibrato,t):0,b:bent?valueAt(ev.bend,t):0};
+    if(within(ev.slide))return {ev,vib:false,bent:false,slide:true,f:valueAt(ev.slide,t),c:0,b:0};
   }
   return null;
+}
+// Sideways fingertip travel in string spacings. A whole-step bend moves the
+// string about 3.7 mm. Treble strings are pushed and the two bass strings pulled.
+function bendShift(g){
+  if(!g)return 0;
+  const vib=g.vib?.158*g.c/20:0;
+  return vib+(g.bent&&g.b>0?(g.ev.s>=5?-1:1)*.33*Math.sqrt(g.b/100):0);
+}
+// Guitar Pro writes bends in whole steps: ¼, ½, full, 1½, 2.
+function bendLabel(semitones){
+  const steps=semitones/2,whole=Math.floor(steps+1e-6),part=Math.round((steps-whole)*4);
+  return whole===1&&!part?'full':(whole||'')+['','¼','½','¾'][part];
 }
 
 function makeStage(mount, overlay) {
@@ -176,12 +191,12 @@ function makeStage(mount, overlay) {
     const angle=rand()*Math.PI;
     for(let j=0;j<2;j++)box(x,y,z+.335*r,2.32*r,.43*r,.05*r,well).rotation.z=angle+j*Math.PI/2;
   }
-  // Momose MJS-Hollow Premium/FT #17302 study. Millimetres, bridge at +324.
+  // Single-cutaway cloud-burst Tele-style electric study. Millimetres, bridge at +324.
   // Half-width and string centres agree with the tapered MuJoCo contact model.
   const nut=-324,end=wire(22)+5;
   const half=x=>Math.min(28,21+(x+324)*.0146);
   function plate(shape,z,depth,edge,mat,side=mat,n=3){
-    const geo=new T.ExtrudeGeometry(shape,{depth,bevelThickness:edge,bevelSize:edge,bevelSegments:n,curveSegments:12,bevelEnabled:!!edge});
+    const geo=new T.ExtrudeGeometry(shape,{depth,bevelThickness:edge,bevelSize:edge,bevelSegments:n,curveSegments:18,bevelEnabled:!!edge});
     return mesh(geo,[mat,side],0,0,z);
   }
   function rounded(x,y,w,h,r){
@@ -196,10 +211,11 @@ function makeStage(mount, overlay) {
     for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)-x0)/(x1-x0),(pos.getY(i)-y0)/(y1-y0));
     return o;
   }
-  const steel=metal(0xa6aaad,.86,.27);
+  const steel=metal(0xc5c9cc,.88,.22);
   const chassis=metal(0x191b1f,.28,.33);
-  const phenolic=lacquer(0x191b1e,.31,{clearcoat:.38,metalness:.07,clearcoatRoughness:.21});
-  const cover=metal(0x2d2d30,.11,.34);
+  const pickguardWhite=lacquer(0xf4f3ef,.26,{metalness:.01,clearcoat:.42,clearcoatRoughness:.22});
+  const pickguardEdge=metal(0xd5d7da,.02,.42);
+  const cover=metal(0x1b1d20,.10,.34);
   const wood=tex(1024,192,g=>{
     g.fillStyle='#834422';g.fillRect(0,0,1024,192);
     for(let i=0;i<780;i++){
@@ -210,20 +226,56 @@ function makeStage(mount, overlay) {
   });
   const woodcoat=lacquer(0xf8dbb1,.36,{map:wood,metalness:.03,clearcoat:.35});
   const neckmat=metal(0x985735,.025,.36);
+  const mapleTex=tex(1024,256,g=>{
+    const grad=g.createLinearGradient(0,0,0,256);
+    grad.addColorStop(0,'#d79a3d');grad.addColorStop(.3,'#e7b45b');grad.addColorStop(.7,'#e1aa4e');grad.addColorStop(1,'#cf9036');
+    g.fillStyle=grad;g.fillRect(0,0,1024,256);
+    for(let i=0;i<680;i++){
+      const y=rand()*264-4;
+      g.beginPath();g.moveTo(0,y);g.bezierCurveTo(280,y+(rand()-.5)*14,720,y+(rand()-.5)*14,1024,y+(rand()-.5)*8);
+      g.strokeStyle=rand()>.46?'rgba(143,76,18,.16)':'rgba(255,232,175,.20)';
+      g.lineWidth=.3+rand()*1.5;g.stroke();
+    }
+  });
+  const mapleHeadMat=lacquer(0xfff1d6,.28,{map:mapleTex,metalness:.02,clearcoat:.58,clearcoatRoughness:.18});
+  const mapleNeckTex=tex(512,1024,g=>{
+    const grad=g.createLinearGradient(0,0,512,0);
+    grad.addColorStop(0,'#d49539');grad.addColorStop(.3,'#e6b157');grad.addColorStop(.5,'#e9b861');grad.addColorStop(.7,'#e3ac51');grad.addColorStop(1,'#cf8f35');
+    g.fillStyle=grad;g.fillRect(0,0,512,1024);
+    for(let i=0;i<520;i++){
+      const x=rand()*520-4;
+      g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+(rand()-.5)*10,340,x+(rand()-.5)*10,680,x+(rand()-.5)*8,1024);
+      g.strokeStyle=rand()>.48?'rgba(140,74,16,.15)':'rgba(255,232,172,.18)';
+      g.lineWidth=.35+rand()*1.4;g.stroke();
+    }
+    // Walnut skunk stripe down the center back of the maple neck.
+    g.fillStyle='#633417';
+    g.beginPath();
+    g.moveTo(234,0);g.lineTo(278,0);g.lineTo(276,944);
+    g.quadraticCurveTo(256,974,236,944);g.closePath();g.fill();
+    for(let i=0;i<70;i++){
+      const x=236+rand()*40;
+      g.beginPath();g.moveTo(x,0);g.lineTo(x+(rand()-.5)*3,956);
+      g.strokeStyle=rand()>.5?'rgba(32,14,5,.32)':'rgba(165,98,48,.24)';
+      g.lineWidth=.4+rand()*1.1;g.stroke();
+    }
+  });
+  const mapleNeckBack=lacquer(0xffefd2,.30,{map:mapleNeckTex,metalness:.02,clearcoat:.45,clearcoatRoughness:.22});
   const grain=tex(2048,288,g=>{
-    g.fillStyle='#43251c';g.fillRect(0,0,2048,288);
+    g.fillStyle=acoustic?'#43251c':'#291713';g.fillRect(0,0,2048,288);
     for(let j=0;j<1750;j++){
       const x=rand()*2300-520,y=rand()*300,b=rand()*980;
       g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+b*.28,y+Math.sin(y*.082)*3,x+b*.82,y+rand()*2,x+b,y+2);
-      g.strokeStyle=rand()<.47?'rgba(193,105,68,'+rand()*.19+')':'rgba(11,5,4,'+rand()*.44+')';
+      g.strokeStyle=acoustic?(rand()<.47?'rgba(193,105,68,'+rand()*.19+')':'rgba(11,5,4,'+rand()*.44+')'):
+        (rand()<.42?'rgba(128,68,45,'+rand()*.16+')':'rgba(8,4,3,'+rand()*.50+')');
       g.lineWidth=.33+rand()*1.46;g.stroke();
     }
     for(let j=0;j<18600;j++){
-      g.fillStyle=rand()>.19?'#140a064b':'#db9a6d59';
+      g.fillStyle=acoustic?(rand()>.19?'#140a064b':'#db9a6d59'):(rand()>.16?'#0c06055c':'#8a523b42');
       g.fillRect(rand()*2048,rand()*288,.75+rand()*9,.42+rand()*.94);
     }
   });
-  const board=metal(0xeee5e2,.04,.49,{map:grain,bumpMap:grain,bumpScale:.1});
+  const board=metal(acoustic?0xeee5e2:0xdfd8d5,.04,.48,{map:grain,bumpMap:grain,bumpScale:.1});
   const neckPlan=new T.Shape();
   neckPlan.moveTo(nut,-half(nut));neckPlan.lineTo(end,-half(end));neckPlan.lineTo(end,half(end));neckPlan.lineTo(nut,half(nut));neckPlan.closePath();
   mapPlate(plate(neckPlan,-5.93,5.55,.33,board,board),nut,end,-28,28);
@@ -234,9 +286,9 @@ function makeStage(mount, overlay) {
     const x=sp.getX(i),w=half(x);
     sp.setXYZ(i,x,sp.getY(i)*w,-5.7+sp.getZ(i)*(15.3+(x-nut)*.0045));
   }
-  shellBack.computeVertexNormals();mesh(shellBack,neckmat);
+  shellBack.computeVertexNormals();mesh(shellBack,acoustic?neckmat:mapleNeckBack);
   box(nut,0,-1.27,4.15,42,5.56,ivory);
-  const nacre=metal(0xebe7d7,.23,.35);
+  const nacre=metal(0xf0ead8,.18,.34);
   for(let f=1;f<=22;f++){
     const x=wire(f),cx=(x+wire(f-1))*.5,w=half(x)-.5;
     box(x+.05,0,.013,2.55,2*w,.066,well);
@@ -256,221 +308,268 @@ function makeStage(mount, overlay) {
       rounded,string,nut,woodcoat,neckmat,board,nickel,brass,ivory,well});
   }else buildElectric();
   function buildElectric(){
-  // Offset waist. The sound port cuts through the top into a dark recessed chamber.
+  // Classic single-cutaway Tele-style solid body.
   const body=new T.Shape();
-  body.moveTo(126,25.6);
-  body.bezierCurveTo(130,56,111,62,76,78);
-  body.bezierCurveTo(27,98,37,134,81,135);
-  body.bezierCurveTo(142,137,191,100,258,120);
-  body.bezierCurveTo(314,137,392,188,457,142);
-  body.bezierCurveTo(506,107,506,28,505,-15);
-  body.bezierCurveTo(503,-106,483,-164,411,-166);
-  body.bezierCurveTo(342,-168,316,-122,251,-120);
-  body.bezierCurveTo(213,-119,146,-157,121,-111);
-  body.bezierCurveTo(105,-80,132,-64,143,-54);
-  body.bezierCurveTo(152,-45,155,-34,151,-25.5);
+  body.moveTo(148,27.5);
+  body.bezierCurveTo(143,45,116,54,106,82);
+  body.bezierCurveTo(96,112,113,142,155,143);
+  body.bezierCurveTo(195,144,216,118,248,118);
+  body.bezierCurveTo(290,118,326,163,392,163);
+  body.bezierCurveTo(458,163,496,118,498,0);
+  body.bezierCurveTo(496,-118,458,-163,392,-163);
+  body.bezierCurveTo(326,-163,290,-118,248,-116);
+  body.bezierCurveTo(206,-114,173,-138,144,-131);
+  body.bezierCurveTo(117,-124,116,-98,135,-85);
+  body.bezierCurveTo(150,-75,172,-73,177,-55);
+  body.bezierCurveTo(181,-40,168,-28,148,-27.5);
   body.closePath();
-  const port=new T.Path();
-  port.moveTo(250,70);
-  port.bezierCurveTo(248,55,267,53,270,61);
-  port.bezierCurveTo(272,66,266,69,262,67);
-  port.bezierCurveTo(271,72,292,77,322,77);
-  port.lineTo(343,78);port.lineTo(354,85);
-  port.bezierCurveTo(376,96,401,101,410,101);
-  port.bezierCurveTo(401,90,417,88,421,97);
-  port.bezierCurveTo(427,107,418,115,408,112);
-  port.bezierCurveTo(376,104,373,103,340,101);
-  port.lineTo(320,100);port.lineTo(308,94);
-  port.bezierCurveTo(273,82,253,80,250,70);port.closePath();
-  const grainFinish=tex(1536,1152,g=>{
-    const p=g.createImageData(1536,1152),smooth=x=>x*x*(3-2*x);
-    const clamp1=x=>x<0?0:x>1?1:x;
-    const S=Math.sin;
-    for(let j=0;j<1152;j++){
-      const y=Math.abs(j-576)*.32;
-      for(let i=0;i<1536;i++){
-        const x=i*.32+28,X=x-375,Y=y+.74*S(.091*x)+.19*S(.47*x+.08*y);
-        const poly=1.2*S(.022*x+.017*y)+2.3*S(.014*x-.047*y)+.61*S(.048*x+.070*y);
-        const u=x+1.47*poly+.33*S(.11*y+.101*x)+.09*S(.62*y)+.45*S(.038*y+.22*x);
-        const flame=.51*S(u*.63+S(u*.124)*1.9)+.27*S(u*1.278+.3*poly)+.14*S(u*2.37+.45*S(Y*.43))+.08*S(u*4.9+S(Y*.21));
-        const streaks=.09*S(3.48*Y+.34*flame)+.056*S(1.53*Y+S(.015*x))+.055*S(8.46*Y+flame);
-        const cloud=.06*S(.036*x+.067*Y)*S(.057*x)+.05*S(.081*x-1.2*S(.057*Y));
-        const glow=smooth(clamp1(1.04-Math.hypot(X/254,Y/181)))+.04*S(.016*x+.044*y);
-        const b=clamp1(.12+.79*glow+cloud+.155*flame+streaks*.66+(rand()-.5)*.072);
-        const deep=smooth(clamp1((.48-b)*1.35));
-        const gold=smooth(clamp1((b-.52)/.54));
-        const k=4*(j*1536+i);
-        p.data[k]=78+110*b+33*gold-23*deep;p.data[k+1]=133+72*b+9*gold-18*deep;
-        p.data[k+2]=159+53*b-11*gold-13*deep;p.data[k+3]=255;
-      }
+  const bx0=90,bx1=510,by0=-176,by1=176;
+  const toPx=(x,y,w,h)=>[(x-bx0)/(bx1-bx0)*w,(1-(y-by0)/(by1-by0))*h];
+  const bodyPts=body.getSpacedPoints(220);
+  // Dreamy pastel sky-blue and billowy white cloud-burst top finish (balanced for ACESFilmic lighting).
+  const cloudFinish=tex(1536,1280,g=>{
+    const W=1536,H=1280;
+    const sky=g.createLinearGradient(0,0,W,H);
+    sky.addColorStop(0,'#7695b8');
+    sky.addColorStop(.48,'#85a3c4');
+    sky.addColorStop(1,'#6f8fb4');
+    g.fillStyle=sky;g.fillRect(0,0,W,H);
+    const puff=(cx,cy,rx,ry,color,alpha)=>{
+      g.save();
+      g.translate(cx,cy);g.scale(rx,ry);
+      const rg=g.createRadialGradient(0,0,.06,0,0,1);
+      rg.addColorStop(0,color.replace('A',String(alpha)));
+      rg.addColorStop(.55,color.replace('A',String(alpha*.62)));
+      rg.addColorStop(1,color.replace('A','0'));
+      g.fillStyle=rg;g.beginPath();g.arc(0,0,1,0,Math.PI*2);g.fill();
+      g.restore();
+    };
+    // Richer dusty powder-blue sky pockets on upper bout shoulder, behind bridge, under control plate and lower bout.
+    for(const [x,y,rx,ry,a] of [
+      [152,102,68,48,.58],[195,94,74,52,.44],[312,92,98,66,.46],
+      [340,-56,92,66,.54],[410,-94,88,68,.56],[452,48,76,82,.42],[372,108,88,58,.46]
+    ]){
+      const [px,py]=toPx(x,y,W,H);
+      puff(px,py,rx/(bx1-bx0)*W,ry/(by1-by0)*H,'rgba(92,122,158,A)',a);
     }
-    g.putImageData(p,0,0);
+    // Signature scalloped white cloud bank sweeping diagonally across the lower bout (matching ref #2 & #3).
+    const clouds=[
+      [444,-72,48,34,.92],[418,-44,54,38,.94],[396,-12,56,40,.94],[390,26,56,40,.92],
+      [406,66,54,38,.90],[434,98,52,36,.88],[460,-22,42,32,.72],[458,20,42,34,.68],
+      // Secondary airy cloud wisps near upper waist & behind bridge
+      [348,-8,46,34,.42],[288,58,52,36,.44],[232,84,48,32,.40],[334,126,50,32,.56],
+      [464,-96,42,30,.72],[448,118,46,32,.76],[262,-62,48,32,.36]
+    ];
+    for(const [x,y,rx,ry,a] of clouds){
+      const [px,py]=toPx(x,y,W,H);
+      puff(px,py,rx/(bx1-bx0)*W,ry/(by1-by0)*H,'rgba(244,248,252,A)',a);
+    }
+    // Airbrushed frosty-white cloud border hugging the exact Telecaster silhouette.
+    const mask=document.createElement('canvas');mask.width=W;mask.height=H;
+    const mg=mask.getContext('2d');
+    const traceOuter=ctx=>{
+      ctx.beginPath();
+      ctx.rect(-120,-120,W+240,H+240);
+      bodyPts.forEach((pt,i)=>{
+        const [px,py]=toPx(pt.x,pt.y,W,H);
+        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      });
+      ctx.closePath();
+    };
+    mg.fillStyle='#f3f6fa';
+    mg.filter='blur(30px)';traceOuter(mg);mg.fill('evenodd');
+    mg.filter='blur(12px)';traceOuter(mg);mg.fill('evenodd');
+    mg.filter='none';
+    g.drawImage(mask,0,0);
+    // Soft organic cloud undulations along the inner edge of the white perimeter.
+    for(let i=0;i<bodyPts.length;i+=9){
+      const pt=bodyPts[i],[px,py]=toPx(pt.x,pt.y,W,H);
+      const r=(12+rand()*13)/(bx1-bx0)*W;
+      puff(px+(rand()-.5)*12,py+(rand()-.5)*12,r,r*.9,'rgba(244,248,252,A)',.44);
+    }
   });
-  const finish=lacquer(0xf4f8ff,.302,{map:grainFinish,metalness:.026,clearcoat:.78,clearcoatRoughness:.16});
-  const cavity=metal(0x110d08,.03,.86);
-  const backMat=metal(0x59402a,.02,.45);
-  const rim=metal(0x714833,.05,.37);
-  // Leave a wooden floor behind the port, and a bookmatched lacquered cap.
-  mapPlate(plate(body,-48,27,5,woodcoat,rim,5),28,520,-184,184);
-  const chamber=new T.Shape(port.getPoints(18));chamber.closePath();
-  const darkHole=mesh(new T.ShapeGeometry(chamber),cavity,0,0,-15.92);
-  body.holes.push(port);
-  const top=mapPlate(plate(body,-18,7,1.23,finish,rim,4),28,520,-184,184);
-  // Roll the outside edge of the top onto the deeper wooden back.
+  const topFinish=lacquer(0xf5f7fa,.27,{map:cloudFinish,metalness:.01,clearcoat:.58,clearcoatRoughness:.18});
+  // Translucent whitewash ash wood grain for back and sides.
+  const ashWhiteTex=tex(1024,768,g=>{
+    g.fillStyle='#e5e4e2';g.fillRect(0,0,1024,768);
+    for(let i=0;i<560;i++){
+      const y=rand()*780-6;
+      g.beginPath();g.moveTo(0,y);
+      g.bezierCurveTo(260,y+(rand()-.5)*22,740,y+(rand()-.5)*22,1024,y+(rand()-.5)*14);
+      g.strokeStyle=rand()>.44?'rgba(162,158,152,.16)':'rgba(255,255,255,.22)';
+      g.lineWidth=.5+rand()*2.4;g.stroke();
+    }
+    // Subtle belly-cut contour shadow on the upper back waist.
+    const belly=g.createRadialGradient(420,175,30,420,175,260);
+    belly.addColorStop(0,'rgba(175,172,167,.24)');belly.addColorStop(1,'rgba(175,172,167,0)');
+    g.fillStyle=belly;g.fillRect(0,0,1024,768);
+  });
+  const backFinish=lacquer(0xf5f5f3,.32,{map:ashWhiteTex,metalness:.01,clearcoat:.48,clearcoatRoughness:.24});
+  const sideFinish=lacquer(0xf0f2f5,.28,{metalness:.01,clearcoat:.58,clearcoatRoughness:.20});
+  const bodyBack=mapPlate(plate(body,-48,28,4.6,backFinish,sideFinish,5),bx0,bx1,by0,by1);
+  const top=mapPlate(plate(body,-18,7,1.25,topFinish,sideFinish,4),bx0,bx1,by0,by1);
+  // Gently roll the top perimeter onto the whitewashed body sides.
   const tp=top.geometry.attributes.position;
   for(let i=0;i<tp.count;i++){
     const x=tp.getX(i),y=tp.getY(i),z=tp.getZ(i);
-    if(y>42&&y<119&&x>241&&x<436)continue;
-    const bevel=Math.max(0,Math.min(1,(-z-11)/1.24));
-    const extra=3.74*bevel;
-    const angle=Math.atan2(y,(x-293)*.69);
+    const bevel=Math.max(0,Math.min(1,(-z-11)/1.25));
+    const extra=3.2*bevel;
+    const angle=Math.atan2(y,(x-296)*.72);
     tp.setXYZ(i,x+extra*Math.cos(angle),y+extra*Math.sin(angle),z);
   }
   top.geometry.computeVertexNormals();
-  // Black pickguard, recessed switches, two wide coil covers and a floating bridge.
+  // Classic 8-hole warm-white Telecaster pickguard hugging the bridge front and control plate nose.
   const guard=new T.Shape();
-  guard.moveTo(143,29);
-  guard.bezierCurveTo(128,76,81,78,79,101);
-  guard.bezierCurveTo(76,126,189,83,231,66);
-  guard.bezierCurveTo(264,53,289,61,311,56);
-  guard.bezierCurveTo(329,52,327,37,327,26);
-  guard.lineTo(327,-34);
-  guard.bezierCurveTo(328,-75,412,-100,420,-133);
-  guard.bezierCurveTo(424,-157,388,-151,354,-139);
-  guard.bezierCurveTo(266,-95,244,-113,187,-117);
-  guard.bezierCurveTo(135,-121,118,-95,152,-67);
-  guard.bezierCurveTo(171,-51,170,-27,158,-26);
-  guard.lineTo(154,-26);guard.lineTo(154,26);
+  guard.moveTo(148,28);
+  guard.bezierCurveTo(131,60,127,98,158,114);
+  guard.bezierCurveTo(192,127,236,104,262,74);
+  guard.bezierCurveTo(268,66,270,54,270,39.5);
+  guard.lineTo(264,39.5);
+  guard.lineTo(264,-39.5);
+  guard.lineTo(276,-42);
+  guard.bezierCurveTo(278,-55,274,-66,262,-74);
+  guard.bezierCurveTo(251,-81,246,-96,236,-106);
+  guard.bezierCurveTo(222,-113,196,-110,168,-105);
+  guard.bezierCurveTo(144,-101,143,-88,154,-73);
+  guard.bezierCurveTo(164,-58,176,-44,167,-29.5);
+  guard.lineTo(148,-28);
   guard.closePath();
-  plate(guard,-9.29,1.64,.55,phenolic,chassis);
-  for(const [x,y] of [[92,101],[135,62],[168,88],[213,66],[263,51],[312,49],[344,-65],[388,-103],[405,-139],[327,-116],[231,-101],[142,-95],[183,-53]])screw(x,y,-6.9,1.08);
-  for(const x of [192,228]){
-    box(x,76-(x-192)*.34,-6.83,18,6,1,well).rotation.z=-.32;
-    const y=76-(x-192)*.34;
-    const drum=cap(x,y,-6.8,7.5,4.3,chassis,32);drum.rotation.x=Math.PI;drum.rotation.z=-.32;
-    for(let k=0;k<11;k++){
-      const a=(k-5)*.228;
-      box(x+Math.sin(a)*7,y-Math.sin(a)*2.3,-6.65+Math.cos(a)*7.36,.48,4.15,.44,darkSteel).rotation.z=-.32;
-    }
-  }
-  box(123,92,-6.42,16,6,1.6,well).rotation.z=-.33;
-  box(119,93.45,-3.45,5.8,4.1,6.8,chassis).rotation.z=-.32;
-  for(const [x,y] of [[110,96],[137,87.4]])screw(x,y,-6.9,.76,chrome);
-  // Pickup positions are also used as spatial samples in the string synthesizer.
-  for(const x of [179,288]){
-    const housing=rounded(x,0,34.2,85,4.25);
-    const trim=rounded(x,0,36.2,87,4.55);
-    plate(trim,-7.02,.4,.32,well);
-    plate(housing,-6.84,5.1,.72,cover);
-    for(const i of [-1,1])for(const a of [-1,1]){
-      cap(x+a*17.6,i*25.8,-4.02,3.82,4.8,cover);
-      screw(x+a*17.74,i*25.8,-1.46,.82,darkSteel);
-    }
-    for(let s=1;s<=6;s++){
-      const y=string(s,x);
-      cap(x,y,-.97,2.67,.26,well);
-      cap(x,y,-.78,2.29,.68,steel,24,2.18);
-    }
-  }
-  const chromeGold=metal(0xf0cc88,.9,.18);
-  // A three-position toggle, pot shafts with knurled side walls and a recessed socket.
-  const swx=163,swy=-94;
-  cap(swx,swy,-5.98,8,2.32,brass,24);cap(swx,swy,-4.35,6.23,2.03,chromeGold,6);
-  cap(swx,swy,-2.87,3.72,1.23,chassis);
-  switchStick.position.set(swx,swy,-2.43);
-  const stem=line(vec(0,0,.05),vec(0,0,11),1.7,chromeGold);
-  switchStick.add(stem);
-  switchStick.add(cap(0,0,12.5,3.5,9.5,black,24,3.08));
-  switchStick.add(ball(0,0,17.16,3.075,3.075,2.4,black));
-  for(const [x,y] of [[267,-89],[330,-99]]){
-    cap(x,y,-6.6,9.75,.82,chassis);
-    cap(x,y,1.4,9.4,14.9,brass,48);
-    torus(x,y,8.47,8.54,.88,chromeGold);
-    cap(x,y,8.74,8.64,1.13,chromeGold,48,8.25);
-    const knurl=new T.CylinderGeometry(9.55,9.55,10.4,100,1,true);
-    const pk=knurl.attributes.position;
-    for(let i=0;i<pk.count;i++)if(i%101%2)pk.setXYZ(i,pk.getX(i)*.955,pk.getY(i),pk.getZ(i)*.955);
-    knurl.computeVertexNormals();mesh(knurl,brass,x,y,1.5).rotation.x=Math.PI/2;
-    box(x-4.45,y,9.36,5.99,.6,.22,darkSteel);
-  }
-  cap(387,-129,-6.54,8.55,1.2,brass,32);cap(387,-129,-5.32,7.12,1.6,chromeGold,6);
-  cap(387,-129,-4.36,4.8,1.1,brass);cap(387,-129,-3.72,3.63,.37,well);
-  torus(387,-129,-3.62,3.99,.46,chromeGold);
-  // Cylindrical Mustang saddles, six adjustment screws and tailpiece.
-  plate(rounded(324,0,15,88,7.35),-6.9,2.6,.59,brass);
-  for(const y of [-36.9,36.9]){
-    cap(324,y,-3.63,4,1.6,chromeGold);cap(324,y,-2.73,1.68,.15,chassis,6);
+  // Crisp thin shadow rim beneath the white pickguard so its silhouette reads clearly against the cloud finish.
+  plate(guard,-9.62,.42,.22,metal(0x88929b,.05,.72));
+  plate(guard,-9.32,1.72,.42,pickguardWhite,pickguardEdge);
+  for(const [x,y] of [[144,88],[196,110],[258,66],[155,34],[156,-36],[154,-86],[206,-101],[262,-62]])screw(x,y,-7.10,.92,chrome);
+  // Chrome lipstick neck pickup recessed cleanly in the pickguard.
+  plate(rounded(179,0,19.5,68,8.8),-7.18,.45,.25,well);
+  plate(rounded(179,0,16.6,65,7.4),-7.05,5.25,.85,chrome);
+  for(const y of [-36.2,36.2])screw(179,y,-7.05,.72,chrome);
+  // Classic chrome Telecaster ashtray bridge with slanted black bridge pickup and 3 brass barrel saddles.
+  const teleBrass=metal(0xf0c260,.92,.20);
+  plate(rounded(305.5,0,83,78,3.6),-9.3,2.05,.45,chrome);
+  // Raised ashtray side and rear walls.
+  box(306.5,38.2,-4.7,81,2.2,5.6,chrome);
+  box(306.5,-38.2,-4.7,81,2.2,5.6,chrome);
+  box(346.2,0,-4.7,2.4,78.6,5.6,chrome);
+  for(const y of [-29,-10,10,29])screw(338.5,y,-6.92,.88,chrome);
+  // Slanted black bridge single-coil pickup (treble closer to saddles, bass closer to neck).
+  const pAng=.145,px0=289;
+  const bSlot=plate(rounded(0,0,22,70,8.5),-7.15,.55,.2,well);
+  bSlot.position.set(px0,0,-7.15);bSlot.rotation.z=pAng;
+  const bCoil=plate(rounded(0,0,18.8,66.5,7.5),-6.95,5.3,.55,cover);
+  bCoil.position.set(px0,0,-6.95);bCoil.rotation.z=pAng;
+  for(const [lx,ly] of [[-12.0,0],[12.0,-17],[12.0,17]]){
+    const sx=px0+lx*Math.cos(pAng)-ly*Math.sin(pAng);
+    const sy=lx*Math.sin(pAng)+ly*Math.cos(pAng);
+    screw(sx,sy,-6.92,.72,chrome);
   }
   for(let s=1;s<=6;s++){
-    const y=string(s,324),x=324;
-    line(vec(x-8.1,y,-2.59),vec(x+10.25,y,-2.59),1.08,nickel);
-    for(const t of [-1,1]){
-      line(vec(x,y+t*.61,-2.28),vec(x,y+t*4.94,-2.28),4.27,chromeGold);
-    }
-    line(vec(x,y-.63,-2.28),vec(x,y+.63,-2.28),3.82,brass);
-    line(vec(x+7.71,y,-2.36),vec(x+9.3,y,-2.36),2.55,brass);
-    line(vec(x+9.5,y-1.38,-2.36),vec(x+9.5,y+1.38,-2.36),.39,well);
+    const ys=string(s,px0),xs=px0-ys*Math.sin(pAng);
+    cap(xs,ys,-1.28,2.25,.25,well);
+    cap(xs,ys,-1.08,2.0,.62,steel,24,1.92);
   }
-  const tail=new T.Shape();
-  tail.moveTo(461,38);tail.lineTo(461,-38);
-  tail.quadraticCurveTo(461,-47,450,-47);
-  tail.bezierCurveTo(411,-47,374,-41,374,0);
-  tail.bezierCurveTo(374,41,411,47,450,47);
-  tail.quadraticCurveTo(461,47,461,38);tail.closePath();
-  plate(tail,-9.39,1.37,.65,brass);
-  for(const [x,y] of [[452,-39],[452,39],[423,41],[423,-41],[389,19],[389,-19],[429,0],[429,24],[429,-24]])screw(x,y,-7.19,1.3,chromeGold);
-  plate(rounded(444,0,12,69,4),-7.45,.86,.34,chassis);
-  line(vec(445,-33,-4.75),vec(445,33,-4.75),4.24,chromeGold);
-  cap(408,-22,-5.82,5.16,4.82,chromeGold);
-  cap(408,-22,-3.25,3.15,.17,well);
-  cap(400,0,-6.71,6.04,1.6,brass);
-  cap(400,0,-5.72,2.38,.95,well,6);
-  box(413,24.4,-6.8,15.6,3.6,.66,well);
-  cap(411,24.4,-5.2,3.15,3.2,chromeGold);
+  // 3 compensated warm brass barrel saddles (paired strings 1-2, 3-4, 5-6).
+  for(const [a,b] of [[1,2],[3,4],[5,6]]){
+    const ya=string(a,324),yb=string(b,324),ym=(ya+yb)/2;
+    const len=Math.abs(yb-ya)+8.2;
+    line(vec(324,ym-len/2,-1.65),vec(324,ym+len/2,-1.65),3.75,teleBrass);
+    // Intonation screw running through rear ashtray lip + spring sleeve.
+    line(vec(324,ym,-2.2),vec(348.2,ym,-2.2),1.05,nickel);
+    line(vec(328.5,ym,-2.2),vec(344.2,ym,-2.2),1.72,chrome);
+    cap(348.4,ym,-2.2,2.25,1.2,chrome,18).rotation.z=Math.PI/2;
+    // Height grub screws on each end of the brass barrel.
+    for(const t of [-1,1])cap(324,ym+t*(len/2-2.1),1.9,.95,1.2,darkSteel,12);
+  }
+  // String-through-body paths from saddles into bridge eyelets.
   for(let s=1;s<=6;s++){
     const y=string(s,324);
-    cap(441,y,-1.81,1.31,.72,darkSteel);
-    line(vec(324,y,2.10),vec(442,y,-1.3),.104+s*.073,s>3?nickel:chrome);
-    ball(442,y,-1.13,1.08,1.16,.9,brass);
+    cap(334.5,y,-6.95,1.35,.55,well,16);
+    line(vec(324,y,2.10),vec(334.5,y,-6.85),.11+s*.072,s>3?nickel:chrome);
   }
-  // Back neck plate, screws and strap buttons.
-  plate(rounded(152,0,64,50,5),-54.56,1.6,.62,brass);
-  for(const x of [129,175])for(const y of [-18,18]){
-    cap(x,y,-55.26,4,.75,chromeGold);
-    box(x,y,-55.76,4.6,.84,.28,well);
+  // Sleek pill-shaped chrome Telecaster control plate hugging the pickguard lower edge.
+  const ctrlX=334,ctrlY=-101,ctrlA=-.16;
+  const cPt=(lx,ly)=>[ctrlX+lx*Math.cos(ctrlA)-ly*Math.sin(ctrlA),ctrlY+lx*Math.sin(ctrlA)+ly*Math.cos(ctrlA)];
+  const ctrlPlate=plate(rounded(0,0,152,31.5,15.75),-9.25,1.65,.48,chrome);
+  ctrlPlate.position.set(ctrlX,ctrlY,-9.25);ctrlPlate.rotation.z=ctrlA;
+  for(const lx of [-66,66]){
+    const [sx,sy]=cPt(lx,0);
+    screw(sx,sy,-7.02,.85,chrome);
   }
-  for(const [x,y,dir] of [[49,114,-1],[510,0,1]]){
-    line(vec(x-7*dir,y,-31),vec(x+3*dir,y,-31),3.83,brass);
-    line(vec(x+2*dir,y,-31),vec(x+5*dir,y,-31),6.29,chromeGold);
+  // 3-way blade switch with black Tele top-hat tip.
+  const [swx,swy]=cPt(-43,0);
+  const swSlot=box(swx,swy,-6.95,22,2.7,1.2,well);swSlot.rotation.z=ctrlA;
+  for(const dl of [-13.5,13.5]){
+    const [sx,sy]=cPt(-43+dl,0);
+    screw(sx,sy,-7.0,.68,chrome);
   }
-  // One-sided tuners with individual posts and string winds. The plain headstock carries no factory decal.
+  switchStick.position.set(swx,swy,-6.4);
+  switchStick.rotation.z=ctrlA;
+  switchStick.add(box(0,0,5.5,1.6,4.2,11.5,chrome));
+  switchStick.add(cap(0,0,11.8,3.6,7.6,black,24,4.2));
+  switchStick.add(cap(0,0,15.8,4.2,1.2,black,24,3.7));
+  // 2 flat-top knurled chrome Tele knobs (Volume & Tone).
+  for(const lx of [2,43]){
+    const [kx,ky]=cPt(lx,0);
+    cap(kx,ky,-6.65,9.6,.75,well);
+    cap(kx,ky,1.1,9.15,14.8,chrome,48);
+    torus(kx,ky,8.25,8.35,.82,chrome);
+    cap(kx,ky,8.65,8.4,1.0,chrome,48,8.05);
+    const knurl=new T.CylinderGeometry(9.32,9.32,10.6,96,1,true);
+    const pk=knurl.attributes.position;
+    for(let i=0;i<pk.count;i++)if(i%97%2)pk.setXYZ(i,pk.getX(i)*.958,pk.getY(i),pk.getZ(i)*.958);
+    knurl.computeVertexNormals();mesh(knurl,nickel,kx,ky,1.15).rotation.x=Math.PI/2;
+  }
+  // Back chrome 4-bolt neck plate, 6 string-through-body ferrules, side output jack and chrome strap buttons.
+  plate(rounded(154,0,62,49,4.5),-54.45,1.5,.55,chrome);
+  for(const x of [132,176])for(const y of [-17.5,17.5]){
+    cap(x,y,-55.1,3.7,.7,chrome);
+    box(x,y,-55.55,4.2,.78,.26,well);
+  }
+  for(let s=1;s<=6;s++){
+    const y=string(s,324);
+    cap(334.5,y,-53.2,3.4,1.0,chrome,20);
+    cap(334.5,y,-53.6,1.8,.5,well,14);
+  }
+  // Side-mounted chrome output jack cup on lower treble rim.
+  const jx=438,jy=-148,ja=-1.02;
+  line(vec(jx,jy,-31),vec(jx+6*Math.cos(ja),jy+6*Math.sin(ja),-31),6.5,chrome);
+  line(vec(jx+5*Math.cos(ja),jy+5*Math.sin(ja),-31),vec(jx+7.5*Math.cos(ja),jy+7.5*Math.sin(ja),-31),3.2,well);
+  for(const [x,y,dx,dy] of [[105,112,-1,.32],[500,0,1,0]]){
+    const m=Math.hypot(dx,dy),ux=dx/m,uy=dy/m;
+    line(vec(x-6*ux,y-6*uy,-31),vec(x+3*ux,y+3*uy,-31),3.7,nickel);
+    line(vec(x+2*ux,y+2*uy,-31),vec(x+5.2*ux,y+5.2*uy,-31),6.1,chrome);
+  }
+  // Classic slender amber maple Telecaster headstock (nearly horizontal inline tuners, sleek small rounded nose, no decal).
   const head=new T.Shape();
-  head.moveTo(-326,20.96);
-  head.bezierCurveTo(-340,20.96,-344,29.8,-358,30.15);
-  head.lineTo(-488,49.34);
-  head.bezierCurveTo(-526,55,-538,27,-521,6);
-  head.bezierCurveTo(-508,-6,-488,2,-476,3);
-  head.bezierCurveTo(-437,7,-412,-13,-380,-19.65);
-  head.bezierCurveTo(-354,-25,-342,-20.4,-326,-21);
+  head.moveTo(-326,20.9);
+  head.bezierCurveTo(-338,21,-344,25.5,-357,26.2);
+  head.lineTo(-476,31.2);
+  head.bezierCurveTo(-497,32,-510,21,-508,7);
+  head.bezierCurveTo(-506,-4,-495,-9,-484,-6);
+  head.bezierCurveTo(-458,0,-428,-13,-394,-20);
+  head.bezierCurveTo(-362,-26,-341,-21,-326,-21);
   head.closePath();
-  mapPlate(plate(head,-20,12.2,1.6,woodcoat,neckmat),-536,-325,-26,59);
+  mapPlate(plate(head,-19.8,12.2,1.5,mapleHeadMat,mapleHeadMat),-512,-324,-28,36);
+  // Dark walnut truss-rod plug behind the nut.
+  cap(-334,0,-6.05,4.2,.55,metal(0x3a1d0d,.04,.46),20);
   for(let i=0;i<6;i++){
-    const x=-361-i*25.4,y=20.45+i*3.62;
+    const x=-358-i*24.2,y=18.2+i*.92;
     const n=6-i;
-    cap(x,y,-5.7,5.94,1.56,brass);torus(x,y,-4.97,4.88,.74,chromeGold);
-    cap(x,y,-1.3,3.25,8.7,chromeGold);
-    cap(x,y,2.91,3.67,1.41,brass);
-    box(x,y,3.72,5,.84,.18,well).rotation.z=.132*(i+2);
-    cap(x,y,-24.21,7.4,6.34,chromeGold);
-    box(x,y,-25,15.74,12.12,5.43,brass);
-    line(vec(x,y,-24.3),vec(x,y+20.3,-24.3),1.96,chromeGold);
-    ball(x,y+22.36,-24.3,9.05,5.68,3.04,chromeGold);
-    line(vec(nut,string(n,nut),2.1),vec(x,y-3.12,-2.55),.57-i*.077,nickel);
-    for(let j=0;j<3;j++)torus(x,y,-2.7+j*(1.04-i*.12),3.4,.51-i*.058,nickel);
+    cap(x,y,-5.6,5.5,1.5,chrome);torus(x,y,-4.88,4.55,.7,chrome);
+    cap(x,y,-1.25,3.1,8.6,chrome);
+    cap(x,y,2.85,3.45,1.3,chrome);
+    box(x,y,3.62,4.8,.8,.18,well).rotation.z=.132*(i+2);
+    // Vintage stamped rectangular nickel tuner housing + oval button on the back.
+    box(x,y,-24.6,15.5,11.6,5.2,nickel);
+    cap(x,y,-24.0,6.4,5.8,chrome);
+    line(vec(x,y,-24.2),vec(x,y+19.5,-24.2),1.9,chrome);
+    ball(x,y+21.6,-24.2,8.6,5.4,2.9,chrome);
+    line(vec(nut,string(n,nut),2.1),vec(x,y-3.0,-2.55),.57-i*.077,nickel);
+    for(let j=0;j<3;j++)torus(x,y,-2.7+j*(1.04-i*.12),3.25,.50-i*.058,nickel);
   }
-  cap(-385,-6.2,-3.44,2.4,5.42,brass);
-  box(-385,-6.16,.08,4.17,12.11,1.4,brass).rotation.z=.14;
-  screw(-385,-6.15,.99,.92);
+  // Chrome butterfly string tree centered right across the B and high E strings.
+  const stX=-412,stY=4.2;
+  cap(stX,stY,-3.4,2.2,5.3,chrome);
+  box(stX,stY,.08,4.0,11.2,1.3,chrome).rotation.z=.18;
+  screw(stX,stY,.95,.85,chrome);
   }
 
   // The instrument coordinates are reflected once. Both hand meshes and poses
@@ -728,7 +827,7 @@ function makeStage(mount, overlay) {
       obj.pt.set(at(k),at(k+1),at(k+2)+7);
       let [f,s,l]=pose[i];obj.down=l<.94;
       if(gesture&&gesture.ev.d===i+1){
-        f=gesture.f;s=gesture.ev.s+(gesture.vib?.158*gesture.c/20:0);
+        f=gesture.f;s=gesture.ev.s+bendShift(gesture);
       }
       obj.ring.position.set(-slot(f),string(s,slot(f)),3.05);
       obj.ring.visible=obj.down&&labels;
@@ -778,7 +877,7 @@ function makeStage(mount, overlay) {
       const moving=gesture&&gesture.ev.s===i+1;
       const activeFret=events.findLast(ev=>ev.s===i+1&&ev.t<=t&&t<=ev.end&&!ev.muted);
       const x1=moving?-wire(gesture.f):activeFret?-wire(activeFret.f):hit?-wire(hit.f):324,y=at(offset),z=at(offset+1);
-      const deflect=moving&&gesture.vib?.158*gesture.c/20*(6.96+(324-x1)*3.44/648):0;
+      const deflect=moving?bendShift(gesture)*(6.96+(324-x1)*3.44/648):0;
       const A=st.attr.array,base=st.base;
       for(let j=0;j<A.length;j+=3){
         const x=base[j],r=clamp((x+324)/(x1+324),0,1);
@@ -912,16 +1011,16 @@ function scoreAt(t){
   $('cursor').style.left=(x-offset)+'px';
   const gesture=motionAt(t),ev=selected||gesture?.ev||currentEvent(t);
   events.forEach((e,i)=>{
-    const lit=gesture&&!gesture.vib&&!selected ? (e.s===ev.s&&e.t<=t&&t<e.end) : Math.abs(e.t-ev.t)<.005 && t<e.end+.04;
+    const lit=gesture?.slide&&!selected ? (e.s===ev.s&&e.t<=t&&t<e.end) : Math.abs(e.t-ev.t)<.005 && t<e.end+.04;
     const name='note'+(e.uncertain?' guess':'')+(lit?' lit':t>=e.t&&t<e.end?' sustain':'');
     if(notes[i].className!==name)notes[i].className=name;
   });
   bars.forEach(({btn},i)=>btn.classList.toggle('on',i===seg));
   const chord=selected?[selected]:events.filter(e=>Math.abs(ev.t-e.t)<.004);
-  const note=ev.muted?'Mute':gesture&&!gesture.vib&&!selected?'To '+pitchName(ev.pitch):chord.map(e=>pitchName(e.pitch)).join(' · ');
-  const detail=gesture&&!gesture.vib&&!selected?'S'+ev.s+' · '+digits[ev.d]:ev.muted?'Release pressure · '+chord.map(e=>'S'+e.s).join(' → '):chord.length>1?chord.map(e=>'S'+e.s+' F'+e.f).join('  ·  '):'S'+ev.s+'  F'+ev.f+' · '+digits[ev.d];
+  const note=ev.muted?'Mute':gesture?.slide&&!selected?'To '+pitchName(ev.pitch):chord.map(e=>pitchName(e.pitch)).join(' · ');
+  const detail=gesture?.slide&&!selected?'S'+ev.s+' · '+digits[ev.d]:ev.muted?'Release pressure · '+chord.map(e=>'S'+e.s).join(' → '):chord.length>1?chord.map(e=>'S'+e.s+' F'+e.f).join('  ·  '):'S'+ev.s+'  F'+ev.f+' · '+digits[ev.d];
   const dwell=ev.slide&&!gesture&&t>=ev.t&&t<ev.end&&ev.end-t>.001&&gestures.some(next=>next.s===ev.s&&next.slide&&next.t===ev.end&&next.slide[0][0]-ev.t>.09);
-  const moveText=dwell?'Hold here':gesture?(gesture.vib?'Vibrato '+(gesture.c>0?'+':'')+Math.round(gesture.c)+' cents':(ev.slide?.[0][1]||gesture.ev.slide[0][1])+' → '+gesture.ev.f+' · '+(gesture.ev.f<gesture.ev.slide[0][1]?'Slide down':'Slide up')):'';
+  const moveText=dwell?'Hold here':gesture?(gesture.bent?'Bend '+bendLabel(gesture.ev.bendAmount)+' · +'+Math.round(gesture.b)+' cents':gesture.vib?'Vibrato '+(gesture.c>0?'+':'')+Math.round(gesture.c)+' cents':(ev.slide?.[0][1]||gesture.ev.slide[0][1])+' → '+gesture.ev.f+' · '+(gesture.ev.f<gesture.ev.slide[0][1]?'Slide down':'Slide up')):'';
   const html='<b>'+note+'</b><span>'+detail+'</span>'+(ev.tech&&chord.length===1?'<span class="muted">'+(moveText||ev.tech)+'</span>':'')+(chord.some(e=>e.uncertain)?'<span class="tag">Est.</span>':'');
   if($('readout').innerHTML!==html){$('readout').innerHTML=html;$('readout').title=chord.map(pitchLine).join('\n')}
   if($('guide').textContent!==segments[seg].guide)$('guide').textContent=segments[seg].guide;
@@ -979,12 +1078,15 @@ function makeMidi(){
       };
       let changed=false;
       for(const e of group){
-        for(const curve of [e.slide,e.vibrato])if(curve){
+        if(e.bend?.[0][1])bend(first.release??first.t,e.bend[0][1]/100);
+        for(const curve of [e.slide,e.bend||e.vibrato])if(curve){
           changed=true;
           const start=curve[0][0],stop=curve.at(-1)[0],n=Math.ceil((stop-start)*180);
           for(let i=0;i<=n;i++){
             const t=start+(stop-start)*i/n,v=valueAt(curve,t);
-            bend(t,curve===e.slide?v-first.f:e.pitch-root+v/100);
+            // A bend carries the vibrato on its peak in the same wheel value.
+            const vib=curve===e.bend&&e.vibrato&&t>=e.vibrato[0][0]&&t<=e.vibrato.at(-1)[0]?valueAt(e.vibrato,t):0;
+            bend(t,curve===e.slide?v-first.f:e.pitch-root+(v+vib)/100);
           }
         }
       }
@@ -997,7 +1099,8 @@ function makeMidi(){
   let past=0;
   for(let [t,...m] of list){track.push(...vlq(t-past),...m);past=t}
   track.push(...vlq(Math.round(beats(duration)*500)-past),255,47,0);
-  return new Uint8Array([...asText('MThd'),0,0,0,6,0,0,0,1,1,244,...asText('MTrk'),0,0,track.length>>8,track.length&255,...track]);
+  const size=track.length;
+  return new Uint8Array([...asText('MThd'),0,0,0,6,0,0,0,1,1,244,...asText('MTrk'),size>>>24,(size>>16)&255,(size>>8)&255,size&255,...track]);
 }
 $('save').onclick=()=>{
   const a=document.createElement('a');
@@ -1120,7 +1223,7 @@ function updateClock(t){
     [...w.estimated,...w.unresolved].some(k=>['rightHand','motion','pluck'].includes(k)));
   document.querySelector('.pickIcon').style.visibility=right.pluck&&right.pluck!=='pick'?'hidden':'';
   $('pluck').textContent=label?(estimated?'≈ ':'')+label+(right.motion==='pinch'?'':' · S'+right.s):(current?(current.stroke>0?'Up':'Down')+' · S'+(current.s||ev.s):stroke);
-  if(gesture){$('pluck').textContent=gesture.vib?'Vibrato':'Slide';$('deflect').textContent='—';return}
+  if(gesture){$('pluck').textContent=gesture.bent?'Bend '+bendLabel(gesture.ev.bendAmount):gesture.vib?'Vibrato':'Slide';$('deflect').textContent='—';return}
   const def=current?.contact?.[3];
   $('deflect').textContent=def!=null?def.toFixed(2)+' mm':'—';
 }

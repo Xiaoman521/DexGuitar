@@ -162,6 +162,7 @@
           <label id="unitsLabel" hidden><span>Sections to process</span>
             <select id="sectionCount"></select>
           </label>
+          <span id="betaLengthHint">During beta, we recommend trying under 30s.</span>
         </div>
         <p id="rangeHelp"></p>
         <div class="trackRow">
@@ -527,6 +528,8 @@
     <label>Motion<select name="motion"><option value="">Auto</option><option value="single">Single note</option><option value="pinch">Pinch</option><option value="roll">Roll</option><option value="strum">Strum</option></select></label>
     <label class="check"><input type="checkbox" name="thumbPick"> Thumb pick</label>
     <label>Slide to fret<input name="slide_to" type="number" min="1" max="22" placeholder="Optional"></label>
+    <label>Bend<select name="bend"><option value="">None</option><option value="0.5">¼</option><option value="1">½</option><option value="1.5">¾</option><option value="2">Full</option><option value="2.5">1¼</option><option value="3">1½</option><option value="3.5">1¾</option><option value="4">2</option></select></label>
+    <label>Bend style<select name="bend_type"><option value="">Bend</option><option value="release">Bend and release</option><option value="prebend">Pre-bend</option><option value="prebend_release">Pre-bend and release</option></select></label>
     <label class="check"><input type="checkbox" name="vibrato"> Vibrato</label>
   </div>
   <p>Specify a string and fret or a MIDI note. Leave unknown positions blank.</p>

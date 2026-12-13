@@ -21,6 +21,7 @@
 #lessonRange input{width:84px}
 #lessonRange select{width:auto;max-width:100%;font-size:14px}
 #lessonChoices{margin-top:12px;gap:12px 22px}
+#betaLengthHint{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;line-height:1.4;color:var(--warn);background:#ffb09614;border:1px solid #ffb09638}
 #lessonRange #batchSummary{margin:12px 0 0;color:var(--lime)}
 #stopSections{display:block;margin:10px auto}
 #lessonRange button{white-space:nowrap}

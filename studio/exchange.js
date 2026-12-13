@@ -10,6 +10,7 @@ export const rightFields={
   rightHand:['pick','fingerstyle','hybrid'],pluck:['pick','p','i','m','a','c'],
   motion:['single','strum','pinch','roll'],thumbPick:[true]
 };
+export const bendTypes=['bend','release','prebend','prebend_release'];
 const time=x=>numeric(x,0,31);
 export const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9]{20}$/.test(id);
 export function keywords(raw){
@@ -54,6 +55,7 @@ export function suggestedTags(lesson){
   const events=lesson.events;
   if(events.some((e,i)=>i&&e.onset===events[i-1].onset))add('和弦','Chords');
   if(events.some(e=>e.slide_to||e.technique==='slide'))add('滑音','Slide');
+  if(events.some(e=>e.bend))add('推弦','Bend');
   if(events.some(e=>e.vibrato))add('揉弦','Vibrato');
   if(events.some(e=>['hammer','pull'].includes(e.technique)))add('击勾弦','Legato');
   if(events.some(e=>e.technique==='mute'))add('闷音','Mute');
@@ -79,7 +81,7 @@ export function checkPerformance(data){
     if('removed' in r){
       ensure(Array.isArray(r.removed)&&r.removed.length<=720);
       for(const item of r.removed)ensure(Array.isArray(item)&&item.length===2&&time(item[0])&&
-        ['finger','slide','vibrato','technique'].includes(item[1]));
+        ['finger','slide','vibrato','technique','bend'].includes(item[1]));
     }
     if('missed' in r){
       ensure(Array.isArray(r.missed)&&r.missed.length<=partNotes);
@@ -92,7 +94,7 @@ export function checkPerformance(data){
         if('handCue' in row)ensure(['pick_edge','free_fingers','pick_and_fingers','thumb_pick','unclear'].includes(row.handCue));
         ensure(time(row.start)&&time(row.end)&&row.end>row.start&&['both','pick','fret','neither','unknown'].includes(row.visibility));
         for(const key of ['estimated','unresolved','corrected'])ensure(Array.isArray(row[key])&&row[key].length<=14&&row[key].every(
-          x=>['pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing','rightHand','pluck','motion'].includes(x)));
+          x=>['pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing','rightHand','pluck','motion','bend'].includes(x)));
       }
     }
     ensure(Array.isArray(r.markers)&&r.markers.length<=500&&Array.isArray(r.wave)&&r.wave.length===420&&
@@ -120,7 +122,7 @@ export function checkPerformance(data){
   ensure(typeof s.fx.off==='boolean'&&Array.isArray(s.fx.params)&&s.fx.params.length===5&&s.fx.params.every(p=>numeric(p,0,100)));
   let last=-1;
   for(const [i,e] of l.events.entries()){
-    obj(e,['string','fret','finger','midi','end','technique','time','onset','stroke','vibrato','slide_to','slide_start','slide_end',...Object.keys(rightFields)]);
+    obj(e,['string','fret','finger','midi','end','technique','time','onset','stroke','vibrato','slide_to','slide_start','slide_end','bend','bend_type',...Object.keys(rightFields)]);
     ensure(integer(e.string,1,6)&&integer(e.fret,0,22)&&integer(e.finger,0,4)&&integer(e.midi,40,86));
     ensure(time(e.onset)&&e.onset>=last&&numeric(e.time,e.onset,l.duration)&&numeric(e.end,e.time,l.duration));
     last=e.onset;
@@ -128,7 +130,18 @@ export function checkPerformance(data){
     if('slide_to' in e||'slide_start' in e||'slide_end' in e)
       ensure(integer(e.slide_to,0,22)&&time(e.slide_start)&&time(e.slide_end)&&e.slide_end>e.slide_start);
     const x=s.events[i];
-    obj(x,['s','f','pitch','start','end','slide','vibrato','muted','pick','stroke','deflection','glide','pluck']);
+    obj(x,['s','f','pitch','start','end','slide','vibrato','muted','pick','stroke','deflection','glide','pluck','bend']);
+    // Bends are in half steps on a fretted note. The sound keeps the cents curve.
+    ensure(('bend' in e)===('bend_type' in e)&&('bend' in e)===('bend' in x));
+    if('bend' in e){
+      ensure(Number.isInteger(e.bend*2)&&numeric(e.bend,.5,4)&&bendTypes.includes(e.bend_type)&&e.fret>0&&['pick','hammer','pull'].includes(e.technique));
+      ensure(Array.isArray(x.bend)&&integer(x.bend.length,2,16));
+      let prior=-1;
+      for(const point of x.bend){
+        ensure(Array.isArray(point)&&point.length===2&&time(point[0])&&point[0]>=prior&&numeric(point[1],0,400));
+        prior=point[0];
+      }
+    }
     if(Object.keys(rightFields).some(k=>k in e)){
       for(const [k,v] of Object.entries(rightFields))if(k!=='thumbPick'||k in e)ensure(v.includes(e[k]));
       ensure(e.stroke&&['pick','mute'].includes(e.technique)&&x.pick===(e.pluck==='pick'));
@@ -169,7 +182,7 @@ export function publicPerformance(data,title){
 export function musicSummary(lesson){
   const facts={bpm:lesson.bpm,tone:lesson.tone,duration:lesson.duration,
     techniques:[...new Set(lesson.events.map(e=>e.technique))],
-    vibrato:lesson.events.some(e=>e.vibrato),slide:lesson.events.some(e=>e.slide_to),
+    vibrato:lesson.events.some(e=>e.vibrato),slide:lesson.events.some(e=>e.slide_to),bend:lesson.events.some(e=>e.bend),
     chord:lesson.events.some((e,i)=>i&&e.onset===lesson.events[i-1].onset),
     frets:[Math.min(...lesson.events.map(n=>n.fret)),Math.max(...lesson.events.map(n=>n.fret))]};
   return JSON.stringify(facts);
@@ -180,6 +193,7 @@ export function instruction(summary='',zh=false){
   if(!summary)return zh?'请用DexGuitar，给我这段视频的教程':'Please use DexGuitar to make a lesson from this video.';
   const facts=JSON.parse(summary);
   const techniques=[...facts.techniques];
+  if(facts.bend)techniques.push('bend');
   if(facts.vibrato)techniques.push('vibrato');
   if(facts.slide)techniques.push('slide');
   if(facts.chord)techniques.push('chords');
