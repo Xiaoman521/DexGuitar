@@ -17,7 +17,7 @@ Agent instructions (setup & usage):
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
 
-**[打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community) · [设计理念](#设计理念) · [试弹示例](#先试试这六秒) · [下载应用](https://dexguitar-b75da6e13d.web.app/download/?lang=zh) · [使用文档](#开发与文档) · [English](README.en.md)**
+**[打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community) · [设计理念](#设计理念) · [试弹示例](#先试试这六秒) · [下载应用](https://dexguitar-b75da6e13d.web.app/download/?lang=zh) · [使用文档](#开发与文档) · [交流群](#交流群) · [English](README.en.md)**
 
 </div>
 
@@ -162,5 +162,13 @@ python3 "$client" --deliver out/example.dglesson --html out/example.html --langu
 运行 `./Studio.command` 启动本机练习室。用 `desktop/macos/build.sh` 打包 Mac 版还需要 Xcode 命令行工具和 uv。更多实现与测试请看[开发指南](README.en.md#development)。
 
 </details>
+
+## 交流群
+
+本项目仍在快速迭代中，欢迎加入交流群提意见、反馈使用体验，也欢迎各位琴友一起交流练习！
+
+| 微信交流群 · DexGuitar 交流群 |
+| :---: |
+| <a href="docs/community-wechat.jpg"><img src="docs/community-wechat.jpg" alt="DexGuitar 微信交流群" width="240" /></a> |
 
 DexGuitar 采用 [AGPL-3.0-only](LICENSE)。模型与依赖保留各自的[第三方许可](THIRD_PARTY.md)。你的演奏和乐谱仍归你所有。

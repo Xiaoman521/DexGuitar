@@ -17,4 +17,4 @@ Agent instructions (setup & usage):
 
 安装完成后，打开[网页练习室](https://dexguitar-b75da6e13d.web.app/)注册并登录。选择视频和范围，点击「在 Codex 中继续」，在本机 Codex 发送网页准备的请求。保留页面查看进度并保存课程。导出的 HTML 可离线练习。
 
-[试弹 Driftwood](README.md#先试试这六秒) · [安装与手动导入](README.md#选一种练习方式) · [开发与文档](README.md#开发与文档)
+[试弹 Driftwood](README.md#先试试这六秒) · [安装与手动导入](README.md#选一种练习方式) · [开发与文档](README.md#开发与文档) · [交流群](README.md#交流群)

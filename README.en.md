@@ -17,7 +17,7 @@ Agent instructions (setup & usage):
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
 
-**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Community](https://dexguitar-b75da6e13d.web.app/#community) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://dexguitar-b75da6e13d.web.app/download/?lang=en) · [Docs](#development) · [简体中文](README.md)**
+**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Community](https://dexguitar-b75da6e13d.web.app/#community) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://dexguitar-b75da6e13d.web.app/download/?lang=en) · [Docs](#development) · [WeChat Group](#community-group) · [简体中文](README.md)**
 
 </div>
 
@@ -195,5 +195,13 @@ The front-page animation uses the checked-in `studio/poses.json`. To change its 
 See [deployment and account setup](docs/hosting.md), [the core service](core/README.md) and [the score specification](skills/dexguitar/references/input.md). Test account isolation with `node tests/firestore.mjs` while the local Firebase emulators are running.
 
 </details>
+
+## Community Group
+
+DexGuitar is evolving quickly. Scan the QR code below to join our WeChat group for feedback, feature ideas, and guitar practice discussions.
+
+| WeChat Group · DexGuitar 交流群 |
+| :---: |
+| <a href="docs/community-wechat.jpg"><img src="docs/community-wechat.jpg" alt="DexGuitar WeChat Group" width="240" /></a> |
 
 DexGuitar is licensed under [AGPL-3.0-only](LICENSE). Models and dependencies retain their [third-party licenses](THIRD_PARTY.md). You keep the rights to your performances and scores.
