@@ -1,3 +1,4 @@
+import {filename,parts,loadModel,verified} from '../studio/separation-model.js';
 import {studyInfo} from '../studio/catalog.js';
 import {stageTemplate} from './performance.mjs';
 import {createHash} from 'node:crypto';
@@ -13,9 +14,34 @@ await mkdir('dist/'+runtime,{recursive:true});
 await mkdir('dist/player',{recursive:true});
 await mkdir('dist/download',{recursive:true});
 await mkdir('dist/separation',{recursive:true});
-const separatorFiles=['demucs_onnx_simd.js','demucs_onnx_simd.wasm','LICENSE'];
-for(const file of separatorFiles)await copyFile('node_modules/demucs-wasm/'+file,'dist/separation/'+file);
+const ortVersion=JSON.parse(await readFile('node_modules/onnxruntime-web/package.json','utf8')).version;
+const separatorRuntime='audio-'+ortVersion;
+await mkdir('dist/runtime/'+separatorRuntime,{recursive:true});
+for(const file of ['ort.webgpu.min.js','ort-wasm-simd-threaded.asyncify.mjs','ort-wasm-simd-threaded.asyncify.wasm'])
+  await copyFile('node_modules/onnxruntime-web/dist/'+file,'dist/runtime/'+separatorRuntime+'/'+file);
+await copyFile('tools/licenses/audio.txt','dist/separation/LICENSE');
+// Keep weights separate from the source distribution. Cache the pinned public
+// artifact for repeat builds and verify it before adding it to the site.
+const graph='.state/'+filename;
+let weights,downloaded=false;
+try{weights=await readFile(graph)}
+catch(e){
+  if(e.code!=='ENOENT')throw e;
+  weights=new Uint8Array(await loadModel('https://dexguitar-b75da6e13d.web.app/',AbortSignal.timeout(180000)));
+  downloaded=true;
+}
+if(!await verified(weights))throw Error('Invalid backing model');
+if(downloaded){
+  await mkdir('.state',{recursive:true});
+  await writeFile(graph,weights);
+}
+for(const part of parts){
+  const bytes=weights.subarray(part.offset,part.offset+part.length);
+  if(!await verified(bytes,part))throw Error('Backing model chunk mismatch');
+  await writeFile('dist/'+part.path,bytes);
+}
 await build({entryPoints:['studio/backing-worker.js'],bundle:true,minify:true,target:'es2022',
+    define:{__SEPARATION_RUNTIME__:JSON.stringify(separatorRuntime)},
     format:'iife',outfile:'dist/separation/backing-worker.js'});
 const {version}=JSON.parse(await readFile('package.json','utf8'));
 const downloads=await readFile('studio/download.html','utf8');
@@ -54,7 +80,7 @@ await build({entryPoints:['studio/audio-worker.js'],bundle:true,minify:true,targ
 // The HTML and its workers must load the same generation of player and score code.
 const hash=createHash('sha256');
 hash.update(studyHash.digest());
-for(const file of [...separatorFiles,'backing-worker.js'])hash.update(await readFile('dist/separation/'+file));
+hash.update(await readFile('dist/separation/backing-worker.js'));
 for(const file of ['mark.svg','pick.svg','harmonics.svg','style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
                    'python/planner.py','python/lesson.py','player/player.html','player/performance.html','player/three.js','hand.json'])
   hash.update(await readFile('dist/'+file));

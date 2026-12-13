@@ -6,16 +6,16 @@ const pressed=(button,value)=>button.setAttribute('aria-pressed',String(value));
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 
 export function backingPlayer($,video){
-  const track=$('backingAudio'),seek=$('bandSeek'),tempo=$('bandTempo'),offset=$('bandOffset');
+  const track=$('backingAudio'),guitar=new Audio(),seek=$('bandSeek'),tempo=$('bandTempo'),offset=$('bandOffset');
   const pulse=mediaPulse();
-  let master=track,url='',ctx,timer,loop=false,click=true,start=0,end=0,duration=0;
+  let master=track,url='',guitarUrl='',ctx,timer,loop=false,click=true,start=0,end=0,duration=0;
   let warning='',hint='',result=null,manual=false;
   function paint(){
     $('bandPlay').textContent=t(master.paused?'Play':'Pause');
     $('markA').textContent='A · '+start.toFixed(2);
     $('markB').textContent='B · '+end.toFixed(2);
     pressed($('bandLoop'),loop);pressed($('bandClick'),click);
-    pressed($('justBand'),master===track);pressed($('fullMix'),master===video);
+    pressed($('justBand'),master===track);pressed($('justGuitar'),master===guitar);pressed($('fullMix'),master===video);
     $('gridHint').textContent=[warning,hint].filter(Boolean).map(t).join(' ');
     seek.setAttribute('aria-label',t('Playback position'));
     $('bandRate').setAttribute('aria-label',t('Playback speed'));
@@ -26,19 +26,19 @@ export function backingPlayer($,video){
   }
   function pause(){
     clearInterval(timer);pulse.reset();
-    track.pause();video.pause();paint();
+    track.pause();guitar.pause();video.pause();paint();
   }
   function jump(dest){
     pulse.reset();
     master.currentTime=dest;
-    if(master===track&&!video.hidden)video.currentTime=dest;
+    if(master!==video&&!video.hidden)video.currentTime=dest;
     time();
   }
   function update(){
     if(master.paused)return;
     if(loop&&master.currentTime>=end){jump(start);return}
-    if(master===track&&!video.hidden&&!video.seeking){
-      if(Math.abs(video.currentTime-track.currentTime)>.065)video.currentTime=track.currentTime;
+    if(master!==video&&!video.hidden&&!video.seeking){
+      if(Math.abs(video.currentTime-master.currentTime)>.065)video.currentTime=master.currentTime;
       if(video.paused&&!video.ended)video.play().catch(()=>{});
     }
     pulse.sync(ctx,master,+tempo.value,+offset.value/1000,click?Number($('bandGain').value)/100:0,loop?end:duration);
@@ -55,7 +55,7 @@ export function backingPlayer($,video){
     if(!result)return;
     if(master.ended||master.currentTime>=duration-.01||(loop&&(master.currentTime<start||master.currentTime>=end)))jump(loop?start:0);
     sound();
-    if(master===track&&!video.hidden)video.play().catch(()=>{});
+    if(master!==video&&!video.hidden)video.play().catch(()=>{});
     master.play().catch(e=>{
       if(e.name==='AbortError')return;
       pause();hint='Audio unavailable. Try again.';paint();
@@ -65,10 +65,10 @@ export function backingPlayer($,video){
   function switchTo(next){
     if(next===master)return;
     const point=master.currentTime,resume=!master.paused;
-    pause();master=next;video.muted=master===track;
+    pause();master=next;video.muted=master!==video;
     jump(point);paint();if(resume)play();
   }
-  for(const media of [track,video]){
+  for(const media of [track,guitar,video]){
     media.addEventListener('ended',()=>{
       if(result&&master===media){
         if(loop){jump(start);play()}else{pause();time()}
@@ -79,13 +79,14 @@ export function backingPlayer($,video){
   }
   function rate(){
     pulse.reset();
-    for(const m of [video,track]){m.preservesPitch=true;m.playbackRate=parseFloat($('bandRate').value)}
+    for(const m of [video,track,guitar]){m.preservesPitch=true;m.playbackRate=parseFloat($('bandRate').value)}
   }
   function fullRange(){
     start=0;end=duration;loop=false;pulse.reset();paint();
   }
   $('bandPlay').onclick=()=>master.paused?play():pause();
   $('justBand').onclick=()=>switchTo(track);
+  $('justGuitar').onclick=()=>{if(result?.guitar)switchTo(guitar)};
   $('fullMix').onclick=()=>switchTo(video);
   $('bandRate').onchange=rate;
   seek.oninput=()=>{
@@ -126,12 +127,16 @@ export function backingPlayer($,video){
     track.removeAttribute('src');track.load();
     $('backingSave').removeAttribute('href');
     if(url)URL.revokeObjectURL(url);
+    if(guitarUrl)URL.revokeObjectURL(guitarUrl);
+    guitarUrl='';guitar.removeAttribute('src');guitar.load();$('justGuitar').hidden=true;
     url='';video.muted=false;video.controls=true;video.playbackRate=1;
     $('backingControls').hidden=true;
   }
   function load(data,seconds,audioOnly){
     pause();result=data;master=track;click=true;manual=false;
     track.src=$('backingSave').href=url=URL.createObjectURL(data.blob);
+    $('justGuitar').hidden=!data.guitar;
+    if(data.guitar)guitar.src=guitarUrl=URL.createObjectURL(data.guitar);
     duration=seconds;seek.max=duration;
     video.muted=true;video.controls=false;video.hidden=audioOnly;video.currentTime=0;
     warning=({quiet:'Very little accompaniment detected. A solo guitar may leave only the click.',
@@ -143,7 +148,7 @@ export function backingPlayer($,video){
   }
   // Keep audio and the listening preference local, separate from saved lesson data.
   function snapshot(){
-    return result&&{blob:result.blob,bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
+    return result&&{blob:result.blob,guitar:result.guitar,recording:master===guitar?'guitar':master===video?'mix':'backing',bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
       level:+$('bandGain').value/100,click,selected:master===track};
   }
   return {load,pause,reset,paint,snapshot,

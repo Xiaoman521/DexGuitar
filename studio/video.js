@@ -121,12 +121,12 @@ export function videoInput({submit,skill,separate,identify}){
     $('backing').hidden=!valid;
     $('backingStart').hidden=ready;
     $('backingStart').disabled=busy||!!task;
-    $('backingHint').textContent=t(web?'Video or audio · 5 min · 250 MiB · First use downloads a 39 MiB model.':
+    $('backingHint').textContent=t(web?'Video or audio · 5 min · 250 MiB · First use downloads a 44 MiB model.':
       'Video or audio · 5 min · 250 MiB · First use downloads a 105 MiB model.');
     const progress=percent!==null?t(phase)+' '+percent+'%':
       t(web?'Preparing the separation model in your browser…':'Separating guitar on this Mac… Keep Studio open.');
     $('backingStatus').textContent=error?t(error):task?progress:ready?'':t(web?
-      'Local processing · First use downloads a 39 MiB model.':'Local processing · First use downloads a 105 MiB model.');
+      'Local processing · First use downloads a 44 MiB model.':'Local processing · First use downloads a 105 MiB model.');
     $('backingStatus').classList.toggle('warning',!!error);
     go.hidden=$('movieHelp').hidden=$('guitarChoice').hidden=practiceOnly;
     choice.disabled=busy;

@@ -211,7 +211,7 @@ kbd{font:12px var(--mono);background:#2b3033;border:1px solid #3f4446;border-rad
 #beat{width:29px;justify-content:space-between}
 #beat i{display:block;width:5px;height:5px;border-radius:50%;background:#798483}
 #beat i.lit{background:var(--lime);box-shadow:0 0 4px #c3f97655}
-#audioMode button.on{color:var(--lime)}
+
 #about a{color:var(--lime)}
 #transport{gap:14px}
 #times{flex-direction:column;gap:1px;align-items:flex-start}
@@ -579,4 +579,48 @@ kbd{font:12px var(--mono);background:#2b3033;border:1px solid #3f4446;border-rad
   #reviewList{padding:0 15px 16px}#reviewDialog .dhead{padding:11px 10px 11px 15px}
   #reviewDialog h2{font-size:17px}#reviewList .practiceCue{grid-template-columns:1fr 12px;gap:4px 9px;padding:10px 12px}
   #reviewList .nextCue{grid-area:1/2/3/3}#reviewList .detailMoment{grid-template-columns:1fr;gap:2px}
+}
+
+/* The recording selector and synth switch are independent. */
+#audioMode{display:flex;align-items:center;gap:5px;flex:none}
+.trackMenu{position:relative;display:flex;align-items:center}
+.trackMenu::after{content:"";position:absolute;right:10px;width:5px;height:5px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+#recording,#synthMode{height:32px;background:#25292b;border:1px solid #404647;border-radius:8px;font:500 12px var(--font);color:#e5e9ea}
+#recording{appearance:none;-webkit-appearance:none;width:107px;padding:4px 21px 4px 9px}
+#recording:disabled{color:var(--soft);cursor:default}
+#synthMode{padding:4px 9px;gap:6px}
+#synthMode[aria-pressed=true]{color:var(--lime);border-color:#677e50;background:#283324}
+#synthMode .switchDot{display:inline-block;width:19px;height:11px;border-radius:12px;background:#596063;position:relative}
+#synthMode .switchDot::before{content:"";position:absolute;left:2px;top:2px;height:7px;width:7px;border-radius:50%;background:#f9fbfd}
+#synthMode[aria-pressed=true] .switchDot{background:var(--lime)}
+#synthMode[aria-pressed=true] .switchDot::before{left:10px;background:#16200e}
+@media(max-width:660px){
+  #audioMode{gap:3px}
+  #recording,#synthMode{font-size:11px;height:30px}
+  #recording{width:90px;padding-inline:6px 16px}
+  #synthMode{padding-inline:6px;gap:4px}
+  .trackMenu::after{right:7px}
+}
+@media(max-width:470px){
+  #transport .right{flex-wrap:wrap;row-gap:5px;min-width:0}
+  #audioMode{margin-right:2px}
+  #recording{width:83px;padding-inline:4px 13px}
+  #synthMode{padding-inline:4px}
+  #synthMode .switchDot{width:8px;height:8px}
+  #synthMode .switchDot::before{display:none}
+}
+@media(max-width:415px){
+  #transport .right{display:contents}
+  #transport,.portrait #transport{display:grid;grid-template-columns:auto 1fr auto auto;grid-auto-rows:auto;gap:5px}
+  #transport #audioMode{grid-area:2/2/3/5;justify-self:end}
+  #transport #tempo{grid-area:3/1/4/3;justify-self:start}
+  #transport #repeat{grid-area:3/3}
+  #transport #sound{display:inline-flex;grid-area:3/4}
+  #transport #step{position:static;grid-area:1/4;display:flex}
+  #transport #scrub{grid-area:1/2/2/4;margin-right:0}
+  #tempo:after{display:none}
+  #tempo label{font-size:10px}
+  #recording{width:97px}
+  #synthMode .switchDot{width:19px;height:11px}
+  #synthMode .switchDot::before{display:block}
 }

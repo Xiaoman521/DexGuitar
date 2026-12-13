@@ -117,3 +117,18 @@ test('backing follows the selected frames and keeps the original beat phase and 
   assert.equal(await lessonBacking(null,{from:0,to:1000}),null);
   await assert.rejects(lessonBacking({blob:new Blob(['bad'])},{from:0,to:300}));
 });
+
+test('the guitar and backing retain the same cut, phase and samples',async()=>{
+  const samples=new Float32Array(44100*3);
+  samples[44100]=.5;
+  const toBlob=channels=>new Blob([wav(44100,channels,channels)],{type:'audio/wav'});
+  const track={blob:toBlob(samples),guitar:toBlob(samples.map(x=>-x)),offset:.125,recording:'guitar'};
+  const section=await lessonBacking(track,{from:1000,to:2500});
+  assert.equal(section.offset,-.875);
+  assert.equal(section.recording,'guitar');
+  assert.equal(section.guitar.size,section.blob.size);
+  const first=async blob=>new DataView(await blob.arrayBuffer()).getInt16(44,true);
+  assert.equal(await first(section.guitar),-await first(section.blob));
+  assert.ok(await first(section.guitar)<0);
+  await assert.rejects(lessonBacking({...track,guitar:track.guitar.slice(4)},{from:1000,to:2000}),/align/);
+});

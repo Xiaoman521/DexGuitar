@@ -115,6 +115,7 @@
           <div class="trackRow">
             <div class="abSwitch">
               <button id="justBand" aria-pressed="true">Backing</button>
+              <button id="justGuitar" aria-pressed="false" hidden>Guitar only</button>
               <button id="fullMix" aria-pressed="false">Original mix</button>
             </div>
             <a id="backingSave" download="DexGuitar-backing.wav">Save backing WAV ↓</a>
@@ -302,6 +303,7 @@
     <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button>
       <label id="clipExport" hidden><input type="checkbox" id="embedMovie">Include video</label>
       <label id="bandExport" hidden><input type="checkbox" id="embedBacking">Include backing</label>
+      <label id="guitarExport" hidden><input type="checkbox" id="embedGuitar">Include guitar stem</label>
       <button id="downloadLesson" class="primary">Download interactive HTML ↓</button>
     </div>
   </div>

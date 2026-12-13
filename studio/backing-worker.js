@@ -1,5 +1,6 @@
-import {estimateGrid} from './grid.js';
+import {estimateGrid,percussion} from './grid.js';
 import {wav} from './wav.js';
+import {spectrum,chunk,frames,width,windowStarts,blend} from './spectrum.js';
 
 const rate=44100,hop=441;
 function envelope(left,right){
@@ -16,56 +17,73 @@ function energy(samples){
   for(let i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
   return sum;
 }
-function alloc(engine,bytes){
-  const ptr=engine._malloc(bytes);
-  if(!ptr)throw Error('Memory limit');
-  return ptr;
-}
 
 async function separate({left,right,weights}){
-  const length=left.length;
+  const length=left.length,channels=[left,right];
   const input=envelope(left,right),power=energy(input);
   if(power<input.length*1e-10)throw Error('silent');
-  importScripts('./demucs_onnx_simd.js');
-  const engine=await self.libdemucs();
-  const model=alloc(engine,weights.byteLength);
-  engine.HEAPU8.set(new Uint8Array(weights),model);
-  engine._modelInit(model,weights.byteLength);
-  engine._free(model);
 
-  // Bound the WASM heap independently of song length. One worker owns
-  // the model and its 14 channel buffers until completion or cancellation.
-  const size=30*rate,overlap=rate,step=size-overlap;
-  const pointers=Array.from({length:14},()=>alloc(engine,4*Math.min(length,size)));
-  const band=[new Float32Array(length),new Float32Array(length)];
-  const drums=new Float32Array(input.length);
-  let guitarPower=0;
-  for(let first=0;first<length;first+=step){
-    const n=Math.min(size,length-first);
-    engine.HEAPF32.set(left.subarray(first,first+n),pointers[0]/4);
-    engine.HEAPF32.set(right.subarray(first,first+n),pointers[1]/4);
-    postMessage({first,n,length});
-    // HTDemucs 6s order: drums, bass, other, vocals, guitar, piano.
-    engine._modelDemixSegment(pointers[0],pointers[1],n,...pointers.slice(2),0,1,0);
-    const channels=pointers.slice(2).map(p=>engine.HEAPF32.subarray(p/4,p/4+n));
-    for(let side=0;side<2;side++){
-      const [d,b,o,v,g,p]=channels.filter((_,i)=>i%2===side);
-      const out=band[side];
-      for(let i=0;i<n;i++){
-        const j=first+i,mix=d[i]+b[i]+o[i]+v[i]+p[i];
-        if(first&&i<overlap)out[j]+=(mix-out[j])*i/overlap;
-        else{out[j]=mix;guitarPower+=g[i]*g[i]}
-      }
-    }
-    drums.set(envelope(channels[0],channels[1]),first/hop);
-    if(first+n===length)break;
+  const base=new URL('../runtime/'+__SEPARATION_RUNTIME__+'/',self.location.href).href;
+  importScripts(base+'ort.webgpu.min.js');
+  const ort=self.ort;
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths=base;
+  ort.env.logLevel='error';
+  const graph=new Uint8Array(weights);
+  let gpu=!!self.navigator.gpu,session;
+  const starts=windowStarts(length),transform=spectrum(),stem=new Float32Array(chunk);
+  const band=[new Float32Array(length),new Float32Array(length)],totals=new Float32Array(length);
+  async function predict(mix){
+    session??=await ort.InferenceSession.create(graph,{
+      executionProviders:[gpu?'webgpu':'wasm'],enableCpuMemArena:false,enableMemPattern:false,
+    });
+    const x=new ort.Tensor('float32',mix,[frames,width]);
+    try{
+      const result=await session.run({mix:x});
+      return result[session.outputNames[0]];
+    }finally{x.dispose()}
   }
-  const grid=(energy(drums)>power*.03**2&&estimateGrid(drums))||estimateGrid(input);
-  const warning=energy(envelope(...band))<power*.01?'quiet':guitarPower<2*hop*power*.04**2?'weak':'';
-  let peak=.98;
-  for(const side of band)for(let i=0;i<length;i++)peak=Math.max(peak,Math.abs(side[i]));
-  if(peak>.98)for(const side of band)for(let i=0;i<length;i++)side[i]*=.98/peak;
-  const audio=wav(rate,...band);
-  postMessage({audio,grid,warning},[audio]);
+  for(const [index,start] of starts.entries()){
+    const percent=Math.floor(100*index/starts.length);
+    postMessage({percent,cpu:!gpu});
+    const mix=transform.encode(channels,start);
+    // On a lost or unsupported GPU retry this window on CPU. The model
+    // and prior windows stay the same. Never mix in a different separator.
+    let mask;
+    try{mask=await predict(mix)}
+    catch(err){
+      if(!gpu)throw err;
+      await session?.release().catch(()=>{});
+      gpu=false;session=null;
+      postMessage({percent,cpu:true});
+      mask=await predict(mix);
+    }
+    try{
+      for(let side=0;side<2;side++){
+        transform.reconstruct(mask.data,side,stem);
+        blend(stem,band[side],side===0?totals:null,start,length);
+      }
+    }finally{mask.dispose()}
+  }
+  await session.release();
+  let guitarPower=0,peak=.98;
+  for(let side=0;side<2;side++){
+    const out=band[side],source=channels[side];
+    for(let i=0;i<length;i++){
+      const guitar=out[i]/totals[i];
+      guitarPower+=guitar*guitar;
+      // Reuse the transferred input buffers for the isolated instrument.
+      out[i]=source[i]-guitar;
+      source[i]=guitar;
+      peak=Math.max(peak,Math.abs(out[i]),Math.abs(guitar),Math.abs(out[i]+guitar));
+    }
+  }
+  if(!Number.isFinite(peak))throw Error('Invalid output');
+  const accompaniment=envelope(...band),level=energy(accompaniment);
+  const grid=(level>power*.01&&(estimateGrid(percussion(...band))||estimateGrid(accompaniment)))||estimateGrid(input);
+  const warning=level<power*.01?'quiet':guitarPower<2*hop*power*.04**2?'weak':'';
+  if(peak>.98)for(const side of [...band,...channels])for(let i=0;i<length;i++)side[i]*=.98/peak;
+  const audio=wav(rate,...band),guitar=wav(rate,...channels);
+  postMessage({audio,guitar,grid,warning},[audio,guitar]);
 }
 self.onmessage=({data})=>separate(data).catch(e=>postMessage({error:e.message==='silent'?'The audio track is silent.':'Could not separate the guitar. Try another recording.'}));

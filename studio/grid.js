@@ -1,5 +1,21 @@
-// 10 ms RMS envelopes. Use the drum stem first, then try the input when
-// percussion is too faint. The returned beat is not necessarily bar one.
+// A 10 ms high-pass RMS envelope favors percussion over sustained bass.
+// Estimate the pulse from the backing alone before trying full-band energy.
+export function percussion(left,right){
+  const hop=441,out=new Float32Array(Math.floor(left.length/hop));
+  let lowL=0,lowR=0;
+  for(let i=0;i<out.length;i++){
+    let sum=0;
+    for(let j=i*hop;j<(i+1)*hop;j++){
+      lowL+=.5*(left[j]-lowL);
+      lowR+=.5*(right[j]-lowR);
+      sum+=(left[j]-lowL)**2+(right[j]-lowR)**2;
+    }
+    out[i]=Math.sqrt(sum/(2*hop));
+  }
+  return out;
+}
+
+// The returned beat is not necessarily bar one.
 export function estimateGrid(envelope){
   const n=envelope.length,peak=Math.max(...envelope);
   if(n<150||peak<1e-5)return null;

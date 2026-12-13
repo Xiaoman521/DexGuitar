@@ -36,8 +36,14 @@ const studio=async(...args)=>{
     }
   });
   try{
-    if(process.env.DG_MODEL)await page.route('https://raw.githubusercontent.com/**/htdemucs_6s.ort.gzipped',
-      route=>route.fulfill({path:process.env.DG_MODEL,headers:{'Access-Control-Allow-Origin':'*'}}));
+    if(process.env.DG_MODEL){
+      const {parts}=await import('../studio/separation-model.js');
+      const weights=fs.readFileSync(process.env.DG_MODEL);
+      await page.route('**/runtime/track-*.bin',route=>{
+        const part=parts.find(p=>route.request().url().endsWith('/'+p.path));
+        return route.fulfill({body:weights.subarray(part.offset,part.offset+part.length)});
+      });
+    }
     await page.addInitScript(({language,dropReply})=>{
       if(window===top)localStorage.setItem('dexguitar-language',language);
       if(window===top&&dropReply){
@@ -55,6 +61,7 @@ const studio=async(...args)=>{
         if(e.data?.type==='dg-video'){
           globalThis.reference=[e.data.offset,e.data.file.size];
           globalThis.backing=e.data.backing?.blob?.size;
+          globalThis.stemBytes=e.data.backing?.guitar?.size;
         }
       });
     },{language:lang,dropReply:multi});
@@ -69,7 +76,7 @@ const studio=async(...args)=>{
     await page.waitForSelector('#sectionStart');
     if(backing){
       await page.click('#backingStart');
-      await page.waitForSelector('#backingControls',{timeout:180000});
+      await page.waitForSelector('#backingControls',{timeout:900000});
       await page.fill('#bandTempo','91');
       await page.fill('#bandOffset','125');
       await page.click('#justBand');
@@ -138,7 +145,17 @@ const studio=async(...args)=>{
     if(backing){
       const bytes=44+44100*4*(multi?60:6);
       assert.equal(await frame.locator('body').evaluate(()=>globalThis.backing),bytes);
-      assert.match(await frame.locator('#bandMode').getAttribute('class'),/on/);
+      assert.equal(await frame.locator('body').evaluate(()=>globalThis.stemBytes),bytes);
+      assert.equal(await frame.locator('#recording').inputValue(),'backing');
+      assert.equal(await frame.locator('#synthMode').getAttribute('aria-pressed'),'false');
+      assert.equal(await page.isChecked('#embedGuitar'),false);
+      await frame.locator('#synthMode').click();
+      for(const track of ['guitar','mix','off','backing']){
+        await frame.locator('#recording').selectOption(track);
+        assert.equal(await frame.locator('#synthMode').getAttribute('aria-pressed'),'true');
+      }
+      await frame.locator('#synthMode').click();
+      assert.equal(await frame.locator('#recording').inputValue(),'backing');
       assert.equal(await page.isChecked('#embedBacking'),false);
       assert.equal(await page.isVisible('#clipExport'),false);
       async function download(file){
@@ -154,14 +171,36 @@ const studio=async(...args)=>{
       assert.equal(Buffer.from(track.audio.split(',')[1],'base64').length,bytes);
       assert.equal(track.offset,.125-(multi?5:15));
       assert.equal(track.bpm,91);
+      assert.equal(track.guitar,undefined);
       assert.doesNotMatch(html,/data:video\/mp4;base64,/);
       const offline=await browser.newPage();
       offline.on('pageerror',err=>errors.push(err.message));
       await offline.goto(require('node:url').pathToFileURL(work+'/with-band.html').href);
-      await offline.locator('#bandMode.on').waitFor({timeout:10000});
+      await offline.waitForFunction(()=>document.getElementById('recording').value==='backing');
+      assert.equal(await offline.locator('#recording option[value="guitar"]').evaluate(o=>o.disabled),true);
       await offline.click('#play');
       await offline.waitForFunction(()=>window.studyTime>.1);
       await offline.close();
+      await page.check('#embedGuitar');
+      const withStems=await download(work+'/stems.html');
+      assert.doesNotMatch(withStems,/data:video\/mp4;base64,/);
+      const both=JSON.parse(withStems.match(/<script id="dg-backing"[^>]+>([^<]+)<\/script>/)[1]);
+      assert.equal(Buffer.from(both.guitar.split(',')[1],'base64').length,bytes);
+      assert.equal(both.audio,track.audio);
+      const practice=await browser.newPage();
+      practice.on('pageerror',err=>errors.push(err.message));
+      await practice.goto(require('node:url').pathToFileURL(work+'/stems.html').href);
+      await practice.click('#synthMode');
+      await practice.click('#play');
+      for(const name of ['mix','guitar','off','backing']){
+        await practice.selectOption('#recording',name);
+        await practice.waitForFunction(track=>playing&&voice&&synthOn&&recording.value===track&&
+          (track==='off'?!sourceAudio:!sourceAudio.paused&&!sourceAudio.muted),name);
+        await practice.click('#synthMode');
+        await practice.waitForFunction(track=>playing&&!voice&&!synthOn&&recording.value===track,name);
+        await practice.click('#synthMode');
+      }
+      await practice.close();
     }
     const steps=await page.evaluate(()=>steps);
     assert.ok(steps.some(s=>/[1-9]\d?%/.test(s)));

@@ -13,8 +13,9 @@
     "studio": "python3 tools/studio.py"
   },
   "dependencies": {
-    "demucs-wasm": "0.1.5",
+    "fft.js": "4.0.4",
     "firebase": "13.5.0",
+    "onnxruntime-web": "1.31.1",
     "pyodide": "314.0.8"
   },
   "devDependencies": {

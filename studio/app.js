@@ -345,7 +345,9 @@ function setViewerFile(clip,backing){
   viewerFile=clip?new File([clip.bytes],clip.mime==='video/mp4'?'clip.mp4':'clip.webm',{type:clip.mime}):
     publicMeta?null:localOriginals.get(saveId);
   if(viewerFile&&backing)localBacking.set(viewerFile,backing);
-  const available=(settings.backingEngine||settings.webBacking)&&active?.replay&&viewerFile&&!localBacking.get(viewerFile);
+  const current=localBacking.get(viewerFile);
+  const available=active?.replay&&viewerFile&&(settings.webBacking?!current?.guitar:settings.backingEngine&&!current);
+  text('viewerBacking',current?'Extract guitar stem':'Remove guitar & practice');
   hide('viewerBacking',!available);
   $('viewerBacking').disabled=false;
 }
@@ -404,7 +406,7 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   if(!meta&&data.review?.instrumentSource==='fallback')notice('Guitar unclear. Using electric guitar. You can choose a guitar type before generating again.');
   if(!meta&&data.review?.instrumentSource==='estimated')notice(data.lesson.instrument==='acoustic'?
     'Estimated acoustic guitar. You can choose the guitar type manually.':'Estimated electric guitar. You can choose the guitar type manually.');
-  if(backing)notice('Choose Backing in the player to practice with the metronome.');
+  if(backing)notice('Select a recording track and toggle Synth independently.');
   if(!meta&&localBacking.get(viewerFile))notice('The backing is local to this tab. Select Include backing when downloading to keep it offline.');
   if(data.song?.gaps.length)notice(t('No reliable notes in sections')+' '+data.song.gaps.join(', ')+'. '+t('The original timing is preserved.'));
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
@@ -450,15 +452,19 @@ function mediaURL(blob,type){
 click('downloadLesson',async()=>{
   if(!active||publicMeta)return;
   const ref=localOriginals.get(saveId),ticket=renderTicket;
-  const track=$('embedBacking').checked&&localBacking.get(ref);
+  const track=localBacking.get(ref),includeBand=$('embedBacking').checked,includeGuitar=$('embedGuitar').checked;
   $('downloadLesson').disabled=true;
   try{
     const source=ref&&!localRanges.has(ref)&&$('embedMovie').checked?
       await mediaURL(ref,/^video\/(mp4|webm|quicktime|x-m4v)$/.test(ref.type)?ref.type:'video/mp4'):'';
     let page=html.replace('__DG_REFERENCE__',source);
-    if(track?.blob&&active.replay){
+    if(track?.blob&&active.replay&&(includeBand||includeGuitar&&track.guitar)){
       const {bpm,manual,offset,level,click}=track;
-      const data=JSON.stringify({bpm,manual,offset,level,click,audio:await mediaURL(track.blob,'audio/wav')});
+      // The guitar stem contains the original performance. Only embed it
+      // with its own opt-in, independently of video and backing consent.
+      const data=JSON.stringify({bpm,manual,offset,level,click,
+        audio:includeBand?await mediaURL(track.blob,'audio/wav'):undefined,
+        guitar:includeGuitar&&track.guitar?await mediaURL(track.guitar,'audio/wav'):undefined});
       const marker='<script id="dg-backing" type="application/octet-stream">';
       if(!page.includes(marker))throw Error();
       page=page.replace(marker,()=>marker+data);
@@ -521,6 +527,7 @@ function showActions(){
   for(const control of ['share','research'])hide(control,!privateSaved||!!active?.song);
   $('embedMovie').checked=false;hide('clipExport',pub||!localOriginals.has(saveId)||localRanges.has(localOriginals.get(saveId)));
   $('embedBacking').checked=false;hide('bandExport',pub||!active?.replay||!localBacking.get(localOriginals.get(saveId)));
+  $('embedGuitar').checked=false;hide('guitarExport',pub||!active?.replay||!localBacking.get(localOriginals.get(saveId))?.guitar);
   hide('editLesson');hide('downloadScore');
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
@@ -544,19 +551,22 @@ click('viewerBacking',async()=>{
   $('viewerBacking').disabled=true;
   notice(settings.webBacking?'Preparing the separation model in your browser…':'Separating guitar on this Mac… Keep Studio open.');
   try{
-    const {blob,grid,warning}=await separate(file,task.signal,(label,p)=>{
+    const {blob,guitar,grid,warning}=await separate(file,task.signal,(label,p)=>{
       if(!task.signal.aborted)notice(t(label)+' '+p+'%');
     });
     if(task.signal.aborted)return;
-    const backing=await lessonBacking({blob,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
+    const backing=await lessonBacking({blob,guitar,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
       level:.6,click:true},localRanges.get(file));
     if(task.signal.aborted)return;
-    localBacking.set(file,{...backing,selected:true});
+    const recording=localBacking.get(file)&&guitar?'guitar':'backing';
+    backing.recording=recording;
+    localBacking.set(file,{...backing,selected:recording==='backing'});
     hide('bandExport',!!publicMeta);
     $('lesson').contentWindow.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:true},'*');
     hide('viewerBacking');
+    if(!publicMeta){hide('bandExport',false);hide('guitarExport',!guitar)}
     notice(warning==='quiet'?'Very little accompaniment detected. A solo guitar may leave only the click.':
-      warning==='weak'?'Little guitar detected. Compare with the original mix.':'Backing ready. Press play to practice.');
+      warning==='weak'?'Little guitar detected. Compare with the original mix.':guitar?'Backing and guitar are ready. Select a track and toggle Synth independently.':'Backing ready. Press play to practice.');
   }catch(e){
     if(!task.signal.aborted)notice(e instanceof TypeError?'Could not separate the guitar. Try another recording.':e.message,true);
   }finally{
