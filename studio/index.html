@@ -204,7 +204,7 @@
         <p id="emptyScore" hidden>Add a note or import a timed JSON score.</p>
       </div>
       <div class="generate"><p>Up to 30 seconds · Dense scores split automatically · Standard tuning</p><button id="generate" class="primary">Generate &amp; save ↗</button></div>
-      <p class="privacy" id="privacy">Saves the score, fingerings and sound settings to your private library. Only community sharing can publish a clip.</p>
+      <p class="privacy" id="privacy">Your private library saves the lesson and its backing. The original video and isolated guitar stay on this device.</p>
     </section>
     <aside class="panel library" id="privateLibrary" tabindex="-1">
       <div class="lined"><h2>My lessons</h2><button class="text" id="refresh">Refresh</button></div>
@@ -369,6 +369,10 @@
   <div class="intro bar"><button id="back" class="ghost">← Studio</button>
     <button id="viewerBacking" class="ghost" hidden>Remove guitar &amp; practice</button>
     <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>
+    <span id="trackSync" role="status" hidden></span>
+    <button hidden id="trackRetry" class="text">Retry backing</button>
+    <button hidden id="addBacking" class="ghost">Add backing</button>
+    <input id="privateBacking" type="file" hidden accept=".wav,audio/wav,.html">
     <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button>
       <label id="clipExport" hidden><input type="checkbox" id="embedMovie">Include video</label>
       <label id="bandExport" hidden><input type="checkbox" id="embedBacking">Include backing</label>

@@ -88,7 +88,7 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 <details>
 <summary><strong>Saving, sharing and privacy</strong></summary>
 
-- The private library syncs your lesson, score and practice data. Original footage stays out of the library. Selecting **Include video** embeds a recoverable copy in the exported HTML.
+- The private library syncs your lesson, score, practice data and the backing for the selected range. The original video and isolated guitar remain on your device. Selecting **Include video** embeds a recoverable copy in the exported HTML.
 - Open **Share** under **My lessons** to review the title, alias and bilingual keywords. Use **Generate keywords** or import a `.dgtags` file. Only musical details are sent when requesting keywords.
 - Sign in to [Community](https://dexguitar-b75da6e13d.web.app/#community) to try six official studies. Select the BPM to set the metronome or **Practice** to open the 3D player. Bookmarks stay in this browser or Mac app.
 - Search lessons, creators and keywords. Filters and sorting apply to loaded lessons. Use **Load more** to expand the results. Older posts without a preset index remain visible under **All tones**.
@@ -127,11 +127,13 @@ On the web, use DexGuitar Skill 1.0.1 or later. Send the draft in local Codex. I
 
 Studio fits up to 360 notes per simulation, then automatically splits denser passages between complete attacks, preferring rests. It reuses the transcription and keeps every chord voice. A 408-note phrase still counts as one 30-second selection.
 
-The private library shows one continuous lesson with a single timeline, including in offline HTML exports. Its sections are saved as individual private records. Earlier clients may display them separately. The original video and backing stay in the current session. Community submissions still use a single section of up to 30 seconds.
+The private library shows one continuous lesson with a single timeline, including in offline HTML exports. Its sections are saved as individual private records. Earlier clients may display them separately. One continuous backing follows the same timeline. Community submissions still use a single section of up to 30 seconds.
 
 The [Take 02 demo](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3) comes with both stems ready to play. Choose **Full mix**, **Backing**, **Guitar only** or **Track off** and toggle **Synth** independently. No separation step is needed.
 
-Studio selects **Backing** by default and respects your track choice. Interactive HTML downloads include the backing by default. Uncheck **Include backing** to omit it. **Include guitar stem** remains opt-in. Both stems together can reconstruct the original mix. Each included track is extractable. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
+Studio saves a compressed stereo backing with your private lesson, including tempo and beat offset. Wait for **Backing synced** before closing Studio. Opening the lesson under the same account on another device loads it automatically. For older lessons, use **Add backing** with a matching backing WAV or offline lesson HTML. Deleting a private lesson deletes its cloud backing.
+
+Studio selects **Backing** by default and respects your track choice. Interactive HTML downloads include the backing by default. Uncheck **Include backing** to omit it. **Include guitar stem** remains opt-in. Both stems together can reconstruct the original mix. Each included track is extractable. Your private backing stays out of community posts and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
 
 ## Development
 

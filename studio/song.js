@@ -124,14 +124,22 @@ export function joinSong(parts,totalMs,lengths){
 }
 
 // Store ordinary, independently playable private lesson records in one
-// batch. Only the ID encodes grouping. Never store the recording or backing.
-export function songRecords(key,data,created){
-  const {totalMs,parts,lengths}=data.song;
+// batch. The optional private audio is linked to the first non-empty row.
+function songPrefix(key,{totalMs,parts,lengths}){
   const bits=parts.map(p=>p?'1':'0').join('');
   const prefix=lengths?'song2-'+key+'-'+lengths.map((ms,i)=>(parts[i]?'':'n')+ms).join('_')+'-':
     'song1-'+key+'-'+totalMs+'-'+bits+'-';
   check(/^[a-zA-Z0-9]{20}$/.test(key));
-  return parts.flatMap((p,i)=>{
+  return prefix;
+}
+
+export function backingRow(key,data){
+  return data.song?songPrefix(key,data.song)+data.song.parts.findIndex(Boolean):key;
+}
+
+export function songRecords(key,data,created){
+  const prefix=songPrefix(key,data.song);
+  return data.song.parts.flatMap((p,i)=>{
     if(!p)return [];
     const row=record(p,created);
     return [{id:prefix+i,value:{...row,title:data.lesson.title}}];

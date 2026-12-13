@@ -150,7 +150,7 @@ export function backingPlayer($,video){
     $('backingControls').hidden=false;
     if(resume)play();
   }
-  // Keep audio and the listening preference local, separate from saved lesson data.
+  // Only the aligned backing and beat grid are synced with a confirmed private lesson.
   function snapshot(forRecovery=false){
     return result&&{blob:result.blob,guitar:result.guitar,recording:master===guitar?'guitar':master===video?'mix':'backing',bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
       ...(forRecovery?{loop,start,end,speed:$('bandRate').value}:{}),

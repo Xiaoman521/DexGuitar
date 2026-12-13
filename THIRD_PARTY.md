@@ -1,5 +1,7 @@
 # Third-party components
 
+* Private lesson backing tracks use [libopus-wasm](https://github.com/openclaw/libopus-wasm) 0.5.1 and [libopus](https://opus-codec.org/) 1.6.1. Notices are in `tools/licenses/opus.txt` and served as [codec-LICENSE.txt](codec-LICENSE.txt).
+
 * The Mac video inspector uses Core ML and Vision with [MobileNetV2FP16 from Apple](https://developer.apple.com/machine-learning/models/) for a local visual estimate. The app verifies and caches the model separately on first use. See the [TensorFlow MobileNet sources](https://github.com/tensorflow/models/tree/master/research/slim/nets/mobilenet) and [license](https://github.com/tensorflow/models/blob/master/LICENSE).
 
 * The browser backing worker uses [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 and [fft.js](https://github.com/indutny/fft.js) 4.0.4. See the notices in `tools/licenses/audio.txt`, served as [separation/LICENSE](separation/LICENSE). The accompanying third-party weights are for non-commercial use and are separate from the source code license. The browser verifies the model by SHA-256 when you start separation.

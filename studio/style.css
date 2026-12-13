@@ -203,6 +203,8 @@ html[lang^=zh] .heroLead span{display:inline-block;max-width:100%}
 .mediaPanel p:last-child{margin-bottom:0}
 .mediaPanel video{width:100%;max-height:165px;border-radius:9px;background:#0b0e0d}
 #byline{margin-bottom:11px;font-size:14px;color:#c1cec7;overflow-wrap:anywhere}
+#trackSync{font-size:13px;color:var(--lime)}
+#trackSync.warning{color:#ffb096}
 .bar{flex-wrap:wrap}.readerActions{margin-left:auto}
 .readerActions button{font-size:13px;padding:9px 11px}
 #videoStart{margin-top:7px;padding-left:0}
