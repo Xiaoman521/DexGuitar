@@ -24,7 +24,7 @@ await copyFile('studio/download.css','dist/download/download.css');
 await copyFile('docs/dexguitar.png','dist/download/dexguitar.png');
 await packHand();
 await stageTemplate();
-for (const name of ['index.html','return.html','mac-login.html','pick.svg','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
+for (const name of ['index.html','return.html','mac-login.html','favicon.ico','pick.svg','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
   await copyFile('studio/'+name,'dist/'+name);
 const css=await Promise.all(['style','video','plaza'].map(file=>readFile('studio/'+file+'.css','utf8')));
 await writeFile('dist/style.css',css.join('\n'));
