@@ -111,7 +111,7 @@ export function createPlaza({studies,getFeed,open,explain}){
       const more=action('tagMore',()=>tags.replaceChildren(...words.map(tag)),'+'+(words.length-2));
       title(more,words.slice(2).join(' · '));tags.append(more);
     }
-    const preset=presetName(item.tone,chinese());
+    const preset=item.instrument==='acoustic'?label('Acoustic guitar','木吉他'):presetName(item.tone,chinese());
     if(preset)cover.append(el('span','soundName',preset));
     info.append(name,byline,tags);
     const foot=el('div','lessonFoot');

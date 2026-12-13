@@ -52,7 +52,7 @@ export function community(db,uid){
     const payload=publicPerformance(data,title);
     requireValid(new TextEncoder().encode(payload).length<=400000);
     const {bpm,duration,events}=data.lesson;
-    const post={title,alias,tags,terms:postTerms(title,alias,tags,data.lesson.tone),created:serverTimestamp(),bpm,duration,count:events.length,clip:!!form.clip};
+    const post={title,alias,tags,terms:postTerms(title,alias,tags,data.lesson.tone,data.lesson.instrument),created:serverTimestamp(),bpm,duration,count:events.length,clip:!!form.clip};
     if(form.clip){
       const {mime,bytes,cover}=form.clip;
       if(cover){
@@ -88,6 +88,7 @@ export function community(db,uid){
     // cannot assert it via their alias, title, tags, or a normal post write.
     const cover=d.clip===true&&d.cover instanceof Bytes?coverUrl(d.cover.toUint8Array()):'';
     return {id:snapshot.id,cover,official:d.official===true,title:clean(d.title,80),alias:clean(d.alias,32),tags,
+      instrument:['acoustic','electric'].find(k=>d.terms?.includes('instrument:'+k))||'',
       created:d.created?.toMillis()||0,tone:indexedTone(d.terms),bpm:d.bpm,duration:d.duration,count:d.count,clip:d.clip===true};
   }
   async function list(term,cursor){

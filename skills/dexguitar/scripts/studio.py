@@ -41,8 +41,11 @@ def make_packet(path,only_tags=False):
         if raw or not keywords:raise ValueError('Return only a keywords array.')
         return {'format':'dexguitar-tags-v1','keywords':keywords}
     observations=raw.pop('inspection',{})
-    if not isinstance(observations,dict) or set(observations)-{'input','duration','coverage','uncertain'}:
+    if not isinstance(observations,dict) or set(observations)-{'input','duration','coverage','uncertain','instrumentSource'}:
         raise ValueError('Invalid inspection details.')
+    source=observations.get('instrumentSource')
+    if source is not None and source not in ('visual','estimated','manual','fallback'):
+        raise ValueError('Invalid guitar identification source.')
     duration=observations.get('duration')
     if duration is not None and not (type(duration) in (int,float) and 0<duration<=30):
         raise ValueError('Expected up to 30 seconds of video.')
@@ -52,6 +55,7 @@ def make_packet(path,only_tags=False):
     sys.path.insert(0,str(CORE))
     from inspection import audited_render
     result=audited_render(body,observations=observations,duration=duration)
+    if source:result['review']['instrumentSource']=source
     return {'format':'dexguitar-lesson-v1','keywords':keywords,'result':result}
 
 

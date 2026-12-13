@@ -135,6 +135,14 @@
           <p id="gridHint"></p>
         </div>
       </section>
+      <label id="guitarChoice"><span>Guitar type</span>
+        <select id="videoInstrument">
+          <option value="auto">Auto-detect from video</option>
+          <option value="acoustic">Acoustic guitar</option>
+          <option value="electric">Electric guitar</option>
+        </select>
+      </label>
+      <p id="guitarResult" role="status" hidden></p>
       <button id="videoStart" class="primary" disabled>Generate with my Astra ↗</button>
       <p id="movieHelp"></p>
       <div class="actions">
@@ -146,6 +154,7 @@
       <div class="lined"><h2>New lesson</h2><button class="text" id="demo">Load example</button></div>
       <div class="fields">
         <label>Title<input id="title" maxlength="80" required></label>
+        <label>Guitar type<select id="scoreInstrument"><option value="electric">Electric guitar</option><option value="acoustic">Acoustic guitar</option></select></label>
         <label>BPM<input id="bpm" type="number" min="35" max="210" required step="1"></label>
         <label>Tone<select id="tone"><option value="glass">Glass clean</option><option value="dry">Dry</option><option value="drive">Blues drive</option><option value="ambient">Ambient</option></select></label>
       </div>

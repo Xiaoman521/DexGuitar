@@ -100,6 +100,12 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 </details>
 
+## Identify the guitar in a video
+
+Choose a video in Studio and leave **Guitar type** on **Auto-detect from video**. The Mac app checks several frames locally and downloads an approximately 12 MiB model from Apple on first use. Review the result or choose **Acoustic guitar** or **Electric guitar** before confirming generation with Astra. On the web, update the DexGuitar Skill and attach the video in Codex. The Skill identifies the lead guitar before transcription. Choose manually for a close-up of a neck or several guitars in one shot.
+
+Acoustic lessons use a cutaway steel-string body, bridge and soundboard synthesis and support five- and six-string strums. Electric lessons retain the virtual pickups and effects. Both share standard tuning and the fretboard contact model. Ambiguous footage gets another check during transcription. If evidence remains insufficient, Studio flags the electric fallback. Existing lessons keep their original sound.
+
 ## Practice with a backing track
 
 Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guitar & practice**. Choose audio or video up to 5 minutes and 250 MiB, or use the same button below a video preview. Separation runs on your device without Astra. First use downloads a model of about 39 MiB on the web or 105 MiB on Mac. Browser support for media formats varies.

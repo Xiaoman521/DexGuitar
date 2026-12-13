@@ -57,7 +57,9 @@ def build(adjust=None):
     lh,rh=Hand(m,'left'),Hand(m,'right')
     f=PchipInterpolator(z['times'],z['v'])
     ts=np.arange(-240,int(length*1000)+8)*DT
-    v=f(np.clip(ts,0,length))
+    # A clip can continue after the last note. Hold the last fitted wrist
+    # pose through that silence instead of extrapolating a cubic past it.
+    v=f(np.clip(ts,z['times'][0],z['times'][-1]))
     # Refit only short intervals that missed a string, then repeat the same
     # contact test. The time window and force threshold stay fixed.
     if adjust is not None:

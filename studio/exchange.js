@@ -63,7 +63,8 @@ export function checkPerformance(data){
     data.replay.length<=340000&&/^[a-zA-Z0-9+/]+=*$/.test(data.replay));
   if(data.review!==undefined){
     const r=data.review;
-    obj(r,['markers','wave','uncertain','missed','noPick','before','input','coverage','changed','offbeat','removed','pitchCheck']);
+    obj(r,['markers','wave','uncertain','missed','noPick','before','input','coverage','changed','offbeat','removed','pitchCheck','instrumentSource']);
+    if('instrumentSource' in r)ensure(['manual','visual','estimated','fallback'].includes(r.instrumentSource));
     if('before' in r)ensure(integer(r.before,0,180));
     if('input' in r)ensure(['audio_video','frames_features','unknown'].includes(r.input));
     for(const key of ['noPick','changed','offbeat','pitchCheck']){
@@ -93,7 +94,8 @@ export function checkPerformance(data){
   }
   const {mode,lesson:l,sound:s}=data;
   ensure(['mujoco','browser'].includes(mode));
-  obj(l,['title','duration','tone','bpm','events','checks']);
+  obj(l,['title','duration','tone','bpm','events','checks','instrument']);
+  if('instrument' in l)ensure(['electric','acoustic'].includes(l.instrument));
   ensure(typeof l.title==='string'&&l.title.trim()&&l.title.length<=80&&numeric(l.duration,.03,30.3));
   ensure(integer(l.bpm,35,210)&&['ambient','drive','dry','glass'].includes(l.tone));
   ensure(Array.isArray(l.events)&&integer(l.events.length,1,180));
@@ -103,7 +105,9 @@ export function checkPerformance(data){
     ensure(l.checks.fretted<=l.checks.targets&&l.checks.releases<=l.checks.strokes);
   }
   ensure(mode==='mujoco'?!!l.checks:!l.checks);
-  obj(s,['length','bpm','events','pickup','fx']);
+  obj(s,['length','bpm','events','pickup','fx','instrument']);
+  ensure(s.instrument===l.instrument);
+  if(data.score)ensure((data.score.instrument??'electric')===(l.instrument??'electric'));
   ensure(s.length===l.duration&&s.bpm===l.bpm&&s.pickup===1&&Array.isArray(s.events)&&s.events.length===l.events.length);
   obj(s.fx,['off','params']);
   ensure(typeof s.fx.off==='boolean'&&Array.isArray(s.fx.params)&&s.fx.params.length===5&&s.fx.params.every(p=>numeric(p,0,100)));

@@ -10,7 +10,7 @@ const events=data.events.map((e,i)=>{
    end:e.end,slide:e.slide,vibrato:e.vibrato,muted:e.muted,pick:!!hit,
    deflection:c?.[3]||0,stroke:hit?.stroke||0,glide:!hit&&e.technique==='slide'};
 });
-const {out,right,rate}=render({bpm:data.bpm,length:data.sourceClip.durationSeconds,events,pickup:1,
+const {out,right,rate}=render({bpm:data.bpm,length:data.sourceClip.durationSeconds,events,pickup:1,instrument:data.instrument,
  fx:{off:data.tone==='dry',params:presets[data.tone]}});
 const wav=Buffer.alloc(44+out.length*4);
 wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);

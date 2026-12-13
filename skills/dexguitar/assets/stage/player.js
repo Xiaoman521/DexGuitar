@@ -1,3 +1,4 @@
+const acoustic=lesson.instrument==='acoustic';
 const tuning = [0,64,59,55,50,45,40];
 const digits = ['Open','Index','Middle','Ring','Pinky','Thumb'];
 const symbols = ['○','1','2','3','4','T'];
@@ -41,7 +42,7 @@ const attacksByString=Array.from({length:6},(_,i)=>attacks.filter(h=>h.s===i+1))
 const lastPick=x=>attacks.findLast(a=>a.at<=x+.003);
 function audioPlan(bpm,click=false){
   const stamp=x=>beats(x)*60/bpm;
-  return {bpm,length:stamp(duration),click:click?stamp(anchors[0]):null,events:events.map((e,i)=>{
+  return {bpm,instrument:lesson.instrument,length:stamp(duration),click:click?stamp(anchors[0]):null,events:events.map((e,i)=>{
     const p=rig.attacks[i];
     return {s:e.s,f:e.f,pitch:e.pitch,start:stamp(p?.contact?.[2]??p?.at??e.t-origin),end:stamp(e.end-origin),
           slide:e.slide?.map(([t,f])=>[stamp(t),f]),vibrato:e.vibrato?.map(([t,c])=>[stamp(t),c]),
@@ -70,6 +71,7 @@ function makeStage(mount, overlay) {
   const T=THREE, vec=(...p)=>new T.Vector3(...p);
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
   const canvas=renderer.domElement;
+  canvas.dataset.instrument=acoustic?'acoustic':'electric';
   canvas.setAttribute('aria-label','Drag to orbit, scroll to zoom, double-click to reset.');
   mount.prepend(canvas);
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
@@ -223,6 +225,12 @@ function makeStage(mount, overlay) {
       }
     }
   }
+  const switchStick=new T.Group();
+  if(acoustic){
+    buildAcoustic({T,vec,mesh,line,plate,mapPlate,metal,lacquer,tex,rand,cap,ball,box,torus,
+      rounded,string,nut,woodcoat,neckmat,board,nickel,brass,ivory,well});
+  }else buildElectric();
+  function buildElectric(){
   // Offset waist. The sound port cuts through the top into a dark recessed chamber.
   const body=new T.Shape();
   body.moveTo(126,25.6);
@@ -344,7 +352,7 @@ function makeStage(mount, overlay) {
   const swx=163,swy=-94;
   cap(swx,swy,-5.98,8,2.32,brass,24);cap(swx,swy,-4.35,6.23,2.03,chromeGold,6);
   cap(swx,swy,-2.87,3.72,1.23,chassis);
-  const switchStick=new T.Group();switchStick.position.set(swx,swy,-2.43);
+  switchStick.position.set(swx,swy,-2.43);
   const stem=line(vec(0,0,.05),vec(0,0,11),1.7,chromeGold);
   switchStick.add(stem);
   switchStick.add(cap(0,0,12.5,3.5,9.5,black,24,3.08));
@@ -438,6 +446,7 @@ function makeStage(mount, overlay) {
   cap(-385,-6.2,-3.44,2.4,5.42,brass);
   box(-385,-6.16,.08,4.17,12.11,1.4,brass).rotation.z=.14;
   screw(-385,-6.15,.99,.92);
+  }
 
   // The instrument coordinates are reflected once. Both hand meshes and poses
   // are already in the MuJoCo scene's right-handed world, with +X at the nut.
@@ -461,7 +470,7 @@ function makeStage(mount, overlay) {
     geo.rotateZ(-Math.PI*.5);
     const centers=geo.attributes.position;
     for(let k=0;k<centers.count;k++)centers.setXYZ(k,centers.getX(k),centers.getY(k)+string(s,-centers.getX(k)),centers.getZ(k)+2.1);
-    const item=mesh(geo,phong(s>3?0xc6b99d:0xe1e1e0,88,0xbababb));
+    const item=mesh(geo,phong(acoustic&&s>=3?0xe6bb73:s>3?0xc6b99d:0xe1e1e0,88,0xbababb));
     const attr=geo.getAttribute('position');
     wiresLive.push({item,attr,base:attr.array.slice()});
   }
@@ -551,10 +560,10 @@ function makeStage(mount, overlay) {
     };
     const center=(region(t-.20)+2*region(t)+region(t+.20))*.25;
     const all=view===4,both=view===0;
-    const area=all?Math.max(379,1120*height/width):both?Math.max(246,Math.max(636,center+536)*height/width):
+    const area=all?Math.max(acoustic?440:379,(acoustic?1170:1120)*height/width):both?Math.max(246,Math.max(636,center+536)*height/width):
                view===2?Math.max(151,260*height/width):Math.max(158,235*height/width);
     const dist=area/(2*Math.tan(camera.fov*Math.PI/360))/zoom;
-    if(all)aim.set(1,-8,-5);
+    if(all)aim.set(acoustic?-24:1,acoustic?0:-8,acoustic?-41:-5);
     else if(both)aim.set(-153+center*.41,-4,3);
     else if(view===2)aim.set(-253,0,13);
     else aim.set(center,-6,1);
@@ -591,8 +600,8 @@ function makeStage(mount, overlay) {
   }
   // Camera cuts in seconds on the source clock. Each shot moves in 3D.
   const sequence=[
-    [0,0,-.26,.26, .17,.20, .93,1.03],
-    [1.40,4,.11,.23, -.08,.08,.94,1.015],
+    [0,acoustic?4:0,-.26,.26, .17,.20, .93,1.03],
+    [1.40,acoustic?0:4,.11,.23, -.08,.08,.94,1.015],
     [2.795,3,.72,.56, .21,.19,.98,1.07],
     [4.240,1,-.26,.13, -.49,.34,1.02,.94],
     [5.627,2,.64,.55, -.23,.32,.92,1.08],
@@ -892,7 +901,7 @@ function makeMidi(){
   const us=Math.round(60000000/bpm),track=[0,255,81,3,us>>16,(us>>8)&255,us&255];
   // Set bend range to ±12 semitones independently on each of the six strings.
   for(let ch=0;ch<6;ch++){
-    track.push(0,192+ch,27);
+    track.push(0,192+ch,acoustic?25:27);
     for(const [n,v] of [[101,0],[100,0],[6,12],[38,0],[101,127],[100,127]])track.push(0,176+ch,n,v);
   }
   const tick=t=>Math.max(0,Math.round(beats(t-origin)*500));
@@ -1131,7 +1140,7 @@ function exportAudio(){
     v.setInt16(46+4*i,Math.round(clamp(buffer.right[i],-1,1)*32766),true);
   }
   const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
-  el.download='DexGuitar-'+['neck-','both-','bridge-'][pickupMode]+(bypass?'dry':presets[selectedTone].name)+'-'+bpm+'bpm.wav';el.click();setTimeout(()=>URL.revokeObjectURL(el.href),15000);
+  el.download='DexGuitar-'+(acoustic?'acoustic-':['neck-','both-','bridge-'][pickupMode])+(bypass?'dry':presets[selectedTone].name)+'-'+bpm+'bpm.wav';el.click();setTimeout(()=>URL.revokeObjectURL(el.href),15000);
 }
 $('wav').onclick=()=>{
   if(sourceAudio!==band)return exportAudio();
@@ -1338,6 +1347,16 @@ const presets=[
 let selectedTone=({drive:1,ambient:2})[lesson.tone]||0, bypass=sound.fx.off, knobs=sound.fx.params.slice();
 let updateFx=null;
 const pickupChoice=$('pickup');
+if(acoustic){
+  const cn=document.documentElement.lang.startsWith('zh');
+  document.querySelector('.simBrand strong').textContent=cn?'木吉他':'Acoustic';
+  document.querySelector('.simBrand span').textContent=cn?'· 钢弦':'· Steel string';
+  pickupChoice.hidden=true;
+  $('guitarInfo').textContent=cn?'钢弦木吉他，采用缺角共鸣箱、648 毫米弦长和 42 毫米上弦枕。指板接触模型与电吉他共用。':
+    'This cutaway steel-string acoustic has a 648 mm scale and a 42 mm nut. Both instruments share the same fretboard contact model.';
+  $('guitarSound').textContent=cn?'合成音色模拟琴桥传递的弦振动和共鸣箱响应。可开启效果器，或切换到原声对照练习。':
+    'The synthesis models string motion at the saddle and body resonance. Use FX to shape the sound or compare it with the original recording.';
+}
 function selectPickup(){
   pickupMode=Number(pickupChoice.value);
   stage?.refresh();

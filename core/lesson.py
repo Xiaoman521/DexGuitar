@@ -18,6 +18,7 @@ def lesson_data(score, checks=None):
                         slide_end=e["slide"][-1][0])
         events.append(item)
     doc = {k:score[k] for k in ("title","bpm","tone")}
+    if 'instrument' in score:doc['instrument']=score['instrument']
     doc.update(duration=score["sourceClip"]["durationSeconds"],events=events,checks=checks)
     return doc
 
@@ -40,4 +41,5 @@ def portable_lesson(body, score=None, impact=None):
     tone=score["tone"]
     sound=dict(length=lesson["duration"],bpm=score["bpm"],events=events,pickup=1,
                fx=dict(off=tone=="dry",params=PRESETS[tone]))
+    if 'instrument' in score:sound['instrument']=score['instrument']
     return {"score":body,"lesson":lesson,"sound":sound,"mode":"mujoco" if impact else "browser"}

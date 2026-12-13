@@ -4,8 +4,9 @@ const tones=['glass','dry','drive','ambient'];
 function check(value,msg) { if (!value) throw new Error(msg); }
 export function normalize(raw) {
   check(raw && Array.isArray(raw.notes) && raw.notes.length>0 && raw.notes.length<=180,'Provide a score with 1–180 notes.');
-  check(Object.keys(raw).every(k=>['notes','title','bpm','tone'].includes(k)),'Choose a timed score JSON. Remove extra fields and source media.');
-  const {title='New lesson',bpm=85,tone='glass'}=raw;
+  check(Object.keys(raw).every(k=>['notes','title','bpm','tone','instrument'].includes(k)),'Choose a timed score JSON. Remove extra fields and source media.');
+  const {title='New lesson',bpm=85,instrument,tone=instrument==='acoustic'?'dry':'glass'}=raw;
+  check(instrument===undefined||['electric','acoustic'].includes(instrument),'Unknown guitar type.');
   check(typeof title==='string' && title.trim().length>0 && title.length<=80,'Enter a title up to 80 characters.');
   check(Number.isInteger(bpm)&&bpm>=35&&bpm<=210,'Choose a tempo from 35 to 210 BPM.');
   check(tones.includes(tone),'Choose a valid tone.');
@@ -23,6 +24,7 @@ export function normalize(raw) {
     return {...n};
   }).sort((a,b)=>a.time-b.time);
   const result={title:title.trim(),tone,bpm,notes};
+  if(instrument)result.instrument=instrument;
   check(new TextEncoder().encode(JSON.stringify(result)).length<=65536,'Maximum score size is 64 KiB.');
   return result;
 }
@@ -35,6 +37,8 @@ export function checkedResult(data) {
   check(lesson.duration===sound.length && typeof lesson.title==='string','Invalid lesson.');
   if(data.replay)checkPerformance(data);
   data.score=normalize(data.score);
+  check((data.score.instrument||'electric')===(lesson.instrument??'electric')&&
+    (sound.instrument??'electric')===(lesson.instrument??'electric'),'Invalid saved lesson.');
   data.keywords=keywords(data.keywords??[]);
   return data;
 }

@@ -7,9 +7,12 @@ export const presetName=(id,zh)=>Object.hasOwn(tones,id)?(zh?toneNames:tones)[id
 
 // Reserve a non-searchable entry in the existing bounded index for the public preset.
 // Older versions send no marker. They remain discoverable without assigning a tone.
-export function postTerms(title,alias,tags,tone){
-  const terms=searchIndex(title,alias,[...tags,tones[tone],toneNames[tone]]);
-  return [...terms.slice(0,383),'tone:'+tone];
+export function postTerms(title,alias,tags,tone,instrument){
+  const kind=instrument==='acoustic'?['Acoustic guitar','木吉他']:instrument==='electric'?['Electric guitar','电吉他']:[];
+  const terms=searchIndex(title,alias,[...tags,tones[tone],toneNames[tone],...kind]);
+  const markers=['tone:'+tone];
+  if(kind.length)markers.push('instrument:'+instrument);
+  return [...terms.slice(0,384-markers.length),...markers];
 }
 export function indexedTone(terms){
   return Object.keys(tones).find(t=>terms?.includes('tone:'+t))||'';
@@ -30,7 +33,7 @@ export function matches(item,term){
   const key=normalizeTerm(term);
   if(!key)return true;
   if(!item.tone)return searchIndex(item.title,item.alias,item.tags).includes(key);
-  return postTerms(item.title,item.alias,item.tags,item.tone).includes(key);
+  return postTerms(item.title,item.alias,item.tags,item.tone,item.instrument).includes(key);
 }
 export function selectLessons(rows,{tempo,tone,clip,order}){
   const filtered=rows.filter(r=>(!clip||r.clip)&&(!tone||tone===r.tone)&&

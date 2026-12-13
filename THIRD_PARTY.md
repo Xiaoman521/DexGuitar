@@ -1,5 +1,7 @@
 # Third-party components
 
+* The Mac video inspector uses Core ML and Vision with [MobileNetV2FP16 from Apple](https://developer.apple.com/machine-learning/models/) for a local visual estimate. The app verifies and caches the model separately on first use. See the [TensorFlow MobileNet sources](https://github.com/tensorflow/models/tree/master/research/slim/nets/mobilenet) and [license](https://github.com/tensorflow/models/blob/master/LICENSE).
+
 * The browser backing worker uses [demucs-wasm](https://github.com/bengfarrell/demucs-wasm) 0.1.5 (MIT, see `separation/LICENSE` in the web build). It fetches the [six-source model](https://github.com/bengfarrell/demucs-wasm/tree/35c8bd5b74c56f630082058179cd8f57cb192fb2/models) on demand and checks its SHA-256 digest.
 * The Apple Silicon backing worker uses [demucs-mlx](https://github.com/ssmall256/demucs-mlx) (MIT), [MLX](https://github.com/ml-explore/mlx) and the dependencies pinned in [backing-requirements.txt](desktop/macos/backing-requirements.txt). See the packaged Python distribution metadata and licenses. On first use it fetches the verified [MLX weights](https://huggingface.co/ssmall256/demucs-mlx) for Meta's [HT Demucs six-source model](https://github.com/facebookresearch/demucs). Weights are cached separately from the application.
 

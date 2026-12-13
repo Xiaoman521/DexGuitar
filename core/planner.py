@@ -23,11 +23,13 @@ def number(v,lo,hi,field,whole=False):
 
 
 def validate(body):
-    check(type(body) is dict and not set(body)-{"notes","bpm","tone","title"}, "Use only notes, bpm, tone and title")
+    check(type(body) is dict and not set(body)-{"notes","bpm","tone","title","instrument"}, "Use only notes, bpm, tone, instrument and title")
+    instrument=body.get("instrument","electric")
+    check(instrument in ("acoustic","electric"),"Unknown guitar type")
     title=body.get('title','Practice session')
     check(type(title) is str and 0<len(title.strip()) and len(title)<=80 and title.isprintable(), 'Invalid title')
     bpm=number(body.get('bpm',85),35,210,'bpm',True)
-    tone=body.get('tone','glass')
+    tone=body.get('tone','dry' if instrument=='acoustic' else 'glass')
     check(tone in TONES,'Unknown tone')
     raw=body.get("notes")
     check(type(raw) is list and 1<=len(raw)<=180,"Supply 1 to 180 notes")
@@ -67,7 +69,10 @@ def validate(body):
     prev=-1
     for group in groups:
         n=group[0]
-        check(len(group)<=4,'Maximum four notes per attack')
+        if len(group)>4:
+            check(instrument=='acoustic' and len(group)<=6 and all(x['s'] for x in group),
+                  'Specify each string for a five or six string acoustic chord.')
+            check(len({x['s'] for x in group})==len(group),'Use different strings for a chord.')
         check(n['time']-prev>=.05999,'Separate attacks by at least 60 ms or use the same time for a chord')
         check(len({x['stroke'] for x in group})==1,'Use one stroke direction per chord')
         if len(group)>1:
@@ -78,7 +83,7 @@ def validate(body):
     return title,bpm,tone,groups
 
 
-def shapes(group):
+def shapes(group,acoustic=False):
     layers=[]
     for n in group:
         options=[]
@@ -106,17 +111,21 @@ def shapes(group):
         barre=len(fretted)-len(set(k for s,f,k in fretted))
         cost=sum(abs(a-base) for a in bases)*.68+.17*(max(fret)-min(fret))+.65*barre
         cost+=sum(.12*(k==4)+.04*(k==3) for s,f,k in fretted)+base*.019
+        if acoustic:
+            # Prefer resonant open voicings on ambiguous pitches. Never
+            # manufacture a new string or fret when a position was observed.
+            cost+=sum(.15*max(0,f-12)+.07*max(0,f-5)-.48*(f==0) for s,f,k in grip)
         found.append((cost,base,max(1,outbase),grip))
     check(found, f"No compatible hand shape at {group[0]['time']} s. Check tuning and hints.")
     return sorted(found)[:64]
 
 
-def choose(groups):
+def choose(groups,acoustic=False):
     # Layered shortest path over candidate hand positions. Preserve explicit observations.
     frontier=[(0.,None,())]
     for i,g in enumerate(groups):
         next_layer=[]
-        for cost,base,out,grip in shapes(g):
+        for cost,base,out,grip in shapes(g,acoustic):
             best=None
             for score,last,path in frontier:
                 total=score+cost
@@ -161,7 +170,8 @@ def anchors(base,grip):
 
 def plan(body):
     title,bpm,tone,groups=validate(body)
-    path=choose(groups)
+    acoustic=body.get('instrument')=='acoustic'
+    path=choose(groups,acoustic)
     frames={};events=[]
     def frame(t,a):frames[round(max(0,t),5)]=a
     for j,(g,(_,base,exitbase,grip)) in enumerate(zip(groups,path)):
@@ -198,6 +208,8 @@ def plan(body):
         if j==0:frame(0,a)
         frame(t-.008,a)
         order=sorted(zip(g,grip),key=lambda x:x[0]['stroke']*x[1][0])
+        # A complete six-string sweep must finish before the next attack.
+        spacing=min(.014,(next_t-t-.01)/max(1,len(order)-1))
         for i,(n,(s,f,k)) in enumerate(order):
             # An active string's earlier note ends on re-attack.
             for e in reversed(events):
@@ -206,7 +218,7 @@ def plan(body):
                     break
             ev=dict(time=t,end=n['end'],string=s,fret=f,finger=k,midi=n['midi'],
                     technique=n['tech'],stroke=n['stroke'] if n['tech'] in ('pick','mute') else 0,
-                    rakeOffset=round(i*.014,4),muted=n['tech']=='mute')
+                    rakeOffset=round(i*spacing,4),muted=n['tech']=='mute')
             vibstart=t
             if n['tech']=='slide':
                 ev['slide']=[[start,previous.get('slide',[[0,previous['fret']]])[-1][1]],[t,f]]
@@ -230,5 +242,6 @@ def plan(body):
     length=round(max(e['end'] for e in events)+.22,3)
     frame(length,frames[max(frames)])
     return dict(title=title,bpm=bpm,tone=tone,events=events,
+                **({'instrument':body['instrument']} if 'instrument' in body else {}),
                 poses=[dict(time=t,anchors=frames[t]) for t in sorted(frames)],
                 sourceClip=dict(durationSeconds=length))

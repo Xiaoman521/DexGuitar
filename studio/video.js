@@ -1,15 +1,31 @@
-import {t,chinese} from './i18n.js';
+import {t} from './i18n.js';
 import {backingPlayer} from './backing.js';
 
-export function videoInput({submit,skill,separate}){
+export function videoInput({submit,skill,separate,identify}){
   const $=id=>document.getElementById(id);
   const zone=$('movieZone'),video=$('moviePreview'),go=$('videoStart');
   let current=null,url='',busy=false,desktop=false,model=false,warning='',clock=0,start=0;
   const band=backingPlayer($,video);
   let enabled=false,audioOnly=false,auto=false,task=null,ready=false,error='';
   let web=false,percent=null,phase='';
+  let probe=null,kind='';
+  const choice=$('videoInstrument');
+  async function previewInstrument(){
+    if(!desktop||!current||warning||busy||audioOnly||!video.duration||video.duration>30.05||
+       choice.value!=='auto'||probe||kind)return;
+    const request=probe=new AbortController();
+    status();
+    try{
+      const result=await identify(current,request.signal);
+      if(probe===request)kind=['acoustic','electric'].includes(result)?result:'unknown';
+    }catch{if(probe===request)kind='unknown'}
+    finally{if(probe===request){probe=null;status()}}
+  }
+  choice.onchange=()=>{
+    if(choice.value!=='auto'){probe?.abort();probe=null}
+    status();previewInstrument();
+  };
   function status(){
-    const zh=chinese();
     const practiceOnly=enabled&&(audioOnly||video.duration>30.05);
     $('route').hidden=practiceOnly;
     const valid=enabled&&current&&!warning&&video.duration;
@@ -24,23 +40,32 @@ export function videoInput({submit,skill,separate}){
     $('backingStatus').textContent=error?t(error):task?progress:ready?'':t(web?
       'Local processing · First use downloads a 39 MiB model.':'Local processing · First use downloads a 105 MiB model.');
     $('backingStatus').classList.toggle('warning',!!error);
-    go.hidden=$('movieHelp').hidden=practiceOnly;
+    go.hidden=$('movieHelp').hidden=$('guitarChoice').hidden=practiceOnly;
+    choice.disabled=busy;
+    const label=$('guitarResult');
+    label.hidden=practiceOnly||choice.value!=='auto'||(!probe&&!kind);
+    label.textContent=t(probe?'Checking the guitar on this Mac… First use downloads a 12 MiB model.':
+      kind==='acoustic'?'Detected an acoustic guitar.':kind==='electric'?'Detected an electric guitar.':
+      'Guitar unclear. Choose a type or let Astra check the full video.');
     if(ready)band.paint();
     $('movieHelp').textContent=desktop?(model?t('The clip goes to your signed-in Codex account for Astra inference. MuJoCo runs on your Mac.'):t('Install Codex and sign in with an Astra account. Restart DexGuitar after installation.')):
       t('In Codex, select GPT-6.3-Astra and attach your video. We recommend a reasoning effort of xhigh or higher.');
     go.textContent=busy?t('Reconstructing…'):desktop?t('Generate with my Astra ↗'):t('Continue in Codex ↗');
-    go.disabled=busy||!!task||practiceOnly||!!warning||(desktop&&(!model||!current))||!!(current&&!video.duration);
+    go.disabled=busy||!!task||!!probe||practiceOnly||!!warning||(desktop&&(!model||!current))||!!(current&&!video.duration);
     $('movieFile').disabled=busy;
     $('chooseMovie').disabled=busy;
     $('movieClear').disabled=busy;
     $('movieStatus').classList.toggle('warning',!!warning);
     if(busy){
       const elapsed=Math.floor((Date.now()-start)/1000);
-      $('movieStatus').textContent=(zh?'正在分析视频和音频并拟合双手，完成前请保持应用打开。':'Analyzing audio and video and fitting both hands. Keep the app open.')+'  '+Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
+      const detect=$('videoInstrument').value==='auto';
+      $('movieStatus').textContent=(detect?t('Identifying the guitar, transcribing and fitting both hands…'):t('Transcribing and fitting both hands…'))+'  '+Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
     }else $('movieStatus').textContent=warning?t(warning):current&&video.duration?
       video.duration.toFixed(2)+' s   ·   '+(current.size/1048576).toFixed(1)+' MB'+(audioOnly?'':'   ·   '+video.videoWidth+' × '+video.videoHeight):'';
   }
   function clear(){
+    probe?.abort();probe=null;kind='';
+    if(current)$('videoInstrument').value='auto';
     task?.abort();task=null;ready=false;auto=false;error='';audioOnly=false;
     band.reset();video.hidden=false;video.classList.remove('audioOnly');$('backingFile').value='';
     video.pause();video.removeAttribute('src');video.load();
@@ -67,6 +92,7 @@ export function videoInput({submit,skill,separate}){
       warning=enabled?'Choose audio or video up to 5 minutes.':'Choose a clip up to 30 seconds.';
     status();
     if(auto&&!warning){auto=false;generate()}
+    else previewInstrument();
   };
   video.onerror=()=>{if(current){warning=audioOnly?'Cannot decode audio. Try MP4 or WAV up to 5 minutes.':'This video cannot be decoded. Try an H.264 MP4.';status()}};
   async function generate(){
@@ -98,11 +124,12 @@ export function videoInput({submit,skill,separate}){
   go.onclick=async()=>{
     if(go.disabled)return;
     band.pause();
-    if(!desktop){skill();return}
+    const instrument=$('videoInstrument').value;
+    if(!desktop){skill(instrument);return}
     const file=current;
     if(!confirm(t('Send this video to GPT-6.3-Astra using your own Codex quota? The resulting lesson will save to your private library.')))return;
     busy=true;start=Date.now();status();clock=setInterval(status,1000);
-    try{await submit(file);if(current===file)reset()}
+    try{await submit(file,instrument);if(current===file)reset()}
     catch(e){if(current===file){busy=false;clearInterval(clock);status();$('movieStatus').classList.add('warning');$('movieStatus').textContent=t(e.message)}}
   };
   return {configure(settings){

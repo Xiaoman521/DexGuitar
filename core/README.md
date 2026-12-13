@@ -1,5 +1,11 @@
 # DexGuitar simulation engine
 
+### Guitar selection
+
+Scores accept optional `instrument` values `acoustic` and `electric`. An absent field keeps the old electric behavior. Tone is a separate effects setting. The acoustic default is `dry`. For acoustic chords of five or six notes, specify each distinct string to bound fingering search. Both instruments use the existing 648 mm contact geometry.
+
+The authenticated loopback host accepts `POST /api/instrument` with `X-DexGuitar-Submit: instrument`, `X-Video-Format` and a raw video body. It returns only an `instrument` value, including `unknown` for ambiguous or unavailable observations. This preview runs without Codex. `POST /api/astra` accepts `X-Guitar-Type` set to `auto` (default), `acoustic` or `electric`. Automatic mode rechecks the submitted video independently of preview state. Manual choices bypass classification. The existing single Astra request includes the instrument-specific analysis instructions.
+
 ### Local Studio backing worker
 
 The Mac Studio host (`tools/studio.py`) exposes `POST /api/backing` only when the native decoder and `demucs-mlx` are available. This is separate from the WSGI service and the portable tutorial engine. Use `./Studio.command` from the repository root on Apple Silicon. To prefetch weights, run `core/.venv/bin/python -m demucs_mlx.hub download htdemucs_6s --output-dir ~/.cache/demucs-mlx`.

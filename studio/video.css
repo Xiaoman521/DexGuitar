@@ -10,6 +10,9 @@
 #movieStatus{margin-top:9px;margin-bottom:10px;font-variant-numeric:tabular-nums}
 #movieStatus.warning{color:#ffbf8c}
 #videoStart{width:100%;min-height:49px;font-size:15px}
+#guitarChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0;color:#dbe4dc}
+#videoInstrument{width:auto;max-width:100%;min-height:38px;font-size:14px}
+#guitarResult{font-size:13px;line-height:1.55;color:var(--lime);margin:-4px 0 13px}
 #movieHelp{margin-top:14px}
 #route{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;letter-spacing:.04em;color:#c4cec8;margin-bottom:18px}
 #route b{font-weight:600;color:#ccfc8f}

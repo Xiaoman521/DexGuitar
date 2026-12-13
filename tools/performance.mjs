@@ -9,7 +9,7 @@ export async function stageTemplate(){
   const code=['"use strict";','const rig='+await read('rig.json')+';',
     'const shadowData="'+await read('shadow.b64')+'",synthData="'+synth+'";',
     'const practiceCopy='+JSON.stringify(JSON.parse(await readFile('core/practice.json','utf8')))+';',
-    pulse,await read('tips.js'),await read('replay.js'),await read('session.js'),await read('player.js'),await read('report.js')].join('\n');
+    pulse,await read('tips.js'),await read('replay.js'),await read('session.js'),await read('acoustic.js'),await read('player.js'),await read('report.js')].join('\n');
   // Parse the combined player as part of the build. Never evaluate lesson input.
   new Function(code);
   const script=s=>'<script>'+s.replaceAll(/<\/script/gi,'<\\/script')+'</script>';

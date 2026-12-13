@@ -1,7 +1,8 @@
 // Modal solution of a plucked, damped string. The initial triangular displacement
 // comes from the simulated pick deflection. No reference audio enters this worker.
-function renderDry({events,length,pickup=1}){
+function renderDry({events,length,pickup=1,instrument='electric'}){
   const rate=32000,N=Math.ceil(length*rate),out=new Float32Array(N);
+  const acoustic=instrument==='acoustic';
   const pi=Math.PI,tau=2*pi,temper=m=>440*Math.pow(2,(m-69)/12);
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   let seed=154382;
@@ -42,6 +43,9 @@ function renderDry({events,length,pickup=1}){
     // The two pole rows sit 145 and 36 mm from the bridge in this model.
     // Integrate transverse velocity over a small effective magnetic aperture.
     const senseAt=(h,L)=>{
+      // The acoustic bridge transmits the string's slope to the soundboard.
+      // No spatial notches from the magnetic pickups on this path.
+      if(acoustic)return 1/(1+(h*648/L/48)**2);
       const q=pi*h/L,span=q*6.3,window=Math.sin(span)/span;
       const neck=Math.sin(q*145),bridge=1.12*Math.sin(q*36);
       const v=pickup===0?neck:pickup===2?bridge:.5*(neck+bridge);
@@ -58,9 +62,10 @@ function renderDry({events,length,pickup=1}){
       // Initial Fourier displacement, damped modal velocity at the pickup.
       const exc=Math.sin(h*pi*xPick)/(h*h*Math.sin(pi*xPick));
       response[h]=senseAt(h,lengthMM);delta[h]=0;
-      A[h]=amp*exc*Math.pow(h,.82)*Math.exp(-.065*h)*(note.pick?1:Math.exp(-.20*(h-1)));
+      A[h]=amp*exc*Math.pow(h,acoustic?1:.82)*Math.exp(-(acoustic?.034:.065)*h)*(note.pick?1:Math.exp(-.20*(h-1)));
       phase[h]=(note.stroke===1?8192:0)+380*h;
-      decay[h]=Math.exp(-(1.19+.059*h*h+.106*h+s*.028)/rate);
+      const loss=acoustic?(note.f?1.91:1.38)+.083*h*h+.21*h+s*.042:1.19+.059*h*h+.106*h+s*.028;
+      decay[h]=Math.exp(-loss/rate);
       step[h]=16384/rate*h*Math.sqrt((1+stiff*h*h)/(1+stiff));
     }
     // Accurately timed slides include plateaus. All time points have already
@@ -106,7 +111,7 @@ function renderDry({events,length,pickup=1}){
       }
       const edge=Math.min(1,age/.0026)*clamp((end+fade-t)/Math.max(.0001,fade),0,1);
       lp+=.26*(noise()-lp);
-      const scrape=age<.085?lp*amp*(note.pick?.43:.12)*Math.exp(-age*149):0;
+      const scrape=age<.085?lp*amp*(note.pick?(acoustic?.72:.43):.12)*Math.exp(-age*(acoustic?111:149)):0;
       out[j]+=edge*(value+scrape);
     }
   }
@@ -122,6 +127,20 @@ function renderDry({events,length,pickup=1}){
       z1=x*b1-a1*y+z2;z2=x*b2-a2*y;
       out[j]=cut?y:x+gain*y;
     }
+  }
+  if(acoustic){
+    // Voiced air, top and back modes plus a short, diffuse room tail.
+    // These are synthesis parameters, not measurements of the filmed guitar.
+    section(102,6.8,.74);section(151,5,-.28);section(198,9,.6);
+    section(287,7,.35);section(389,9,.2);section(762,5,.11);
+    section(6550,.75,1,true);
+    let peak=0;
+    for(let j=0;j<N;j++){
+      const v=out[j]+.073*(out[j-557]||0)+.046*(out[j-941]||0)-.031*(out[j-1447]||0);
+      out[j]=v;peak=Math.max(peak,Math.abs(v));
+    }
+    for(let j=0;j<N;j++)out[j]*=.8/(peak||1)*Math.min(1,(N-j)/600);
+    return {rate,out};
   }
   section(128,5.4,.12);section(246,7,-.076);section(392,9,.049);
   section([3190,4320,3650][pickup],[.94,.86,1.08][pickup],1,true);
@@ -229,7 +248,7 @@ function effectRack(input,rate,bpm,fx){
 let cache;
 function renderStrings(spec){
   const {length,bpm,click,fx={params:[19,60,30,30,39]}}=spec;
-  const key=JSON.stringify([length,bpm,spec.pickup??1,spec.events]);
+  const key=JSON.stringify([length,bpm,spec.instrument??'electric',spec.pickup??1,spec.events]);
   if(!cache||key!==cache.key)cache={key,...renderDry(spec)};
   const {out:dry,rate}=cache;
   const [out,right]=effectRack(dry,rate,bpm,fx);

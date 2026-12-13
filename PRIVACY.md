@@ -12,6 +12,8 @@ On launch and when you choose **Check for Updates…**, the Mac app requests the
 
 ### Private library
 
+**Guitar detection.** Selecting a lesson video in automatic mode may download a verified classifier from Apple to `~/Library/Caches/DexGuitar`. The Mac app checks frames locally and removes the temporary copy. The model download sends no media. You can select a guitar type manually. The choice and how it was determined may be stored in the lesson. Submitting a clip to Astra requires a separate confirmation.
+
 **Local backing tracks.** When you choose guitar separation, signed-in Studio processes the media on your device. The browser downloads a verified model from GitHub and may cache it in site storage. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. The player keeps your backing in memory for this session. You can save a local WAV. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
 
 Generating or importing a lesson saves the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode, simulated joint motion, contact counts and a review of uncertain passages. Desktop lessons may include estimated fret markers and a coarse loudness envelope. This data is stored to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
@@ -51,6 +53,8 @@ Mac 版通过系统浏览器完成 Google 和 GitHub 授权。官方 Firebase �
 Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexGuitar 最新公开正式版。GitHub 会收到 IP 地址和常规请求头。版本比较在本机完成，跳过的版本号也只保存在这台 Mac 上。检查时不会发送账号、课程、视频或提示词。选择「立即更新」后，浏览器会打开 GitHub 下载链接。
 
 ### 私人曲库
+
+**琴型识别。** 在自动识别模式下选择课程视频时，Mac 版可能从 Apple 下载并校验模型，缓存于 `~/Library/Caches/DexGuitar`。客户端在本机检查画面，随后删除临时副本。下载模型时不会发送视频。你也可以手动选择琴型。选用的琴型及其判断方式可能随课程保存。提交视频给 Astra 仍需单独确认。
 
 **本地伴奏。** 登录练习室并选择去吉他后，所选音视频在本机处理。网页从 GitHub 下载并校验模型，可以缓存在浏览器的站点存储中。Mac 客户端从 Hugging Face 下载模型，默认缓存到 `~/.cache/demucs-mlx`，处理结束后清理临时媒体和输出文件。下载模型时不会发送录音。播放器在本次会话中保留自己生成的伴奏，可另存为本地 WAV。调用 Astra 生成课程和分享原片需另行操作。部分官方示范附有预制伴奏，随社区课程一起存储。
 

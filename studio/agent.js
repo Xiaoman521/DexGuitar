@@ -117,13 +117,17 @@ export function agentDialog({acceptLesson,acceptTags}){
       submit(p,decodePacket(JSON.parse(await file.text()),p.tags));
     }catch{if(pending===p)info('Invalid lesson or keywords.',true)}
   };
-  $('toggleSetup').onclick=()=>open(pending.summary,!pending.setup);
+  $('toggleSetup').onclick=()=>open(pending.summary,!pending.setup,pending.instrument);
 
-  function open(summary='',setup=false){
+  function open(summary='',setup=false,instrument='auto'){
     reset();
     const tags=!!summary;
-    const prompt=setup?installRequest(chinese()):instruction(summary,chinese());
-    pending={summary,tags,setup,prompt};
+    let prompt=setup?installRequest(chinese()):instruction(summary,chinese());
+    if(!setup&&!tags)prompt+=t(({
+      acoustic:' Use the acoustic guitar profile.',
+      electric:' Use the electric guitar profile.'
+    })[instrument]||' Identify the lead guitar as acoustic or electric before transcribing.');
+    pending={summary,tags,setup,prompt,instrument};
     if(setup){
       $('agentTitle').textContent=t('Set up DexGuitar');
       $('agentExplain').textContent=t('Send this sentence once to install DexGuitar.');

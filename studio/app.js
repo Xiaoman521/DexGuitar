@@ -167,6 +167,7 @@ function loadScore(raw,tags=[]){
   extraTags=keywords(tags);
   const score=normalize(raw);
   $('title').value=score.title;$('tone').value=score.tone;$('bpm').value=score.bpm;
+  $('scoreInstrument').value=score.instrument||'electric';
   notes=score.notes;drawRows();
 }
 function el(tag,content,css){
@@ -247,7 +248,9 @@ function paintLibrary(id){
       const {title,count,tone,bpm,created,payload,mode}=d.data();
       const item=el('div','','item'),body=el('button','','open'),track=el('span','','track');
       const meta=created?.toDate().toLocaleDateString(chinese()?'zh-CN':'en',{month:'short',day:'numeric'})||'';
-      track.append(el('b',title),el('span',t(count+' notes')+' · '+bpm+' BPM · '+t({glass:'Glass clean',dry:'Dry',drive:'Blues drive',ambient:'Ambient'}[tone])),el('span',meta+' · '+(mode==='mujoco'?'MuJoCo':t('Browser'))));
+      let label={glass:'Glass clean',dry:'Dry',drive:'Blues drive',ambient:'Ambient'}[tone];
+      try{if(JSON.parse(payload)?.lesson?.instrument==='acoustic')label='Acoustic guitar'}catch{}
+      track.append(el('b',title),el('span',t(count+' notes')+' · '+bpm+' BPM · '+t(label)),el('span',meta+' · '+(mode==='mujoco'?'MuJoCo':t('Browser'))));
       body.append(el('span','▶','play'),track);
       body.onclick=async()=>{
         try{await showLesson(checkedResult(JSON.parse(payload)),d.id,true,id)}
@@ -362,6 +365,9 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
   if(reference)hide('watchClip');
   page('viewer');hide('retry');notice();
+  if(!meta&&data.review?.instrumentSource==='fallback')notice('Guitar unclear. Using electric guitar. You can choose a guitar type before generating again.');
+  if(!meta&&data.review?.instrumentSource==='estimated')notice(data.lesson.instrument==='acoustic'?
+    'Estimated acoustic guitar. You can choose the guitar type manually.':'Estimated electric guitar. You can choose the guitar type manually.');
   if(backing)notice('Choose Backing in the player to practice with the metronome.');
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
   if(meta){text('syncState','Community');return}
@@ -372,7 +378,8 @@ click('generate',async()=>{
   if(!session)return;
   const id=epoch;
   try{
-    const score=normalize({title:$('title').value,bpm:Number($('bpm').value),tone:$('tone').value,notes});
+    const score=normalize({title:$('title').value,bpm:Number($('bpm').value),tone:$('tone').value,
+      instrument:$('scoreInstrument').value,notes});
     $('generate').disabled=true;text('generate','Generating…');
     notice(settings.localEngine?'Fitting both hands and simulating string contacts…':'Loading the Python planner and calculating fingerings…');
     const data=checkedResult(await perform(score));data.keywords=extraTags;
@@ -497,14 +504,23 @@ click('viewerBacking',async()=>{
   }
 });
 const movie=videoInput({
-  skill:()=>assistant.open(),separate,
-  async submit(file){
+  skill:instrument=>assistant.open('',false,instrument),separate,
+  async identify(file,signal){
+    if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')return 'unknown';
+    const token=await session.getIdToken();
+    const r=await fetch('./api/instrument',{method:'POST',redirect:'error',body:file,signal,
+      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'instrument',
+        'X-Video-Format':file.name.split('.').pop().toLowerCase()}});
+    return r.ok?(await r.json()).instrument:'unknown';
+  },
+  async submit(file,instrument){
     if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')throw Error('Open DexGuitar Desktop.');
     const id=epoch;
     const token=await session.getIdToken();
     if(!validSession(id))return;
     const r=await fetch('./api/astra',{method:'POST',redirect:'error',body:file,
-      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'astra-6.3','X-Video-Format':file.name.split('.').pop().toLowerCase()}});
+      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'astra-6.3','X-Guitar-Type':instrument,
+        'X-Video-Format':file.name.split('.').pop().toLowerCase()}});
     const result=await r.json();
     if(!r.ok)throw Error(result.error||'Rendering failed.');
     if(validSession(id))await receiveLesson(result,file);

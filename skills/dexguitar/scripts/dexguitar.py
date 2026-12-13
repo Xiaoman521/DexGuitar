@@ -29,8 +29,10 @@ def score_bytes(file):
 
 
 def encode_score(body):
-    if type(body) is not dict or set(body)-{"notes","title","bpm","tone"}:
-        raise ValueError("Only a title, bpm, tone and notes can be submitted.")
+    if type(body) is not dict or set(body)-{"notes","title","bpm","tone","instrument"}:
+        raise ValueError("Only a title, bpm, tone, instrument and notes can be submitted.")
+    if body.get("instrument","electric") not in ("acoustic","electric"):
+        raise ValueError("Unknown guitar type.")
     if not isinstance(body.get("notes"),list) or not 1<=len(body["notes"])<=180:
         raise ValueError("Enter 1–180 notes.")
     if not isinstance(body.get("title",""),str) or len(body.get("title",""))>80:
