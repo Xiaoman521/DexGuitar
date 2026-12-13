@@ -24,7 +24,7 @@ Select **GPT-6.3-Astra** in Codex for both setup and lesson creation. We recomme
 Install the latest release of https://github.com/Xiaoman521/DexGuitar and test the demo.
 ```
 
-Start a fresh local chat after setup. For each lesson, attach your guitar video and send this line.
+For direct use in Codex, start a fresh local chat after setup. Attach your guitar video and send this line.
 
 ```text
 Please use DexGuitar to make a lesson from this video.
@@ -71,7 +71,7 @@ Click the **7** on the high E string in the TAB and choose **0.5×**. Hold fret 
 | Start here | What to do |
 | --- | --- |
 | **Astra chat** | Attach the clip and send the short request above. Keep the HTML for offline practice and the `.dglesson` for importing later. |
-| **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose **Continue in Codex** and attach your video in chat. Keep Studio open, check the returned lesson and choose **Save to private library**. |
+| **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose the video once, then **Continue in Codex**. Send the draft on the same computer and allow local network access if prompted. Keep Studio open for progress, review the returned lesson and choose **Save to private library**. |
 | **macOS · Coming soon** | Desktop downloads are paused. Use the [web studio](https://dexguitar-b75da6e13d.web.app/). |
 
 Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, up to four simultaneous notes (six for acoustic chords or explicit strums with known strings) and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
@@ -100,7 +100,7 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 ## Identify the guitar in a video
 
-Choose a video in Studio and leave **Guitar type** on **Auto-detect from video**. The Mac app checks several frames locally and downloads an approximately 12 MiB model from Apple on first use. Review the result or choose **Acoustic guitar** or **Electric guitar** before confirming generation with Astra. On the web, update the DexGuitar Skill and attach the video in Codex. The Skill identifies the lead guitar before transcription. Choose manually for a close-up of a neck or several guitars in one shot.
+Choose a video in Studio and leave **Guitar type** on **Auto-detect from video**. The Mac app checks several frames locally and downloads an approximately 12 MiB model from Apple on first use. Review the result or choose **Acoustic guitar** or **Electric guitar** before confirming generation with Astra. On the web, update the DexGuitar Skill and choose the video in Studio. The Skill identifies the lead guitar before transcription. Choose manually for a close-up of a neck or several guitars in one shot.
 
 During transcription the model compares frames around attacks and selects fingerstyle, flat picking or hybrid picking per passage. Choose **Pluck** for the right hand. The letters p, i, m, a and c stand for thumb, index, middle, ring and little finger. A plus sign means simultaneous releases, a roll staggers the fingers and arrows show brush direction. A worn thumb pick frees the index. The ≈ symbol marks estimated actions. Older scores keep their original picking motion until you analyze the video again.
 
@@ -120,7 +120,7 @@ Once a community 3D lesson loads its reference clip, you can also select **Remov
 
 Choose a video up to 5 minutes and 250 MiB. Use **Choose a 3D section** beside the file name for a custom section, a specific number of 30-second sections, or the whole recording. Selecting three sections starting at 15 seconds covers seconds 15 through 105. The last section ends at the end of the file if necessary.
 
-On the web, install the latest DexGuitar skill. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
+On the web, use DexGuitar Skill 1.0.1 or later. Send the draft in local Codex. It shows text only. The Skill receives the full source video over a temporary local connection and processes the requested sections. Keep the tab open for transfer, transcription, simulation and return status. If interrupted, import the .dglesson in the same dialog to keep the selected range and backing. **Import lesson (.dglesson)** on the main page opens a previously exported lesson on its own.
 
 Studio fits up to 360 notes per simulation, then automatically splits denser passages between complete attacks, preferring rests. It reuses the transcription and keeps every chord voice. A 408-note phrase still counts as one 30-second selection.
 
@@ -128,7 +128,7 @@ The private library shows one continuous lesson with a single timeline, includin
 
 Some official demos, including [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3), include a prepared track. Select **Backing** in the player to practice without downloading the model.
 
-Tracks you generate stay out of the library, community and standard HTML exports. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
+The player aligns your backing to the selected section and keeps it selected if you were practicing with it. Select **Include backing** before downloading the interactive HTML to keep an extractable copy offline. Your generated track stays out of the private library, community and standalone files returned by Codex. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
 
 ## Development
 

@@ -1,4 +1,4 @@
-// The browser never sends an account token, score or video to the loopback listener.
+// Legacy result and keyword exchange. Selected videos use the separate handoff protocol.
 const fail=()=>{throw new Error('Invalid lesson or keywords.')};
 // Chunk budgets apply to rendered pieces, never to a player's selection.
 export const partNotes=360, maxLessonBytes=20000000;

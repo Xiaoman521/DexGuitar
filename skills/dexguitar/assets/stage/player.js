@@ -1313,6 +1313,12 @@ function loadPerformance(){
   const initial=$('dg-media').textContent.trim();
   const choose=$('audioMode').querySelectorAll('button')[1];
   choose.disabled=true;$('clipStatus').hidden=true;
+  function setBacking(backing,src){
+    grid={...backing,bpm:backing.manual?backing.bpm:lessonTempo(backing.bpm,sourceTempo)};
+    band.preservesPitch=true;band.src=src;
+    $('bandMode').textContent=document.documentElement.lang.startsWith('zh')?'伴奏':'Backing';
+    $('bandMode').hidden=false;
+  }
   function setSource(file,backing,offset=0){
     if(!file)return;
     sourceOffset=Number.isFinite(offset)&&offset>=0&&offset<=300?offset:0;
@@ -1322,10 +1328,7 @@ function loadPerformance(){
       $('bandMode').hidden=true;
     }
     if(backing?.blob instanceof Blob&&backing.blob.type==='audio/wav'){
-      grid={...backing,bpm:backing.manual?backing.bpm:lessonTempo(backing.bpm,sourceTempo)};band.preservesPitch=true;
-      band.src=URL.createObjectURL(grid.blob);
-      $('bandMode').textContent=document.documentElement.lang.startsWith('zh')?'伴奏':'Backing';
-      $('bandMode').hidden=false;
+      setBacking(backing,URL.createObjectURL(backing.blob));
     }
     if(video.src.startsWith('blob:'))URL.revokeObjectURL(video.src);
     video.src=typeof file==='string'?file:URL.createObjectURL(file);
@@ -1334,6 +1337,14 @@ function loadPerformance(){
   }
   $('sourceFile').onchange=e=>setSource(e.target.files[0]);
   if(initial)setSource(initial);
+  const embedded=$('dg-backing')?.textContent;
+  if(embedded){
+    const {audio,...settings}=JSON.parse(embedded);
+    if(audio.startsWith('data:audio/wav;base64,')){
+      setBacking(settings,audio);
+      chooseSource(band);
+    }
+  }
   window.addEventListener('message',e=>{
     if(parent===window||e.source!==parent||e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;
     if(e.data.selectBand)pause();

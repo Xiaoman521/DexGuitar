@@ -1,0 +1,175 @@
+// Run with the local Firebase emulators, tools/studio.py --browser-only --emulators,
+// Playwright and a synthetic MP4 of at least 66 s and over 2 MiB. No model/API call.
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const {execFile}=require('node:child_process');
+const run=require('node:util').promisify(execFile);
+const {randomUUID}=require('node:crypto');
+const {chromium}=require('playwright');
+const root='http://127.0.0.1:8766';
+const home=process.env.DG_HOME;
+const skill=home?path.join(home,'.agents/skills/dexguitar'):path.resolve('skills/dexguitar');
+const work=fs.mkdtempSync(path.resolve('out/handoff-'));
+const source=fs.readFileSync(process.argv[2]);
+const multi=process.argv.includes('--multi');
+const backing=process.argv.includes('--backing');
+const lang=multi?'en':'zh';
+const studio=async(...args)=>{
+  const {stdout}=await run(process.env.PYTHON||'python3',[path.join(skill,'scripts/studio.py'),...args],
+    {cwd:work,env:home?{...process.env,HOME:home}:process.env,timeout:60000});
+  return stdout;
+};
+(async()=>{
+  assert.ok((await (await fetch(root+'/config.json')).json()).emulators);
+  const browser=await chromium.launch({executablePath:process.env.BROWSER_BIN||undefined,
+    args:['--enable-unsafe-swiftshader','--mute-audio']});
+  const page=await browser.newPage({viewport:{width:1250,height:920}});
+  let commits=0;
+  const errors=[];
+  page.setDefaultTimeout(15000);
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('request',request=>{
+    if(request.url().includes(':commit')){
+      commits++;
+      assert.doesNotMatch(request.postData(),/source\.mp4|private-take|--connect|data:video|data:audio|dg-backing/);
+    }
+  });
+  try{
+    if(process.env.DG_MODEL)await page.route('https://raw.githubusercontent.com/**/htdemucs_6s.ort.gzipped',
+      route=>route.fulfill({path:process.env.DG_MODEL,headers:{'Access-Control-Allow-Origin':'*'}}));
+    await page.addInitScript(({language,dropReply})=>{
+      if(window===top)localStorage.setItem('dexguitar-language',language);
+      if(window===top&&dropReply){
+        const fetch=window.fetch;
+        window.fetch=async(...args)=>{
+          const response=await fetch(...args);
+          if(!globalThis.interrupted&&String(args[0]).endsWith('/v2/chunk')){
+            globalThis.interrupted=true;
+            throw new TypeError('Simulate loss of a chunk acknowledgement');
+          }
+          return response;
+        };
+      }
+      addEventListener('message',e=>{
+        if(e.data?.type==='dg-video'){
+          globalThis.reference=[e.data.offset,e.data.file.size];
+          globalThis.backing=e.data.backing?.blob?.size;
+        }
+      });
+    },{language:lang,dropReply:multi});
+    await page.goto(root);
+    await page.click('#switch');
+    await page.fill('#email',randomUUID()+'@example.com');
+    await page.fill('#password',randomUUID());
+    await page.click('#authSubmit');
+    await page.waitForSelector('#movieZone');
+    assert.ok(await page.isDisabled('#videoStart'));
+    await page.setInputFiles('#movieFile',{name:'private-take.mp4',mimeType:'video/mp4',buffer:source});
+    await page.waitForSelector('#sectionStart');
+    if(backing){
+      await page.click('#backingStart');
+      await page.waitForSelector('#backingControls',{timeout:180000});
+      await page.fill('#bandTempo','91');
+      await page.fill('#bandOffset','125');
+      await page.click('#justBand');
+    }
+    await page.fill('#sectionStart',multi?'5':'15');
+    if(multi){
+      await page.selectOption('#sectionMode','units');
+      await page.selectOption('#sectionCount','2');
+    }else await page.fill('#sectionLength','6');
+    await page.click('#videoStart');
+    await page.waitForSelector('#agentSource');
+    await page.click('#toggleSetup');
+    assert.ok(await page.isHidden('#agentSource'));
+    await page.click('#toggleSetup');
+    const draft=await page.getAttribute('#launch','href');
+    assert.ok(draft.startsWith('codex://threads/new?prompt='));
+    const prompt=new URL(draft).searchParams.get('prompt');
+    assert.doesNotMatch(prompt,/private-take|blob:|data:video/);
+    assert.match(prompt,multi?/5–35, 35–65/:/15 秒至第 21 秒/);
+    const job=prompt.match(/--connect ([a-f0-9]{32})/)[1];
+    await page.locator('#agent').screenshot({path:work+'/draft.png'});
+    await page.evaluate(()=>{
+      const label=document.getElementById('jobLabel');
+      globalThis.steps=[];
+      new MutationObserver(()=>steps.push(label.textContent)).observe(label,{childList:true});
+      document.getElementById('launch').addEventListener('click',event=>event.preventDefault());
+    });
+    await page.click('#launch');
+    await page.waitForSelector('#jobProgress');
+    const connecting=studio('--connect',job);
+    await page.waitForSelector('#jobSteps li:nth-child(2)[aria-current]');
+    const received=(await connecting).match(/Video received: (.+)/)[1];
+    assert.deepEqual(fs.readFileSync(received),source);
+    if(multi)assert.equal(await page.evaluate(()=>globalThis.interrupted),true);
+    assert.equal(commits,0);
+    await page.locator('#agent').screenshot({path:work+'/progress.png'});
+    const score=JSON.parse(fs.readFileSync(path.join(skill,'assets/demo.json')));
+    score.inspection={duration:multi?30:6};
+    fs.writeFileSync(work+'/notes.json',JSON.stringify(score));
+    const render=async n=>studio('notes.json','--out','p'+n+'.dglesson','--diagnostics','--job',job,'--section',String(n));
+    await render(1);
+    await page.waitForSelector('#jobSteps li:nth-child(3)[aria-current]');
+    if(multi){
+      await studio('--job',job,'--stage','transcribing','--section','2');
+      await page.waitForFunction(()=>document.querySelector('#jobLabel').textContent.startsWith('2 / 2'));
+      await render(2);
+    }
+    const deliver=multi?['--combine','p1.dglesson','p2.dglesson','--duration-ms','60000','--out','song.dglesson']:['--deliver','p1.dglesson'];
+    const result=await studio(...deliver,'--html','lesson.html','--language',lang,'--job',job);
+    assert.match(result,/Lesson ready for Studio/);
+    await page.waitForSelector('#acceptResult');
+    assert.equal(fs.existsSync(received),false);
+    assert.equal(commits,0);
+    await page.locator('#agent').screenshot({path:work+'/ready.png'});
+    await page.click('#acceptResult');
+    await page.waitForSelector('#viewer');
+    await page.waitForFunction(()=>/模拟器|emulator/i.test(document.querySelector('#syncState').textContent));
+    assert.equal(commits,1);
+    const frame=page.frameLocator('#lesson');
+    await frame.locator('#stage canvas').first().waitFor();
+    const reference=await frame.locator('body').evaluate(async()=>{
+      for(let i=0;i<100&&!globalThis.reference;i++)await new Promise(resolve=>setTimeout(resolve,50));
+      return globalThis.reference;
+    });
+    assert.deepEqual(reference,[multi?5:15,source.length]);
+    if(backing){
+      const bytes=44+44100*4*(multi?60:6);
+      assert.equal(await frame.locator('body').evaluate(()=>globalThis.backing),bytes);
+      assert.match(await frame.locator('#bandMode').getAttribute('class'),/on/);
+      assert.equal(await page.isChecked('#embedBacking'),false);
+      assert.equal(await page.isVisible('#clipExport'),false);
+      async function download(file){
+        const save=page.waitForEvent('download');
+        await page.click('#downloadLesson');
+        await (await save).saveAs(file);
+        return fs.readFileSync(file,'utf8');
+      }
+      assert.doesNotMatch(await download(work+'/plain.html'),/data:audio\/wav;base64,UklG/);
+      await page.check('#embedBacking');
+      const html=await download(work+'/with-band.html');
+      const track=JSON.parse(html.match(/<script id="dg-backing"[^>]+>([^<]+)</)[1]);
+      assert.equal(Buffer.from(track.audio.split(',')[1],'base64').length,bytes);
+      assert.equal(track.offset,.125-(multi?5:15));
+      assert.equal(track.bpm,91);
+      assert.doesNotMatch(html,/data:video\/mp4;base64,/);
+      const offline=await browser.newPage();
+      offline.on('pageerror',err=>errors.push(err.message));
+      await offline.goto(require('node:url').pathToFileURL(work+'/with-band.html').href);
+      await offline.locator('#bandMode.on').waitFor({timeout:10000});
+      await offline.click('#play');
+      await offline.waitForFunction(()=>window.studyTime>.1);
+      await offline.close();
+    }
+    const steps=await page.evaluate(()=>steps);
+    assert.ok(steps.some(s=>/[1-9]\d?%/.test(s)));
+    assert.deepEqual(errors,[]);
+    console.log({work,steps,commits,reference});
+  }catch(err){
+    console.error({work,errors,ui:await page.locator('#authStatus,#movieStatus,#backingStatus,#agentTitle,#jobLabel,#agentState,#notice,#syncState').allTextContents()});
+    await page.screenshot({path:work+'/error.png'});
+    throw err;
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

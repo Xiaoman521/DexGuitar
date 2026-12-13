@@ -137,13 +137,14 @@ export function videoInput({submit,skill,separate,identify}){
       'Guitar unclear. Choose a type or let Astra check the full video.');
     if(ready)band.paint();
     $('movieHelp').textContent=desktop?(model?t('The clip goes to your signed-in Codex account for Astra inference. MuJoCo runs on your Mac.'):t('Install Codex and sign in with an Astra account. Restart DexGuitar after installation.')):
-      t('In Codex, select GPT-6.3-Astra and attach your video. We recommend a reasoning effort of xhigh or higher.');
+      t(current?'Send the draft in local Codex. The Skill receives this video automatically and reports progress here.':
+        'Choose a video here to send it automatically to the DexGuitar Skill on this computer.');
     go.textContent=busy?(multi&&step>=ranges.length?t('Joining the 3D lesson…'):
       (multi?(step+1)+' / '+ranges.length+' · ':'')+t(preparing?'Preparing the section on this Mac…':'Reconstructing…')):
       !desktop?t('Continue in Codex ↗'):t(multi?(done?'Resume the 3D lesson ↗':'Generate one continuous 3D lesson ↗'):
         long?'Generate a 3D lesson from this section ↗':'Generate a 3D lesson with Astra ↗');
     go.disabled=busy||!!task||!!probe||!!previewTimer||practiceOnly||!!warning||(long&&!range)||
-      (desktop&&(!model||!current))||!!(current&&!video.duration);
+      !current||(desktop&&!model)||!video.duration;
     $('movieFile').disabled=busy;
     $('chooseMovie').disabled=busy;
     $('movieClear').disabled=busy;
@@ -224,7 +225,7 @@ export function videoInput({submit,skill,separate,identify}){
     const ranges=selection(),multi=ranges.length>1;
     const range=ranges.length?{from:ranges[0].from,to:ranges.at(-1).to}:null;
     if(longVideo()&&!range)return;
-    if(!desktop){skill(instrument,range&&{...range,units:ranges.length});return}
+    if(!desktop){skill(instrument,range&&{...range,units:ranges.length},{file:current,duration:video.duration,hasBacking:ready});return}
     const file=current;
     const done=resumable(ranges)||0;
     const message=multi?spanLabel(range)+' · '+ranges.length+' '+t('sections')+'\n'+

@@ -168,6 +168,10 @@ def main():
     delivery=ap.add_mutually_exclusive_group()
     delivery.add_argument('--offer',action='store_true',help='Offer the final result to one waiting local Studio tab.')
     delivery.add_argument('--pair',help='Single-use task code supplied by the signed-in Studio tab.')
+    delivery.add_argument('--connect',help='Receive the selected video from the original Studio tab.')
+    delivery.add_argument('--job',help='Report progress and return the final lesson to this connected Studio job.')
+    ap.add_argument('--section',type=int,choices=range(1,11),default=1,help='Current 1-based section in a connected job.')
+    ap.add_argument('--stage',choices=['transcribing','failed'],help='Begin a section or report a terminal failure.')
     ap.add_argument('--out',type=Path,help='New .dglesson file, or .dgtags for a tags-only task')
     ap.add_argument('--keywords-only',action='store_true')
     ap.add_argument('--deliver',type=Path,help='Return an already inspected .dglesson without rerendering')
@@ -180,6 +184,10 @@ def main():
     ap.add_argument('--doctor',action='store_true')
     args=ap.parse_args()
     if args.pair:connector.key_bytes(args.pair)
+    if args.stage and not args.job:ap.error('--stage requires --job.')
+    if args.connect is not None or args.job is not None:
+        if args.keywords_only or args.doctor:ap.error('Studio video jobs require a lesson.')
+        connector.key_bytes(args.connect if args.connect is not None else args.job)
     if not args.keywords_only:
         bundled=(SCRIPTS/'core/service.py').is_file()
         options=[(CORE/'.venv')/EXECUTABLE,RUNTIME/EXECUTABLE]
@@ -188,10 +196,32 @@ def main():
         if python and Path(sys.prefix).resolve()!=python.parent.parent.resolve():
             return subprocess.call([str(python),'-I',str(Path(__file__).resolve()),*sys.argv[1:]])
     if args.doctor:
-        import mujoco, scipy
+        import mujoco, scipy, handoff
         if not (CORE/'engine/bake.py').exists():raise ValueError('Incomplete engine.')
         print('DexGuitar local CPU ready · MuJoCo',mujoco.__version__,'· SciPy',scipy.__version__)
         return 0
+    if args.connect or args.stage:
+        if any((args.score,args.out,args.combine,args.deliver,args.html,args.embed_reference,args.duration_ms)):
+            ap.error('Run connection and status commands separately from rendering.')
+        import handoff
+        if args.connect:handoff.connect(args.connect)
+        elif not handoff.update(args.job,args.stage,args.section):
+            raise ValueError('Studio is no longer connected.')
+        return 0
+    if args.job:
+        import handoff
+        stage='combining' if args.combine else 'exporting' if args.deliver else 'simulating'
+        if not handoff.update(args.job,stage,args.section):
+            print('Studio unavailable. Continuing with local files.',flush=True)
+        try:
+            return render(args,ap)
+        except (Exception,SystemExit):
+            handoff.update(args.job,'retry',args.section)
+            raise
+    return render(args,ap)
+
+
+def render(args,ap):
     if args.embed_reference and not args.html:ap.error('Embedding requires --html.')
     if args.html and (args.keywords_only or args.html.suffix.lower()!='.html' or args.html.exists()):
         ap.error('Choose a new lesson HTML file.')
@@ -251,7 +281,15 @@ def main():
             for part in packet['parts']:
                 if part:print(diagnostic_markdown(part['result']),flush=True)
         if args.html:write_new(args.html,html_page(packet,args.embed_reference,args.language))
-    if args.pair or args.offer:
+    if args.job:
+        import handoff
+        if args.deliver or args.combine:
+            sent=handoff.update(args.job,'result',args.section,payload)
+            print('Lesson ready for Studio to collect. Confirm saving in the original tab.' if sent else
+                  'Saved locally. Studio can import this file.')
+        else:
+            handoff.update(args.job,'reviewing',args.section)
+    elif args.pair or args.offer:
         try:
             if args.pair:
                 print('Return to the original DexGuitar tab within 3 minutes.',flush=True)

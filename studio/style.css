@@ -163,6 +163,20 @@ html[lang^=zh] .heroLead span{display:inline-block;max-width:100%}
 .sheet label.check{align-items:start;line-height:1.6;display:flex;gap:10px;margin:15px 0}
 .sheet label.check input{flex:none;margin:2px 0 0}
 #agent{max-width:500px}
+#agentSource{display:flex;gap:12px;align-items:center;padding:14px 16px;margin-top:16px;background:#101613;border:1px solid var(--line);border-radius:12px}
+#agentSource svg{color:var(--lime);flex:none}
+#agentSource div{min-width:0}
+#agentSource b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:15px;font-weight:560}
+#agentSource small{display:block;margin-top:4px;color:var(--dim);font-variant-numeric:tabular-nums}
+#jobSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;list-style:none;padding:0;margin:16px 0 8px}
+#jobSteps li{font-size:12px;text-align:center;padding-top:7px;color:var(--dim);border-top:3px solid var(--line)}
+#jobSteps .done{color:var(--ink);border-color:#729d4d}
+#jobSteps [aria-current]{color:var(--lime);border-color:var(--lime)}
+#jobBytes{display:block;accent-color:var(--lime);width:100%;height:6px}
+#requestSummary{color:var(--dim);cursor:pointer;font-size:13px}
+#requestDetails:has(#requestSummary:not([hidden])) #taskPreview{font-size:13px;max-height:22vh;overflow:auto}
+#closeAgent{flex:none}
+#restartAgent{margin-block:8px}
 .modelAdvice{margin:14px 0 0;font-size:13px;line-height:1.65;text-wrap:pretty}
 #agentModel{text-wrap:balance;margin:18px 0 0;padding:11px 14px;border-left:2px solid var(--lime);background:#bef5700a;color:var(--ink);font-size:14px;line-height:1.6}
 #agentExplain{margin:18px 0 12px}

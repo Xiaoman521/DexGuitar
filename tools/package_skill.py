@@ -6,7 +6,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 SKILL=ROOT/"skills/dexguitar"
 FILES=["SKILL.md","agents/openai.yaml","references/input.md","scripts/dexguitar.py",
-       "scripts/studio.py","scripts/connector.py","assets/player.html","assets/three.js","assets/demo.json"]
+       "scripts/studio.py","scripts/connector.py","scripts/handoff.py","assets/player.html","assets/three.js","assets/demo.json"]
 out=ROOT/'out'
 out.mkdir(exist_ok=True)
 core=ROOT/'core'

@@ -141,10 +141,10 @@ export function backingPlayer($,video){
     $('bandRate').value='1×';rate();fullRange();time();
     $('backingControls').hidden=false;
   }
-  // Only the private, live player receives this blob. It is not lesson data.
+  // Keep audio and the listening preference local, separate from saved lesson data.
   function snapshot(){
     return result&&{blob:result.blob,bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
-      level:+$('bandGain').value/100,click};
+      level:+$('bandGain').value/100,click,selected:master===track};
   }
   return {load,pause,reset,paint,snapshot,
     position:()=>result?master.currentTime:video.currentTime,

@@ -353,7 +353,10 @@ window.addEventListener('message',e=>{
   if(e.source!==$('lesson').contentWindow||e.data?.type!=='dg-ready'||!saveId)return;
   const file=viewerFile;
   if(publicMeta&&!localBacking.has(file))return;
-  if(file)e.source.postMessage({type:'dg-video',file,offset:videoOffset(file),backing:localBacking.get(file)},'*');
+    if(file){
+      const backing=localBacking.get(file);
+      e.source.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:!!backing?.selected},'*');
+    }
 });
 function clearPlayer(){
   viewerTask?.abort();viewerTask=null;viewerFile=null;
@@ -402,6 +405,7 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   if(!meta&&data.review?.instrumentSource==='estimated')notice(data.lesson.instrument==='acoustic'?
     'Estimated acoustic guitar. You can choose the guitar type manually.':'Estimated electric guitar. You can choose the guitar type manually.');
   if(backing)notice('Choose Backing in the player to practice with the metronome.');
+  if(!meta&&localBacking.get(viewerFile))notice('The backing is local to this tab. Select Include backing when downloading to keep it offline.');
   if(data.song?.gaps.length)notice(t('No reliable notes in sections')+' '+data.song.gaps.join(', ')+'. '+t('The original timing is preserved.'));
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
   if(meta){text('syncState','Community');return}
@@ -436,30 +440,40 @@ function download(content,ext,type){
   a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 click('downloadScore',()=>download(JSON.stringify(active.score,null,2),'json','application/json'));
+function mediaURL(blob,type){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(new Blob([blob],{type}));
+  });
+}
 click('downloadLesson',async()=>{
   if(!active||publicMeta)return;
   const ref=localOriginals.get(saveId),ticket=renderTicket;
-  let source='';
-  if(ref&&!localRanges.has(ref)&&$('embedMovie').checked){
-    $('downloadLesson').disabled=true;
-    try{
-      source=await new Promise((resolve,reject)=>{
-        const reader=new FileReader();
-        reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);
-        reader.readAsDataURL(new Blob([ref],{type:/^video\/(mp4|webm|quicktime|x-m4v)$/.test(ref.type)?ref.type:'video/mp4'}));
-      });
-    }catch{notice('Cannot read this clip.',true);return}
-    finally{$('downloadLesson').disabled=false}
-  }
-  if(ticket===renderTicket)download(html.replace('__DG_REFERENCE__',source),'html','text/html');
+  const track=$('embedBacking').checked&&localBacking.get(ref);
+  $('downloadLesson').disabled=true;
+  try{
+    const source=ref&&!localRanges.has(ref)&&$('embedMovie').checked?
+      await mediaURL(ref,/^video\/(mp4|webm|quicktime|x-m4v)$/.test(ref.type)?ref.type:'video/mp4'):'';
+    let page=html.replace('__DG_REFERENCE__',source);
+    if(track?.blob&&active.replay){
+      const {bpm,manual,offset,level,click}=track;
+      const data=JSON.stringify({bpm,manual,offset,level,click,audio:await mediaURL(track.blob,'audio/wav')});
+      const marker='<script id="dg-backing" type="application/octet-stream">';
+      if(!page.includes(marker))throw Error();
+      page=page.replace(marker,()=>marker+data);
+    }
+    if(ticket===renderTicket)download(page,'html','text/html');
+  }catch{if(ticket===renderTicket)notice('Unable to export the selected media.',true)}
+  finally{$('downloadLesson').disabled=false}
 });
-// Studio and the local Skill exchange only a bounded, authenticated result.
+// Selected video jobs use the paired local Skill. Only confirmed lessons are saved.
 let working=false,dialogRev=0;
 const media=shareVideo({$,text,changed(){
   $('agreeShare').checked=false;updatePublish();
 }});
 const assistant=agentDialog({
-  acceptLesson:(data,range)=>receiveLesson(data,movie.file(data.song?range:null),range),
+  acceptLesson:(data,range,source)=>receiveLesson(data,source||movie.file(range),range),
   acceptTags:tags=>{
     if(!$('publish').open||!privateSaved)return;
     $('tags').value=tags.join(', ');$('agreeShare').checked=false;updatePublish();
@@ -473,7 +487,7 @@ async function receiveLesson(result,file,range){
   try{
     const data=result?.song?joinSong(result.song.parts,result.song.totalMs,result.song.lengths):checkedResult(result);
     let backing=movie.backing(file);
-    if(file&&data.song&&range){
+    if(file&&range){
       backing=await lessonBacking(backing,range);
       if(!validSession(id))return;
       // Several courses may refer to different spans of the same local file.
@@ -506,6 +520,7 @@ function showActions(){
   for(const control of ['editLesson','downloadScore','downloadLesson'])hide(control,pub);
   for(const control of ['share','research'])hide(control,!privateSaved||!!active?.song);
   $('embedMovie').checked=false;hide('clipExport',pub||!localOriginals.has(saveId)||localRanges.has(localOriginals.get(saveId)));
+  $('embedBacking').checked=false;hide('bandExport',pub||!active?.replay||!localBacking.get(localOriginals.get(saveId)));
   hide('editLesson');hide('downloadScore');
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
@@ -536,7 +551,8 @@ click('viewerBacking',async()=>{
     const backing=await lessonBacking({blob,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
       level:.6,click:true},localRanges.get(file));
     if(task.signal.aborted)return;
-    localBacking.set(file,backing);
+    localBacking.set(file,{...backing,selected:true});
+    hide('bandExport',!!publicMeta);
     $('lesson').contentWindow.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:true},'*');
     hide('viewerBacking');
     notice(warning==='quiet'?'Very little accompaniment detected. A solo guitar may leave only the click.':
@@ -551,7 +567,7 @@ function rangeHeaders(range){
   return range?{'X-Start-Ms':String(range.from),'X-End-Ms':String(range.to)}:{};
 }
 const movie=videoInput({
-  skill:(instrument,range)=>assistant.open('',false,instrument,range),separate,
+  skill:(instrument,range,source)=>assistant.open('',false,instrument,range,source),separate,
   async identify(file,signal,range){
     if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')return 'unknown';
     const token=await session.getIdToken();

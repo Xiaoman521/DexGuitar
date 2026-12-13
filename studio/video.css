@@ -35,8 +35,8 @@
 #movieInput .actions{margin-top:8px}
 #movieInput .actions a{font-size:13px;color:#c2f681}
 #movieInput .actions button{font-size:13px}
-#clipExport{font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap}
-#clipExport input{width:16px}
+#clipExport,#bandExport{font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+#clipExport input,#bandExport input{width:16px}
 body:has(#viewer:not([hidden])){max-width:none;padding:0;background:#101213}
 body:has(#viewer:not([hidden]))>header,body:has(#viewer:not([hidden]))>footer{display:none}
 #viewer .intro{margin:0;min-height:48px;padding:5px 12px;gap:10px}

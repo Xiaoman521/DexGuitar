@@ -80,7 +80,7 @@
   </section>
 </section>
 <section id="studio" hidden>
-  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="import">Open lesson</button></div></div>
+  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="import">Import lesson (.dglesson)</button></div></div>
   <input type="file" id="upload" accept=".dglesson" hidden>
   <div class="workspace">
     <section class="panel" id="movieInput">
@@ -299,22 +299,41 @@
   <div class="intro bar"><button id="back" class="ghost">← Studio</button>
     <button id="viewerBacking" class="ghost" hidden>Remove guitar &amp; practice</button>
     <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>
-    <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><label id="clipExport" hidden><input type="checkbox" id="embedMovie">Include video</label><button id="downloadLesson" class="primary">Download interactive HTML ↓</button></div>
+    <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button>
+      <label id="clipExport" hidden><input type="checkbox" id="embedMovie">Include video</label>
+      <label id="bandExport" hidden><input type="checkbox" id="embedBacking">Include backing</label>
+      <button id="downloadLesson" class="primary">Download interactive HTML ↓</button>
+    </div>
   </div>
   <div id="byline" hidden></div>
   <iframe id="lesson" title="DexGuitar lesson" sandbox="allow-scripts allow-downloads"></iframe>
 </section>
 </main>
 <dialog id="agent" class="sheet">
-  <div class="lined"><h2 id="agentTitle"></h2><button class="text" data-dismiss>Close</button></div>
+  <div class="lined"><h2 id="agentTitle"></h2><button class="text" id="closeAgent">Close</button></div>
+  <div id="agentSource" hidden>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9l5 3-5 3z" stroke-linejoin="round" fill="currentColor"/>
+    </svg>
+    <div><b id="sourceName" dir="auto"></b><small id="sourceRange"></small></div>
+  </div>
   <p id="agentModel">Select GPT-6.3-Astra in Codex. We recommend a reasoning effort of xhigh or higher.</p>
   <p id="agentExplain"></p>
-  <p id="taskPreview" dir="auto"></p>
+  <div id="jobProgress" hidden>
+    <ol id="jobSteps"><li>Transfer</li><li>Transcribe</li><li>Simulate</li><li>Return</li></ol>
+    <progress id="jobBytes" aria-labelledby="jobLabel" hidden></progress>
+    <p id="jobLabel" role="status"></p>
+  </div>
+  <details id="requestDetails" open>
+    <summary id="requestSummary">View Codex request</summary>
+    <p id="taskPreview" dir="auto"></p>
+  </details>
   <div class="actions" id="agentActions">
     <a id="launch" class="primary">Open in Codex ↗</a>
     <button class="ghost" id="copyTask">Copy sentence</button>
   </div>
   <button class="primary" id="acceptResult" hidden></button>
+  <button class="ghost" id="restartAgent" hidden>Start again with this video</button>
   <p id="agentState" role="status"></p>
   <p id="agentReturn"></p>
   <div class="lined agentLinks">

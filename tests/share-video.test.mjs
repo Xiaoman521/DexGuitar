@@ -28,7 +28,7 @@ test('only community video starts checked, independent of rights, training and H
   const html=await readFile(new URL('../studio/index.html',import.meta.url),'utf8');
   const tag=id=>html.match(new RegExp('<input[^>]*id="'+id+'"[^>]*>'))[0];
   assert.match(tag('shareOriginal'),/ checked\b/);
-  for(const id of ['agreeShare','agreeResearch','embedMovie'])assert.doesNotMatch(tag(id),/ checked\b/);
+  for(const id of ['agreeShare','agreeResearch','embedMovie','embedBacking'])assert.doesNotMatch(tag(id),/ checked\b/);
   assert.match(tag('agreeShare'),/ required\b/);
 });
 test('a new lesson automatically prepares its own file and can only publish the preview',async()=>{

@@ -14,7 +14,7 @@ On launch and when you choose **Check for Updates…**, the Mac app requests the
 
 **Guitar detection.** Selecting a lesson video in automatic mode may download a verified classifier from Apple to `~/Library/Caches/DexGuitar`. The Mac app checks frames locally and removes the temporary copy. The model download sends no media. You can select a guitar type manually. The choice and how it was determined may be stored in the lesson. Submitting a clip to Astra requires a separate confirmation.
 
-**Local backing tracks.** When you choose guitar separation, signed-in Studio processes the media on your device. The browser downloads a verified model from GitHub and may cache it in site storage. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. The player keeps your backing in memory for this session. You can save a local WAV. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
+**Local backing tracks.** When you choose guitar separation, signed-in Studio processes the media on your device. The browser downloads a verified model from GitHub and may cache it in site storage. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. The player keeps your backing in memory for this session. You can save a local WAV. Selecting **Include backing** when downloading from Studio embeds recoverable audio for the lesson in the offline HTML. The generated backing is excluded from the private library and the Codex handoff. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
 
 Generating or importing a lesson saves the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode, simulated joint motion, contact counts and a review of uncertain passages. Desktop lessons may include estimated fret markers and a coarse loudness envelope. This data is stored to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
 
@@ -22,9 +22,9 @@ The official database is in the US central region. Firestore rules restrict priv
 
 ### Your agent
 
-In the Mac app you select a video and confirm submission. For a multi-section lesson, one confirmation covers the selected range, with up to ten separate Astra requests. Studio keeps the completed sections in memory for retries until you close the window, remove the file or sign out. On the web, you attach the video yourself in Codex. The app runs the local Codex CLI under your own account. The model can process the selected video, sampled frames and audio measurements. Your provider's quota and data terms apply. The app removes its temporary working directory after processing. The source video is excluded from private cloud saves. An offline export with **Include video** contains a recoverable copy.
+In the Mac app you select a video and confirm submission. For a multi-section lesson, one confirmation covers the selected range, with up to ten separate Astra requests. Studio keeps the completed sections in memory for retries until you close the window, remove the file or sign out. The app runs the local Codex CLI under your own account. The model can process the selected video, sampled frames and audio measurements. Your provider's quota and data terms apply. The app removes its temporary working directory after processing. The source video is excluded from private cloud saves. An offline export with **Include video** contains a recoverable copy.
 
-In the browser, **Continue in Codex** opens a short draft. Your provider processes the video you attach and send under its own terms and quota. Keyword requests include only tempo, duration, tone, fret range and techniques. Lessons are generated locally. A waiting tab can receive a signed result via a temporary loopback connection. A one-time key passes between same-origin tabs outside the chat. Confirm the lesson before saving it to your account. You can also use the HTML offline or import the result file. DexGuitar never asks for your agent credentials.
+In the browser, **Continue in Codex** creates a text draft with lesson settings and a temporary random pairing key. Keep that request private. Opening or copying the request starts local connection checks. When you send it, the Skill on this computer receives the complete selected video in encrypted chunks via loopback, even for a shorter lesson. The provider processes the media used by your Codex session under its terms and quota. The temporary local copy is removed on completion, failure, disconnection by the user or expiry (up to two hours after transfer). The signed-in tab receives progress and the lesson. You confirm before the lesson is saved. If disconnected, import the .dglesson or use the offline HTML. Keywords-only requests share only tempo, duration, tone, fret range and techniques. DexGuitar never asks for agent credentials.
 
 ### Community sharing
 
@@ -56,7 +56,7 @@ Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexG
 
 **琴型识别。** 在自动识别模式下选择课程视频时，Mac 版可能从 Apple 下载并校验模型，缓存于 `~/Library/Caches/DexGuitar`。客户端在本机检查画面，随后删除临时副本。下载模型时不会发送视频。你也可以手动选择琴型。选用的琴型及其判断方式可能随课程保存。提交视频给 Astra 仍需单独确认。
 
-**本地伴奏。** 登录练习室并选择去吉他后，所选音视频在本机处理。网页从 GitHub 下载并校验模型，可以缓存在浏览器的站点存储中。Mac 客户端从 Hugging Face 下载模型，默认缓存到 `~/.cache/demucs-mlx`，处理结束后清理临时媒体和输出文件。下载模型时不会发送录音。播放器在本次会话中保留自己生成的伴奏，可另存为本地 WAV。调用 Astra 生成课程和分享原片需另行操作。部分官方示范附有预制伴奏，随社区课程一起存储。
+**本地伴奏。** 登录练习室并选择去吉他后，所选音视频在本机处理。网页从 GitHub 下载并校验模型，可以缓存在浏览器的站点存储中。Mac 客户端从 Hugging Face 下载模型，默认缓存到 `~/.cache/demucs-mlx`，处理结束后清理临时媒体和输出文件。下载模型时不会发送录音。播放器在本次会话中保留自己生成的伴奏，可另存为本地 WAV。在练习室下载时勾选「包含伴奏」，离线 HTML 将包含可提取的课程伴奏音频。自制伴奏不会随制作请求传给 Codex 或存入私人曲库。调用 Astra 生成课程和分享原片需另行操作。部分官方示范附有预制伴奏，随社区课程一起存储。
 
 生成或导入仿真课程时，练习室会将标题、带时间的乐谱、指法、技法、建议关键词、音色、速度、生成时间、运行模式、声音合成参数、仿真关节轨迹、接触统计和核对报告（桌面版可能还包含指板估计点位与粗略音量包络）存入本人账号下的 Cloud Firestore。私人曲库不保存原始录音、视频、密码或 Agent 对话。播放器里的本地参考视频留在设备上。
 
@@ -64,9 +64,9 @@ Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexG
 
 ### 个人 Agent
 
-Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 Astra。分段时一次确认涵盖所选范围，最多分别请求 10 次。已完成的分段结果暂存于内存，便于重试。关闭窗口、移除文件或退出登录会清除未完成的进度。网页版由你在 Codex 对话中自行附上视频。模型可处理所选视频、采样画面和音频测量值，使用你自己的额度，适用相应服务的数据条款。处理后应用会清理临时工作目录。勾选「包含视频」导出的离线 HTML 内含可提取的原片。
+Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 Astra。分段时一次确认涵盖所选范围，最多分别请求 10 次。已完成的分段结果暂存于内存，便于重试。关闭窗口、移除文件或退出登录会清除未完成的进度。模型可处理所选视频、采样画面和音频测量值，使用你自己的额度，适用相应服务的数据条款。处理后应用会清理临时工作目录。勾选「包含视频」导出的离线 HTML 内含可提取的原片。
 
-网页版「在 Codex 中继续」只打开一句话草稿。你主动附上并发送的视频由所选服务按其规则和额度处理。仅补关键词时，草稿只附带速度、时长、音色、品位范围和技法。教程在本机生成。等待中的页面可通过临时本机连接接收带签名的结果，一次性密钥在同源标签页之间传递，不写入对话。确认后才会把教程保存到账号。也可以直接打开离线 HTML 或手动导入结果文件。DexGuitar 不要求提供模型账号凭据。
+网页版「在 Codex 中继续」准备一段含制作要求和临时随机配对密钥的文字草稿，请勿转发。打开或复制请求后网页尝试连接本机。发送请求后，技能在本机通过加密的回环连接分块接收完整原视频，即便你只选取了部分片段。Codex 对话使用的媒体由所选服务按其条款与额度处理。制作完成、报告失败、主动断开或到期（接收后最长两小时）时，接收程序清除临时副本。原标签页接收进度和教程，确认后才存入账号。断开后仍可导入 .dglesson 或使用离线 HTML。仅补关键词时只提供速度、时长、音色、品位范围和技法。DexGuitar 不要求提供模型账号凭据。
 
 ### 社区分享
 

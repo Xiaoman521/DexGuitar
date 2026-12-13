@@ -68,8 +68,10 @@ def install():
                 if backup:backup.rename(TARGET)
                 raise
     print('Installed:',TARGET)
-    print('Attach a video in a new local chat and send: Please use DexGuitar to make a lesson from this video.')
-    print('安装完成。新建本地对话，附上演奏视频并发送「请用DexGuitar，给我这段视频的教程」。')
+    print('For Studio, return to the original tab and send its draft in local Codex. The Skill receives the video automatically.')
+    print('For a direct request, attach a video in a new local chat and send: Please use DexGuitar to make a lesson from this video.')
+    print('安装完成。使用网页时，回到原标签页，在本机 Codex 发送请求即可自动接收视频。')
+    print('直接使用 Codex 时，新建本地对话，附上演奏视频并发送「请用DexGuitar，给我这段视频的教程」。')
 
 
 if __name__=='__main__':
