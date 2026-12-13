@@ -17,6 +17,7 @@ import {macSignIn} from './mac-auth.js';
 import {checkPerformance,maxLessonBytes,keywords,splitTags,suggestedTags,musicSummary,validId} from './exchange.js';
 import {visibleTags} from './catalog.js';
 import {createPlaza} from './plaza.js';
+import {createAccount} from './account.js';
 import {community} from './community.js';
 import {createModeration} from './moderation.js';
 import {agentDialog} from './agent.js';
@@ -33,18 +34,20 @@ const text=(id,value)=>{
 };
 const hide=(id,value=true)=>$(id).hidden=value;
 const click=(id,fn)=>$(id).addEventListener('click',fn);
-const pages=['welcome','studio','viewer','plaza'];
+const pages=['welcome','studio','viewer','plaza','account'];
+let viewerFromAccount=false;
 let macBridge;
 let auth,db,settings,session,register=false,notes=[],editing=-1,last=null,loading=false;
 let shared=null,publicMeta=null,privateSaved=false,extraTags=[],pageToken=0,renderTicket=0,libraryRows=[],libraryDirty=true;
 let active=null,html='',saveId=null,plannerWorker,previewWorker,epoch=0;
 const form=$('noteForm');
 function page(id){
+  if(id!=='account'&&!$('account').hidden)accountPanel.leave();
   if(id!=='plaza')plaza.leave();
   if(id!=='studio')movie.pause();
   pages.forEach(k=>hide(k,k!==id));window.scrollTo(0,0);
-  hide('mainNav',id!=='plaza'&&id!=='studio');
-  for(const [button,view] of [['returnStudio','studio'],['browse','plaza']]){
+  hide('mainNav',id!=='plaza'&&id!=='studio'&&id!=='account');
+  for(const [button,view] of [['returnStudio','studio'],['browse','plaza'],['myAccount','account']]){
     if(id===view)$(button).setAttribute('aria-current','page');
     else $(button).removeAttribute('aria-current');
   }
@@ -407,6 +410,7 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
     track?preparedTracks(track,data.lesson.duration):null
   ]);
   if(!validSession(id)||ticket!==renderTicket)return;
+  viewerFromAccount=!$('account').hidden;
   publicMeta=meta;privateSaved=saved&&!meta;
   active=data;html=result;saveId=key;showActions();
   const backing=stems&&reference?{...stems,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
@@ -443,6 +447,7 @@ click('generate',async()=>{
 click('retry',()=>saveLesson(active,saveId,epoch));
 function back(edit){
   if(!$('retry').hidden&&!confirm(t('This lesson has not synced. Leave without saving?')))return;
+  if(viewerFromAccount&&!edit){openAccount(true);return}
   if(publicMeta){unroute();clearPlayer();openPlaza(true);return}
   if(edit&&active)loadScore(active.score,active.keywords);
   clearPlayer();notice();page('studio');if(libraryDirty)loadLibrary();
@@ -561,7 +566,7 @@ function showActions(){
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
   renderByline();
-  text('back',pub?'← Community':'← Studio');
+  text('back',viewerFromAccount?'← My account':pub?'← Community':'← Studio');
 }
 async function separate(file,signal,progress){
   if(session&&settings.webBacking)return webBacking(file,signal,progress);
@@ -780,7 +785,10 @@ $('publishForm').onsubmit=async e=>{
   try{
     working=true;updatePublish();text('publishState','Submitting for review…');
     await shared.submit(saveId,active,{title:$('publicName').value,alias:$('alias').value,tags:splitTags($('tags').value),clip});
-    if(rev===dialogRev){setSubmission({state:'pending'});$('publish').scrollTop=0}
+    if(rev===dialogRev){
+      if(viewerFromAccount)accountPanel.submitted();
+      setSubmission({state:'pending'});$('publish').scrollTop=0;
+    }
   }catch(err){
     if(rev===dialogRev){
       if(!err.code)text('publishState','Check the title, alias and keywords. No email addresses or links.');
@@ -798,6 +806,7 @@ async function takeDown(pending){
   try{
     await shared.remove(saveId,false,pending?'pending':'approved');
     if(rev===dialogRev){
+      plaza.removed(saveId);
       setSubmission({state:'private'});
       text('publishState',pending?'Withdrawn. Your private lesson is unchanged.':'Unpublished. Your private lesson is unchanged.');
     }
@@ -810,6 +819,23 @@ click('withdraw',()=>takeDown(true));
 // No lesson body or original clip is fetched while browsing.
 const studies=__DEX_STUDIES__;
 const plaza=createPlaza({studies,getFeed:()=>shared,open:readPost,explain:e=>t(message(e))});
+const accountPanel=createAccount({
+  feed:()=>shared,explain:message,linkFor,openPublic:readPost,removed:id=>plaza.removed(id),
+  async openPrivate(id,revise){
+    const account=epoch,rev=++pageToken;
+    renderTicket++;notice('Loading…');
+    if(revise)media.primeLesson(id,localOriginals.get(id));
+    try{
+      const row=await getDoc(doc(library(),id));
+      if(!validSession(account)||rev!==pageToken)return;
+      if(!row.exists())throw Error('This lesson is unavailable or has been unpublished.');
+      await showLesson(checkedResult(JSON.parse(row.get('payload'))),id,true,account);
+      if(revise&&validSession(account)&&rev===pageToken&&saveId===id&&privateSaved)manage('publish');
+    }catch(err){
+      if(rev===pageToken&&validSession(account))notice(message(err),true);
+    }finally{if(revise&&rev===pageToken&&!$('publish').open)media.close()}
+  }
+});
 const moderation=createModeration({
   feed:()=>shared,explain:e=>t(message(e)),pause:()=>plaza.stop(),refresh:()=>plaza.enter(),
   render:async({result,reference})=>{
@@ -818,10 +844,15 @@ const moderation=createModeration({
   }
 });
 function unroute(){
-  if(/^#(community$|learn\/|study\/)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+  if(/^#(account$|community$|learn\/|study\/)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
 }
-function openPlaza(resume=false){
-  page('plaza');notice();history.replaceState(null,'','#community');plaza.enter(resume);
+function openAccount(resume=false){
+  pageToken++;clearPlayer();page('account');notice();
+  history.replaceState(null,'','#account');accountPanel.enter(session,resume);
+}
+function openPlaza(resume=false,saved=false){
+  pageToken++;renderTicket++;
+  page('plaza');notice();history.replaceState(null,'','#community');plaza.enter(resume,saved);
 }
 async function readPost(item){
   const rev=++pageToken,account=epoch;
@@ -841,11 +872,15 @@ async function readPost(item){
       history.replaceState(null,'',(meta.study?'#study/':'#learn/')+meta.id);
     }
   }catch{
-    if(rev===pageToken){openPlaza(true);notice('This lesson is unavailable or has been unpublished.',true)}
+    if(rev===pageToken){
+      if(!$('account').hidden)openAccount(true);else openPlaza(true);
+      notice('This lesson is unavailable or has been unpublished.',true);
+    }
   }
 }
 function followLink(){
   if(!session||!$('retry').hidden||document.querySelector('dialog[open]'))return false;
+  if(location.hash==='#account'){openAccount();return true}
   if(location.hash==='#community'||location.hash==='#review'){
     const review=location.hash==='#review';
     pageToken++;clearPlayer();openPlaza();
@@ -860,6 +895,11 @@ function followLink(){
 }
 window.addEventListener('hashchange',followLink);
 click('browse',()=>{if($('plaza').hidden&&session)openPlaza()});
+click('myAccount',()=>{if($('account').hidden&&session)openAccount()});
+click('accountLibrary',()=>{
+  toStudio();$('privateLibrary').scrollIntoView({block:'start'});$('privateLibrary').focus({preventScroll:true});
+});
+click('accountBookmarks',()=>openPlaza(false,true));
 function toStudio(){
   pageToken++;renderTicket++;unroute();page('studio');notice();if(libraryDirty)loadLibrary();
 }
@@ -876,7 +916,7 @@ function paintChoices(){
     button.onclick=async()=>{
       if(!validSession(account))return;
       media.primeLesson(doc.id,localOriginals.get(doc.id));
-      $('selectShare').close();toStudio();
+      $('selectShare').close();if($('account').hidden)toStudio();
       try{
         await showLesson(checkedResult(JSON.parse(payload)),doc.id,true,account);
         if(validSession(account)&&saveId===doc.id&&privateSaved)manage('publish');
@@ -889,11 +929,13 @@ function paintChoices(){
   else if(!list.childElementCount)list.append(el('p',t(libraryRows.length?'Share a single section of up to 30 seconds.':'Your first saved lesson will appear here. Choose a guitar video to begin.')));
   hide('olderChoices',loading||$('more').hidden);
 }
-click('contribute',()=>{
+function chooseSubmission(){
   plaza.stop();
   if(libraryDirty)loadLibrary();
   paintChoices();$('selectShare').showModal();
-});
+}
+click('contribute',chooseSubmission);
+click('newSubmission',chooseSubmission);
 click('olderChoices',()=>{loadLibrary(true);paintChoices()});
 click('makeNew',()=>{$('selectShare').close();toStudio();$('chooseMovie').focus()});
 click('watchClip',async()=>{
@@ -912,7 +954,7 @@ click('watchClip',async()=>{
 });
 
 prepareLanguage();
-watchUpdates({build,$,text,busy:()=>movie.processing()||assistant.busy()||working||
+watchUpdates({build,$,text,busy:()=>movie.processing()||assistant.busy()||working||accountPanel.busy()||
   recovery.saving||recovery.inProgress||!!viewerTask||!$('retry').hidden||
   !!document.querySelector('dialog[open]')||!!session&&$('generate').disabled,
   local:()=>recovery.active||!!active||localOriginals.size>0});
@@ -933,7 +975,8 @@ $('language').onchange=()=>{
       const lang=chinese()?'zh-CN':'en';
       html=html.replace(/<html lang="[^"]+">/,'<html lang="'+lang+'">');
       $('lesson').contentWindow.postMessage({type:'dexguitar-language',lang},'*');
-    }else if(!$('plaza').hidden)plaza.draw();else paintLibrary(epoch);
+    }else if(!$('plaza').hidden)plaza.draw();else if(!$('account').hidden)accountPanel.draw();
+    if(!active)paintLibrary(epoch);
   }
 };
 init().catch(err=>notice(message(err),true));

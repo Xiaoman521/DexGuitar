@@ -208,8 +208,9 @@ export function createPlaza({studies,getFeed,open,explain}){
   $('bookmarks').onclick=()=>{if(!onlySaved){onlySaved=true;clear()}};
   $('allLessons').onclick=()=>{if(onlySaved){onlySaved=false;clear()}};
   return {
-    enter(resume=false){
+    enter(resume=false,saved=false){
       if(!painted){headerArt($('waveArt'));painted=true}
+      if(saved){onlySaved=true;clear();return}
       if(resume&&ready){draw();window.scrollTo(0,position)}
       else search(term);
     },
@@ -222,6 +223,11 @@ export function createPlaza({studies,getFeed,open,explain}){
       meter.stop();meter.tempo(85);
     },
     played(item){lastPlayed=[item,...lastPlayed.filter(i=>i.id!==item.id)].slice(0,4)},
+    removed(id){
+      rows=rows.filter(i=>i.id!==id);
+      lastPlayed=lastPlayed.filter(i=>i.id!==id);
+      ready=false;
+    },
     draw,stop:meter.stop
   };
 }

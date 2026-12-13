@@ -52,7 +52,7 @@ await packHand();
 await stageTemplate();
 for (const name of ['index.html','return.html','mac-login.html','favicon.ico','pick.svg','mark.svg','harmonics.svg','chord.webp','showcase.js','manifest.webmanifest'])
   await copyFile('studio/'+name,'dist/'+name);
-const css=await Promise.all(['style','video','plaza'].map(file=>readFile('studio/'+file+'.css','utf8')));
+const css=await Promise.all(['style','video','plaza','account'].map(file=>readFile('studio/'+file+'.css','utf8')));
 await writeFile('dist/style.css',css.join('\n'));
 const studies=[];
 await mkdir('dist/studies',{recursive:true});

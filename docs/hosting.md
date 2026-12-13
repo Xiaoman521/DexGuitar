@@ -69,11 +69,13 @@ For your own domain, replace the allowed origins in `skills/dexguitar/scripts/co
 |---|---|---|
 | Score and player parameters | `users/{uid}/lessons/{id}` | Owner |
 | Optional research grant | `users/{uid}/grants/{id}` | Owner |
-| Ownership, review state and return note | `owners/{id}` | Author can read their own record |
+| Ownership, review state and return note | `owners/{id}` | Authors can read their own records and query their own UID in pages of up to 20 |
 | Review permission | `reviewers/{uid}` | Verified account can read its own record. No client writes |
-| Pending listing and optional cover | `submissions/{id}` | Reviewer only |
+| Pending listing and optional cover | `submissions/{id}` | Reviewer or the author of that pending item. Only reviewers can list the queue |
 | Search fields | `community/{id}` | Signed-in members |
 | Performance and optional excerpt | `performances/{id}` and `clips/{id}` | Reviewer while pending, signed-in members once approved |
+
+Deploy the rules before enabling **My account**. The `/#account` page reads the signed-in author's ownership records and fetches details for eight visible rows at a time. A returned submission uses the private lesson title because the review copy has been deleted. The account page verifies the state and listing timestamp in a transaction before withdrawing or unpublishing. Run `node tests/account.cjs` with Playwright, the local emulators and the browser-only Studio to check the author workflow.
 
 ### Set up owner review
 

@@ -14,6 +14,7 @@
   <div class="brand"><img src="./mark.svg?v=pick" width="33" height="33" alt="">DexGuitar <span>Studio</span></div>
   <nav id="mainNav" aria-label="Workspace / 工作区" hidden>
     <button id="returnStudio">Studio</button><button id="browse">Community</button>
+    <button id="myAccount">My account</button>
   </nav>
   <div class="right">
     <a id="downloadLink" href="./download/" target="_blank" rel="noopener" aria-label="Download DexGuitar / 下载应用">
@@ -205,7 +206,7 @@
       <div class="generate"><p>Up to 30 seconds · Dense scores split automatically · Standard tuning</p><button id="generate" class="primary">Generate &amp; save ↗</button></div>
       <p class="privacy" id="privacy">Saves the score, fingerings and sound settings to your private library. Only community sharing can publish a clip.</p>
     </section>
-    <aside class="panel library">
+    <aside class="panel library" id="privateLibrary" tabindex="-1">
       <div class="lined"><h2>My lessons</h2><button class="text" id="refresh">Refresh</button></div>
       <div class="libList" id="lessons"></div>
       <button id="more" class="ghost" hidden>Show older lessons</button>
@@ -292,6 +293,69 @@
     </aside>
   </div>
 </section>
+<section id="account" hidden aria-labelledby="mineTitle">
+  <aside class="accountCard frost">
+    <div class="identity">
+      <canvas id="profileArt" aria-hidden="true"></canvas>
+      <span id="initial" aria-hidden="true"></span>
+      <div class="profileText"><b dir="auto" id="profileName"></b><p dir="auto" id="profileEmail"></p></div>
+    </div>
+    <div class="accountLinks">
+      <button id="accountLibrary">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16m5-15 5 14"/></svg>
+        <span>Private library</span>
+      </button>
+      <button id="accountBookmarks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.8L5 21V4a1 1 0 0 1 1-1z"/></svg>
+        <span>Saved</span>
+      </button>
+    </div>
+  </aside>
+  <div class="myWork">
+    <div class="lined mineHeading">
+      <h1 id="mineTitle">My submissions</h1>
+      <div class="mineTools">
+        <button class="text" id="refreshSubmissions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 1 0-.7 6"/></svg><span>Refresh</span>
+        </button>
+        <button class="primary" id="newSubmission">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+          <span>Submit a lesson</span><span>Submit</span>
+        </button>
+      </div>
+    </div>
+    <div id="submissionBar">
+      <div id="submissionFilters" role="group" aria-labelledby="mineTitle">
+        <button data-state="all">All<span></span></button>
+        <button data-state="pending">Pending<span></span></button>
+        <button data-state="approved">Published<span></span></button>
+        <button data-state="rejected">Returned<span></span></button>
+      </div>
+    </div>
+    <p id="submissionNotice" role="status"></p>
+    <div id="submissionList" aria-labelledby="mineTitle"></div>
+    <div id="noSubmissions" hidden>
+      <svg viewBox="0 0 104 78" aria-hidden="true">
+        <g transform="rotate(-12 45 40)"><rect x="12" y="11" width="62" height="48" rx="7"/><path d="M20 25h39m-39 7h30"/></g>
+        <g transform="rotate(7 66 43)"><rect x="30" y="18" width="62" height="48" rx="7"/><path d="M54 49V35l17-4v14M54 40l17-4"/><ellipse cx="50" cy="50" rx="4" ry="3"/><ellipse cx="67" cy="46" rx="4" ry="3"/></g>
+      </svg>
+      <h2 id="emptyMineTitle"></h2>
+      <p id="emptyMineText"></p>
+    </div>
+    <div id="minePages" hidden>
+      <button class="ghost" id="minePrev">Previous</button><span id="minePosition"></span><button class="ghost" id="mineNext">Next</button>
+    </div>
+  </div>
+</section>
+<dialog class="sheet" id="removeSubmission" aria-labelledby="removeTitle" aria-describedby="removeHelp">
+  <h2 id="removeTitle"></h2>
+  <b id="removeName" dir="auto"></b>
+  <p id="removeHelp"></p>
+  <div class="actions">
+    <button id="keepSubmission" class="ghost" autofocus>Cancel</button>
+    <button id="confirmRemoval"></button>
+  </div>
+</dialog>
 <dialog class="sheet" id="selectShare" aria-labelledby="chooserTitle">
   <div class="lined"><h2 id="chooserTitle">Share a lesson</h2><button class="text" data-dismiss>Close</button></div>
   <p>Choose a saved lesson to review before publishing.</p>
@@ -369,7 +433,7 @@
   <div class="lined"><h2>Community sharing</h2><button class="text" data-dismiss>Close</button></div>
   <p id="publishState" role="status"></p>
   <div id="pendingPost" hidden>
-    <p>The reviewer can preview your submission. Reopen this panel to check its status or withdraw it before approval.</p>
+    <p>Check its status in My account → My submissions. You can withdraw it before approval.</p>
     <button id="withdraw" class="ghost">Withdraw submission</button>
   </div>
   <p id="returnNote" hidden></p>
