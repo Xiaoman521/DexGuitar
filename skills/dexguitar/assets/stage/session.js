@@ -1,5 +1,6 @@
 'use strict';
-const session=JSON.parse(new TextDecoder().decode(bytes64(document.querySelector('#dg-session').textContent)));
+const importedProject=JSON.parse(new TextDecoder().decode(bytes64(document.querySelector('#dg-session').textContent)));
+const session=importedProject.format==='dexguitar-sections-v1'?dgSections.decodeStudioPacket(importedProject):importedProject;
 const {lesson,sound,review={}}=session;
 const origin=0,duration=lesson.duration,sourceTempo=lesson.bpm;
 const analysis={wave:review.wave||new Array(420).fill(.04)};

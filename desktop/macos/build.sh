@@ -36,7 +36,7 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>DexGuitar.icns</string>
-<key>CFBundleVersion</key><string>133</string>
+<key>CFBundleVersion</key><string>135</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

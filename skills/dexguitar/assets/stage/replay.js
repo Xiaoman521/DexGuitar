@@ -2,8 +2,37 @@
 // offsets and the positions and orientations of the two independent roots.
 const bytes64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function replayTrack(encoded,rig,duration,T){
+  if(Array.isArray(encoded)){
+    if(encoded.length<2||encoded.length>10||!(duration>30&&duration<=300))throw Error('Invalid lesson duration');
+    const n=Math.ceil(duration*100),stride=rig.stride;
+    const joined=new Float32Array(n*stride);
+    let cursor=0,first=-1;
+    for(const part of encoded){
+      const from=Math.round(part.start*100),to=Math.min(n,Math.round(part.end*100));
+      if(from!==cursor||to<=from||to-from>3001)throw Error('Invalid motion range');
+      if(part.encoded){
+        if(typeof part.encoded!=='string')throw Error('Invalid motion format');
+        // Each independent delta stream starts at zero. Decode it before
+        // joining, so a seek never depends on the preceding section.
+        const local={...rig};
+        const frames=new Float32Array(await replayTrack(part.encoded,local,part.duration,T));
+        const count=Math.min(to-from,local.n);
+        joined.set(frames.subarray(0,count*stride),from*stride);
+        if(first<0)first=from;
+        cursor=from+count;
+      }
+      // In a passage with no reliable attacks, hold the nearest pose.
+      if(cursor)for(let i=cursor;i<to;i++)joined.copyWithin(i*stride,(cursor-1)*stride,cursor*stride);
+      cursor=to;
+    }
+    if(first<0||Math.abs(cursor-n)>1)throw Error('Incomplete motion');
+    for(let i=0;i<first;i++)joined.copyWithin(i*stride,first*stride,(first+1)*stride);
+    if(cursor<n)joined.copyWithin(cursor*stride,(cursor-1)*stride,cursor*stride);
+    rig.n=n;
+    return joined.buffer;
+  }
   const reader=new Blob([bytes64(encoded)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
-  const data=new Uint8Array(3003*74*2);
+  const data=new Uint8Array(3007*74*2);
   let at=0;
   try{
     while(true){

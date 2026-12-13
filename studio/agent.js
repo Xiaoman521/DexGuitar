@@ -1,4 +1,6 @@
-import {newJob,instruction,installRequest,announce,receive,decodePacket} from './exchange.js';
+import {newJob,instruction,installRequest,announce,receive,maxLessonBytes} from './exchange.js';
+import {decodeStudioPacket} from './song.js';
+import {sections} from './lesson-range.js';
 import {chinese,t} from './i18n.js';
 
 export function agentDialog({acceptLesson,acceptTags}){
@@ -31,7 +33,13 @@ export function agentDialog({acceptLesson,acceptTags}){
   function submit(p,result){
     if(p!==pending)return;
     cancel();
-    if(p.tags)acceptTags(result);else acceptLesson(result);
+    if(p.tags)acceptTags(result);else acceptLesson(result,p.range);
+  }
+  function decode(p,packet){
+    const result=decodeStudioPacket(packet,p.tags);
+    if(p.range?.units>1?(result.song?.parts.length!==p.range.units||result.song.totalMs!==p.range.to-p.range.from):result.song)
+      throw Error('This lesson does not match the selected sections.');
+    return result;
   }
   // A plain sentence cannot bind a specific chat to a tab. Show the local
   // result before saving it to the signed-in account or replacing any tags.
@@ -74,7 +82,7 @@ export function agentDialog({acceptLesson,acceptTags}){
     try{
       const packet=await receive(key,controller.signal);
       if(!packet)throw Error();
-      if(pending===p)preview(p,decodePacket(packet,p.tags));
+      if(pending===p)preview(p,decode(p,packet));
     }catch{
       if(pending===p)info('Open the HTML to practice or import the result here.',true);
     }finally{clearTimeout(timer)}
@@ -113,13 +121,16 @@ export function agentDialog({acceptLesson,acceptTags}){
     const p=pending,file=e.target.files[0];e.target.value='';
     if(!p||!file)return;
     try{
-      if(file.size>400000)throw Error();
-      submit(p,decodePacket(JSON.parse(await file.text()),p.tags));
-    }catch{if(pending===p)info('Invalid lesson or keywords.',true)}
+      if(file.size>(p.tags?400000:maxLessonBytes))throw Error();
+      const packet=JSON.parse(await file.text());
+      if(pending!==p)return;
+      if(file.size>400000&&packet?.format!=='dexguitar-sections-v1')throw Error();
+      preview(p,decode(p,packet));
+    }catch(err){if(pending===p)info(err.message==='This lesson does not match the selected sections.'?err.message:'Invalid lesson or keywords.',true)}
   };
-  $('toggleSetup').onclick=()=>open(pending.summary,!pending.setup,pending.instrument);
+  $('toggleSetup').onclick=()=>open(pending.summary,!pending.setup,pending.instrument,pending.range);
 
-  function open(summary='',setup=false,instrument='auto'){
+  function open(summary='',setup=false,instrument='auto',range=null){
     reset();
     const tags=!!summary;
     let prompt=setup?installRequest(chinese()):instruction(summary,chinese());
@@ -127,7 +138,17 @@ export function agentDialog({acceptLesson,acceptTags}){
       acoustic:' Use the acoustic guitar profile.',
       electric:' Use the electric guitar profile.'
     })[instrument]||' Identify the lead guitar as acoustic or electric before transcribing.');
-    pending={summary,tags,setup,prompt,instrument};
+    if(!setup&&!tags&&range){
+      const a=range.from/1000,b=range.to/1000;
+      if(range.units>1){
+        const spans=sections(b,a,range.units).map(r=>r.from/1000+'–'+r.to/1000).join(', ');
+        const flag='--combine … --duration-ms '+(range.to-range.from);
+        prompt+=chinese()?'请按原视频时间分成 '+range.units+' 段（秒） '+spans+'。每段从 0 秒开始转谱，保留休止，用 DexGuitar 的 '+flag+' 合并为一门连续的 3D 课程，返回合并后的 .dglesson 和 HTML。':
+          ' Transcribe these '+range.units+' sections of the source video in seconds ('+spans+'). Start each at zero, preserving rests. Use DexGuitar '+flag+' to return one continuous 3D lesson as a combined .dglesson and HTML.';
+      }else prompt+=chinese()?'只制作原视频第 '+a+' 秒至第 '+b+' 秒的 3D 课程，片段起点记作 0 秒。':
+          ' Make the 3D lesson only for seconds '+a+' to '+b+' of the original video. Set the start of this section to zero.';
+    }
+    pending={summary,tags,setup,prompt,instrument,range};
     if(setup){
       $('agentTitle').textContent=t('Set up DexGuitar');
       $('agentExplain').textContent=t('Send this sentence once to install DexGuitar.');
@@ -138,7 +159,7 @@ export function agentDialog({acceptLesson,acceptTags}){
       $('agentReturn').textContent=t('Review the suggested keywords before publishing.');
     }else{
       $('agentTitle').textContent=t('Make a video lesson');
-      $('agentExplain').textContent=t('Attach your guitar video in Astra and send this sentence.');
+      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with DexGuitar 1.3.4 or later.':'Attach your guitar video in Astra and send this sentence.');
       $('agentReturn').textContent=t('Open the HTML to practice offline. Keep this tab open to save the lesson privately. Uses your Codex quota.');
     }
     $('taskPreview').textContent=prompt;

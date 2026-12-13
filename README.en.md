@@ -114,7 +114,17 @@ Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guit
 2. If needed, enter the original BPM, pause on a downbeat, choose **Set beat here** and fine-tune the offset in milliseconds. The estimate assumes a steady tempo.
 3. Mark **A** and **B** to loop a passage. **Save backing WAV** saves the stereo accompaniment at original speed without the click.
 
-Once a community 3D lesson loads its reference clip, you can also select **Remove guitar & practice** there. For your own video up to 30 seconds, separate first and then confirm Astra generation to enable **Backing** in the live 3D lesson. The player uses the lesson tempo to resolve half-time and double-time estimates.
+Once a community 3D lesson loads its reference clip, you can also select **Remove guitar & practice** there. For your own video, separate first and then confirm Astra generation to enable **Backing** in the live 3D lesson. The player uses the lesson tempo to resolve half-time and double-time estimates.
+
+### Generating one 3D lesson from a longer video
+
+Choose a video up to 5 minutes and 250 MiB. Use **Choose a 3D section** beside the file name for a custom section, a specific number of 30-second sections, or the whole recording. Selecting three sections starting at 15 seconds covers seconds 15 through 105. The last section ends at the end of the file if necessary.
+
+On the web, install or update the DexGuitar skill to version 1.3.4 or later. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
+
+On Mac, Studio previews the time range and maximum number of Astra requests before submission. Each request uses the original audio and supports up to 180 notes. To resume after pausing or an error, keep the file and window open with the same range and guitar type. Removing the file, signing out or closing the app clears unfinished progress.
+
+The private library shows one continuous lesson with a single timeline, including in offline HTML exports. Its sections are saved as individual private records. Earlier clients may display them separately. The original video and backing stay in the current session. Community submissions still use a single section of up to 30 seconds.
 
 Some official demos, including [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3), include a prepared track. Select **Backing** in the player to practice without downloading the model.
 

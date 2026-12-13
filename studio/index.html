@@ -88,7 +88,7 @@
         <h2>Drop a guitar video here</h2>
         <p>Keep the fretboard in view and the guitar audible.</p>
         <button class="ghost" id="chooseMovie">Choose video</button>
-        <small>MP4 · MOV · M4V · WebM　/　30 s　/　250 MiB</small>
+        <small id="videoLimit">MP4 · MOV · M4V · WebM　/　30 s　/　250 MiB</small>
         <div id="backingEntry" hidden>
           <input type="file" id="backingFile" accept=".mov,.mp4,.m4v,.webm,.wav,.mp3,.m4a,.aac,.aif,.aiff,.flac" hidden>
           <button class="ghost" id="chooseBacking">Remove guitar &amp; practice</button>
@@ -97,7 +97,11 @@
       </div>
       <div id="movieChosen" hidden>
         <video controls playsinline id="moviePreview" preload="metadata"></video>
-        <div class="lined"><b id="movieName"></b><button id="movieClear" class="text">Remove</button></div>
+        <div class="lined">
+          <b id="movieName"></b>
+          <button id="jumpToLesson" class="ghost" aria-controls="lessonRange" hidden>Choose a 3D section ↓</button>
+          <button id="movieClear" class="text">Remove</button>
+        </div>
       </div>
       <div id="movieStatus" role="status"></div>
       <section id="backing" hidden>
@@ -135,6 +139,31 @@
           <p id="gridHint"></p>
         </div>
       </section>
+      <section id="lessonRange" hidden aria-labelledby="rangeHeading">
+        <div class="lined"><h3 id="rangeHeading">3D lesson section</h3><output id="rangeTimes"></output></div>
+        <div class="trackRow" id="lessonChoices" hidden>
+          <label><span>Lesson scope</span>
+            <select id="sectionMode">
+              <option value="single">Custom section</option>
+              <option value="units">30-second sections</option>
+              <option value="whole">Whole video</option>
+            </select>
+          </label>
+          <label id="unitsLabel" hidden><span>Sections to process</span>
+            <select id="sectionCount"></select>
+          </label>
+        </div>
+        <p id="rangeHelp"></p>
+        <div class="trackRow">
+          <label id="startLabel"><span>Section start (s)</span><input id="sectionStart" type="number" min="0" step="any" value="0"></label>
+          <label id="lengthLabel"><span>Length (s)</span><input id="sectionLength" type="number" min="0.2" max="30" step="any" value="30"></label>
+          <button class="ghost" id="fromPosition">Start here</button>
+          <button class="ghost" id="fromLoop" hidden>Use A/B</button>
+          <button class="text" id="nextSection">Next section →</button>
+        </div>
+        <p id="batchSummary" hidden></p>
+        <p id="sectionError" role="status" class="warning" hidden></p>
+      </section>
       <label id="guitarChoice"><span>Guitar type</span>
         <select id="videoInstrument">
           <option value="auto">Auto-detect from video</option>
@@ -144,6 +173,7 @@
       </label>
       <p id="guitarResult" role="status" hidden></p>
       <button id="videoStart" class="primary" disabled>Generate with my Astra ↗</button>
+      <button id="stopSections" class="text" hidden>Stop after this section</button>
       <p id="movieHelp"></p>
       <div class="actions">
         <a id="getMac" hidden href="./download/" target="_blank" rel="noopener">Download app ↓</a>

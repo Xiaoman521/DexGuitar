@@ -1,4 +1,6 @@
 import {videoInput} from './video.js';
+import {lessonBacking} from './lesson-range.js';
+import {decodeStudioPacket,joinSong,songInfo,songRecords} from './song.js';
 import {webBacking,preparedTrack} from './web-backing.js';
 import {lessonTempo} from './pulse.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
@@ -6,13 +8,13 @@ import {initializeApp} from 'firebase/app';
 import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,signInWithCredential,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
   signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,collection,doc,getDocs,query,orderBy,limit,startAfter,
-  serverTimestamp,setDoc} from 'firebase/firestore/lite';
+  serverTimestamp,setDoc,getDoc,writeBatch} from 'firebase/firestore/lite';
 import example from '../skills/dexguitar/assets/demo.json';
 import {checkedResult,normalize,record} from './data.js';
 import {webConfig} from './config.js';
 import {macSignIn} from './mac-auth.js';
 
-import {checkPerformance,decodePacket,keywords,splitTags,suggestedTags,musicSummary,validId} from './exchange.js';
+import {checkPerformance,maxLessonBytes,keywords,splitTags,suggestedTags,musicSummary,validId} from './exchange.js';
 import {visibleTags} from './catalog.js';
 import {createPlaza} from './plaza.js';
 import {community} from './community.js';
@@ -215,11 +217,11 @@ $('upload').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!session)return;
   const id=epoch;
   try{
-    if(f.size>400000)throw Error('Invalid lesson or keywords.');
+    if(f.size>maxLessonBytes)throw Error('Invalid lesson or keywords.');
     const value=JSON.parse(await f.text());
     if(!validSession(id))return;
-    if(value.format==='dexguitar-lesson-v1'){
-      if(confirm(t('Import this simulated lesson and save it to your private library?')))receiveLesson(decodePacket(value));
+    if(value.format==='dexguitar-sections-v1'||(value.format==='dexguitar-lesson-v1'&&f.size<=400000)){
+      if(confirm(t('Import this simulated lesson and save it to your private library?')))await receiveLesson(decodeStudioPacket(value));
       return;
     }
     throw new Error('Open an exported simulation (.dglesson).');
@@ -244,22 +246,44 @@ async function loadLibrary(append=false){
 }
 function paintLibrary(id){
     $('lessons').replaceChildren();
+    const displayed=new Set();
     for(const d of libraryRows){
+      const song=songInfo(d.id);
+      if(song&&displayed.has(song.key))continue;
+      if(song)displayed.add(song.key);
       const {title,count,tone,bpm,created,payload,mode}=d.data();
       const item=el('div','','item'),body=el('button','','open'),track=el('span','','track');
       const meta=created?.toDate().toLocaleDateString(chinese()?'zh-CN':'en',{month:'short',day:'numeric'})||'';
       let label={glass:'Glass clean',dry:'Dry',drive:'Blues drive',ambient:'Ambient'}[tone];
       try{if(JSON.parse(payload)?.lesson?.instrument==='acoustic')label='Acoustic guitar'}catch{}
-      track.append(el('b',title),el('span',t(count+' notes')+' · '+bpm+' BPM · '+t(label)),el('span',meta+' · '+(mode==='mujoco'?'MuJoCo':t('Browser'))));
+      const detail=song?song.ids.length+' '+t('sections')+' · '+(song.totalMs/1000).toFixed(1)+' s':t(count+' notes')+' · '+bpm+' BPM';
+      track.append(el('b',title),el('span',detail+' · '+t(label)),el('span',meta+' · '+(mode==='mujoco'?'MuJoCo':t('Browser'))));
       body.append(el('span','▶','play'),track);
       body.onclick=async()=>{
-        try{await showLesson(checkedResult(JSON.parse(payload)),d.id,true,id)}
+        try{
+          if(!song)return await showLesson(checkedResult(JSON.parse(payload)),d.id,true,id);
+          const shelf=library();
+          const parts=await Promise.all(song.ids.map(async key=>{
+            if(!key)return null;
+            const row=libraryRows.find(r=>r.id===key)||await getDoc(doc(shelf,key));
+            if(!row.exists())throw Error('Missing lesson section.');
+            return JSON.parse(row.data().payload);
+          }));
+          if(validSession(id))await showLesson(joinSong(parts,song.totalMs),song.key,true,id);
+        }
         catch(err){if(validSession(id))notice(message(err),true)}
       };
       const del=el('button',t('Delete'),'trash');del.setAttribute('aria-label',t('Delete')+' '+title);
       del.onclick=async()=>{
         if(!validSession(id)||!confirm(chinese()?'永久删除「'+title+'」并同时下架作品、撤回研究授权？':'Delete “'+title+'”, unpublish it and withdraw any research permission?'))return;
-        try{await shared.remove(d.id,true);if(validSession(id)){notice('Lesson removed.');libraryDirty=true;await loadLibrary()}}
+        try{
+          if(song){
+            const batch=writeBatch(db);
+            for(const key of song.ids)if(key)batch.delete(doc(library(),key));
+            await batch.commit();
+          }else await shared.remove(d.id,true);
+          if(validSession(id)){localOriginals.delete(song?.key||d.id);notice('Lesson removed.');libraryDirty=true;await loadLibrary()}
+        }
         catch(err){if(validSession(id))notice(message(err),true)}
       };
       item.append(body,del);$('lessons').append(item);
@@ -309,7 +333,8 @@ async function buildPage(result,showcase){
     .replace('__DG_WAV__',base64(new Uint8Array(audio)))
     .replace('/*__THREE__*/',()=>three);
 }
-const localOriginals=new Map(),localBacking=new WeakMap();
+const localOriginals=new Map(),localBacking=new WeakMap(),localRanges=new WeakMap();
+const videoOffset=file=>(localRanges.get(file)?.from||0)/1000;
 let viewerFile=null,viewerTask=null;
 function setViewerFile(clip,backing){
   viewerTask?.abort();viewerTask=null;
@@ -324,7 +349,7 @@ window.addEventListener('message',e=>{
   if(e.source!==$('lesson').contentWindow||e.data?.type!=='dg-ready'||!saveId)return;
   const file=viewerFile;
   if(publicMeta&&!localBacking.has(file))return;
-  if(file)e.source.postMessage({type:'dg-video',file,backing:localBacking.get(file)},'*');
+  if(file)e.source.postMessage({type:'dg-video',file,offset:videoOffset(file),backing:localBacking.get(file)},'*');
 });
 function clearPlayer(){
   viewerTask?.abort();viewerTask=null;viewerFile=null;
@@ -334,7 +359,11 @@ async function saveLesson(data,key,id){
   if(!validSession(id))return;
   hide('retry');text('syncState','Saving…');
   try{
-    await setDoc(doc(library(),key),record(data,serverTimestamp()));
+    if(data.song){
+      const batch=writeBatch(db);
+      for(const row of songRecords(key,data,serverTimestamp()))batch.set(doc(library(),row.id),row.value);
+      await batch.commit();
+    }else await setDoc(doc(library(),key),record(data,serverTimestamp()));
     if(validSession(id))libraryDirty=true;
     if(!validSession(id)||key!==saveId)return;
     privateSaved=true;showActions();
@@ -369,6 +398,7 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   if(!meta&&data.review?.instrumentSource==='estimated')notice(data.lesson.instrument==='acoustic'?
     'Estimated acoustic guitar. You can choose the guitar type manually.':'Estimated electric guitar. You can choose the guitar type manually.');
   if(backing)notice('Choose Backing in the player to practice with the metronome.');
+  if(data.song?.gaps.length)notice(t('No reliable notes in sections')+' '+data.song.gaps.join(', ')+'. '+t('The original timing is preserved.'));
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
   if(meta){text('syncState','Community');return}
   if(saved)text('syncState',settings.emulators?'Emulated library':'Cloud library');
@@ -405,7 +435,7 @@ click('downloadLesson',async()=>{
   if(!active||publicMeta)return;
   const ref=localOriginals.get(saveId),ticket=renderTicket;
   let source='';
-  if(ref&&$('embedMovie').checked){
+  if(ref&&!localRanges.has(ref)&&$('embedMovie').checked){
     $('downloadLesson').disabled=true;
     try{
       source=await new Promise((resolve,reject)=>{
@@ -424,7 +454,7 @@ const media=shareVideo({$,text,changed(){
   $('agreeShare').checked=false;updatePublish();
 }});
 const assistant=agentDialog({
-  acceptLesson:data=>receiveLesson(data,movie.file()),
+  acceptLesson:(data,range)=>receiveLesson(data,movie.file(data.song?range:null),range),
   acceptTags:tags=>{
     if(!$('publish').open||!privateSaved)return;
     $('tags').value=tags.join(', ');$('agreeShare').checked=false;updatePublish();
@@ -432,15 +462,23 @@ const assistant=agentDialog({
   }
 });
 for(const btn of document.querySelectorAll('[data-dismiss]'))btn.onclick=()=>btn.closest('dialog').close();
-async function receiveLesson(result,file){
+async function receiveLesson(result,file,range){
   if(!session)return;
   const id=epoch;
   try{
-    const data=checkedResult(result);
+    const data=result?.song?joinSong(result.song.parts,result.song.totalMs):checkedResult(result);
+    let backing=movie.backing(file);
+    if(file&&data.song&&range){
+      backing=await lessonBacking(backing,range);
+      if(!validSession(id))return;
+      // Several courses may refer to different spans of the same local file.
+      file=new File([file],file.name,{type:file.type});
+      localRanges.set(file,range);
+    }
     const key=doc(library()).id;
     if(file){
       localOriginals.set(key,file);
-      localBacking.set(file,movie.backing(file));
+      localBacking.set(file,backing);
     }
     await showLesson(data,key,false,id);
   }catch(err){if(validSession(id))notice(message(err),true)}
@@ -461,8 +499,8 @@ function renderByline(){
 function showActions(){
   const pub=!!publicMeta;
   for(const control of ['editLesson','downloadScore','downloadLesson'])hide(control,pub);
-  for(const control of ['share','research'])hide(control,!privateSaved);
-  $('embedMovie').checked=false;hide('clipExport',pub||!localOriginals.has(saveId));
+  for(const control of ['share','research'])hide(control,!privateSaved||!!active?.song);
+  $('embedMovie').checked=false;hide('clipExport',pub||!localOriginals.has(saveId)||localRanges.has(localOriginals.get(saveId)));
   hide('editLesson');hide('downloadScore');
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
@@ -490,10 +528,11 @@ click('viewerBacking',async()=>{
       if(!task.signal.aborted)notice(t(label)+' '+p+'%');
     });
     if(task.signal.aborted)return;
-    const backing={blob,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
-      level:.6,click:true};
+    const backing=await lessonBacking({blob,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
+      level:.6,click:true},localRanges.get(file));
+    if(task.signal.aborted)return;
     localBacking.set(file,backing);
-    $('lesson').contentWindow.postMessage({type:'dg-video',file,backing,selectBand:true},'*');
+    $('lesson').contentWindow.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:true},'*');
     hide('viewerBacking');
     notice(warning==='quiet'?'Very little accompaniment detected. A solo guitar may leave only the click.':
       warning==='weak'?'Little guitar detected. Compare with the original mix.':'Backing ready. Press play to practice.');
@@ -503,27 +542,77 @@ click('viewerBacking',async()=>{
     if(viewerTask===task){viewerTask=null;$('viewerBacking').disabled=false}
   }
 });
+function rangeHeaders(range){
+  return range?{'X-Start-Ms':String(range.from),'X-End-Ms':String(range.to)}:{};
+}
 const movie=videoInput({
-  skill:instrument=>assistant.open('',false,instrument),separate,
-  async identify(file,signal){
+  skill:(instrument,range)=>assistant.open('',false,instrument,range),separate,
+  async identify(file,signal,range){
     if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')return 'unknown';
     const token=await session.getIdToken();
     const r=await fetch('./api/instrument',{method:'POST',redirect:'error',body:file,signal,
-      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'instrument',
+      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'instrument',...rangeHeaders(range),
         'X-Video-Format':file.name.split('.').pop().toLowerCase()}});
     return r.ok?(await r.json()).instrument:'unknown';
   },
-  async submit(file,instrument){
+  async submit(file,instrument,ranges,backing,job,progress){
     if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')throw Error('Open DexGuitar Desktop.');
-    const id=epoch;
-    const token=await session.getIdToken();
+    const id=epoch,multi=ranges.length>1;
+    async function access(){
+      if(!validSession(id))throw Error('Your session expired.');
+      const token=await session.getIdToken();
+      if(!validSession(id))throw Error('Your session expired.');
+      return 'Bearer '+token;
+    }
+    async function excerpt(range,action){
+      const clip=await fetch('./api/'+action,{method:'POST',redirect:'error',body:file,
+        headers:{Authorization:await access(),'X-DexGuitar-Submit':action,...rangeHeaders(range),
+          'X-Video-Format':file.name.split('.').pop().toLowerCase()}});
+      const failed='Cannot prepare this section. Try another range or an H.264 MP4.';
+      if(!clip.ok)throw Error((await clip.json().catch(()=>null))?.error||failed);
+      const bytes=await clip.blob();
+      if(bytes.type!=='video/mp4'||!bytes.size||bytes.size>250*1048576)throw Error(failed);
+      return new File([bytes],'section-'+range.from+'-'+range.to+'.mp4',{type:'video/mp4'});
+    }
+    let clip=file;
+    const span=ranges.length?{from:ranges[0].from,to:ranges.at(-1).to}:null;
+    const total=Math.max(1,ranges.length);
+    for(let i=job.parts.length;i<total;i++){
+      if(job.stop)throw Error('Stopped before the next section.');
+      progress(i,!!ranges[i]);
+      // Only the original audio of this section can reach a model request.
+      clip=ranges[i]?await excerpt(ranges[i],'excerpt'):file;
+      const authorization=await access();
+      if(job.stop)throw Error('Stopped before the next section.');
+      progress(i,false);
+      const profile=job.parts.find(Boolean)?.lesson.instrument||instrument;
+      const r=await fetch('./api/astra',{method:'POST',redirect:'error',body:clip,
+        headers:{Authorization:authorization,'X-DexGuitar-Submit':'astra-6.3','X-Guitar-Type':profile,
+          ...(multi?{'X-Lesson-Section':'1'}:{}),'X-Video-Format':clip.name.split('.').pop().toLowerCase()}});
+      const result=await r.json();
+      if(!r.ok)throw Error(result.error||'Rendering failed.');
+      if(!validSession(id))return;
+      const data=multi&&result.empty===true?null:checkedResult(result);
+      if(multi&&data&&Math.abs(data.lesson.duration-(ranges[i].to-ranges[i].from)/1000)>.08)
+        throw Error('Invalid lesson section.');
+      job.parts.push(data);
+    }
+    if(!job.parts.some(Boolean)){
+      job.parts.length=0;
+      throw Error('No reliable guitar notes in the selected sections.');
+    }
+    if(multi){
+      progress(total,true);
+      // This local reference is never passed to /api/astra.
+      clip=job.wholeSource?file:await excerpt(span,'reference');
+    }
+    const track=await lessonBacking(backing,span);
     if(!validSession(id))return;
-    const r=await fetch('./api/astra',{method:'POST',redirect:'error',body:file,
-      headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'astra-6.3','X-Guitar-Type':instrument,
-        'X-Video-Format':file.name.split('.').pop().toLowerCase()}});
-    const result=await r.json();
-    if(!r.ok)throw Error(result.error||'Rendering failed.');
-    if(validSession(id))await receiveLesson(result,file);
+    const data=multi?joinSong(job.parts,span.to-span.from):job.parts[0];
+    const key=doc(library()).id;
+    localOriginals.set(key,clip);
+    localBacking.set(clip,track);
+    await showLesson(data,key,false,id);
   }
 });
 click('skillHelp',()=>assistant.open('',true));
@@ -720,6 +809,7 @@ function paintChoices(){
   const list=$('shareChoices'),account=epoch;
   list.replaceChildren();
   for(const doc of libraryRows){
+    if(songInfo(doc.id))continue;
     const {title,bpm,payload}=doc.data(),button=el('button','','shareChoice');
     button.append(el('span',title),el('span',bpm+' BPM →'));
     button.onclick=async()=>{
@@ -735,7 +825,7 @@ function paintChoices(){
     list.append(button);
   }
   if(loading)list.append(el('p',t('Loading…')));
-  else if(!libraryRows.length)list.append(el('p',t('Your first saved lesson will appear here. Choose a guitar video to begin.')));
+  else if(!list.childElementCount)list.append(el('p',t(libraryRows.length?'Share a single section of up to 30 seconds.':'Your first saved lesson will appear here. Choose a guitar video to begin.')));
   hide('olderChoices',loading||$('more').hidden);
 }
 click('contribute',()=>{

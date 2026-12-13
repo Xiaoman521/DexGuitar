@@ -7,9 +7,24 @@
 #moviePreview{background:#090b0a;display:block;width:100%;height:clamp(255px,43vh,560px);border-radius:12px}
 #movieChosen .lined{padding-top:12px}
 #movieName{max-width:75%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#jumpToLesson{margin-left:auto;padding:6px 11px;font-size:13px;color:var(--lime);white-space:nowrap;border-color:#bef57059}
+#movieClear{flex-shrink:0}
 #movieStatus{margin-top:9px;margin-bottom:10px;font-variant-numeric:tabular-nums}
 #movieStatus.warning{color:#ffbf8c}
 #videoStart{width:100%;min-height:49px;font-size:15px}
+#lessonRange{margin:16px 0;padding-top:16px;border-top:1px solid var(--line)}
+#lessonRange .lined{flex-wrap:wrap;gap:6px}
+#rangeHeading{margin:0;font-size:16px}
+#rangeTimes{color:var(--lime);font-size:14px;font-variant-numeric:tabular-nums}
+#lessonRange p{font-size:13px;line-height:1.6;margin:8px 0 12px}
+#rangeHelp{color:#afbab3}
+#lessonRange input{width:84px}
+#lessonRange select{width:auto;max-width:100%;font-size:14px}
+#lessonChoices{margin-top:12px;gap:12px 22px}
+#lessonRange #batchSummary{margin:12px 0 0;color:var(--lime)}
+#stopSections{display:block;margin:10px auto}
+#lessonRange button{white-space:nowrap}
+#lessonRange #nextSection{margin-left:auto;color:var(--lime)}
 #guitarChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0;color:#dbe4dc}
 #videoInstrument{width:auto;max-width:100%;min-height:38px;font-size:14px}
 #guitarResult{font-size:13px;line-height:1.55;color:var(--lime);margin:-4px 0 13px}

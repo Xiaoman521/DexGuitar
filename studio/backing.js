@@ -146,5 +146,7 @@ export function backingPlayer($,video){
     return result&&{blob:result.blob,bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
       level:+$('bandGain').value/100,click};
   }
-  return {load,pause,reset,paint,snapshot};
+  return {load,pause,reset,paint,snapshot,
+    position:()=>result?master.currentTime:video.currentTime,
+    loopRange:()=>({start,end})};
 }

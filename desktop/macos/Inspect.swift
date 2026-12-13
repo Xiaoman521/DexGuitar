@@ -12,16 +12,57 @@ func fail(_ m:String) -> Never {
     exit(2)
 }
 let backing=args.count == 4 && args[3]=="--backing"
-let preview=args.count == 5 && args[3]=="--identify"
+let preview=(args.count == 5 || args.count == 7) && args[3]=="--identify"
+let reference=args.count == 6 && args[3]=="--reference"
+let excerpt=reference || (args.count == 6 && args[3]=="--excerpt")
+let ranged=excerpt || (preview && args.count == 7)
 let classify=preview || (args.count == 5 && args[3]=="--classify")
-guard args.count == 3 || backing || classify else {fail("Expected media and output directory")}
+guard args.count == 3 || backing || classify || excerpt else {fail("Expected media and output directory")}
 let url=URL(fileURLWithPath:args[1])
 let out=URL(fileURLWithPath:args[2])
 let asset=AVURLAsset(url:url)
-let seconds=asset.duration.seconds
-guard seconds.isFinite, seconds > 0.15, seconds <= (backing ? 300.05 : 30.05),
+let total=asset.duration.seconds
+guard total.isFinite, total > 0.15, total <= (backing || ranged ? 300.05 : 30.05),
       let audio=asset.tracks(withMediaType:.audio).first, backing || !asset.tracks(withMediaType:.video).isEmpty else {
     fail("Check media duration and audio track.")
+}
+var range=CMTimeRange(start:.zero,duration:asset.duration)
+if ranged {
+    guard let start=Int64(args[args.count-2]),let end=Int64(args.last!),
+          start>=0,start<end,end<=300050,end-start>=200,end-start<=(reference ? 300000 : 30000),
+          Double(end)<=total*1000+1 else {fail("Invalid lesson interval")}
+    range=CMTimeRange(start:CMTime(value:start,timescale:1000),
+                      end:CMTimeMinimum(asset.duration,CMTime(value:end,timescale:1000)))
+}
+let seconds=range.duration.seconds
+if excerpt {
+    // Export just the picture and original audio on a new, zero-based timeline.
+    // Re-encode rather than retaining samples before a non-keyframe cut.
+    let output=out.appendingPathComponent("excerpt.mp4")
+    let composition=AVMutableComposition()
+    for source in [asset.tracks(withMediaType:.video)[0],audio] {
+        guard let track=composition.addMutableTrack(withMediaType:source.mediaType,
+                    preferredTrackID:kCMPersistentTrackID_Invalid) else {fail("No track")}
+        let overlap=CMTimeRangeGetIntersection(range,otherRange:source.timeRange)
+        guard overlap.duration.seconds>0 else {fail("No samples in selection")}
+        do {try track.insertTimeRange(overlap,of:source,at:CMTimeSubtract(overlap.start,range.start))}
+        catch {fail("Cannot read selected interval")}
+        track.preferredTransform=source.preferredTransform
+    }
+    let preset=reference ? AVAssetExportPreset1280x720 : AVAssetExportPresetHighestQuality
+    guard let export=AVAssetExportSession(asset:composition,presetName:preset),
+          export.supportedFileTypes.contains(.mp4) else {fail("Cannot export video")}
+    export.outputURL=output
+    export.outputFileType = .mp4
+    export.timeRange=CMTimeRange(start:.zero,duration:range.duration)
+    let done=DispatchSemaphore(value:0)
+    export.exportAsynchronously {done.signal()}
+    done.wait()
+    let result=AVURLAsset(url:output)
+    guard export.status == .completed,abs(result.duration.seconds-seconds)<=0.05,
+          result.duration.seconds<=(reference ? 300.05 : 30.05),!result.tracks(withMediaType:.video).isEmpty,
+          !result.tracks(withMediaType:.audio).isEmpty else {fail("Invalid exported interval")}
+    exit(0)
 }
 if !preview {
     let rate=backing ? 44100 : 24000
@@ -75,7 +116,7 @@ image.requestedTimeToleranceAfter=image.requestedTimeToleranceBefore
 let count=min(15,max(3,Int(ceil(seconds*1.5))))
 var stamps=[Double]()
 for i in 0..<count {
-    let at=(Double(i)+0.18)*seconds/Double(count)
+    let at=range.start.seconds+(Double(i)+0.18)*seconds/Double(count)
     var actual=CMTime.zero
     guard let frame=try? image.copyCGImage(at:CMTime(seconds:at,preferredTimescale:600),actualTime:&actual) else {continue}
     if !preview {

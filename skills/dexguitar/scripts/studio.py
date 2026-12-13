@@ -59,12 +59,62 @@ def make_packet(path,only_tags=False):
     return {'format':'dexguitar-lesson-v1','keywords':keywords,'result':result}
 
 
+SECTIONS='dexguitar-sections-v1'
+MAX_BATCH_BYTES=4_004_096
+
+
+def validate_sections(parts,total_ms):
+    if (type(total_ms) is not int or not 30000<total_ms<=300000 or
+            not isinstance(parts,list) or len(parts)!=(total_ms+29999)//30000):
+        raise ValueError('Choose 2–10 consecutive sections matching the requested duration.')
+    guitar=None
+    remaining=total_ms
+    for packet in parts:
+        # Keep sub-200 ms tails playable, as in studio/lesson-range.js.
+        length=29000 if 30000<remaining<30200 else min(remaining,30000)
+        remaining-=length
+        if packet is None:continue
+        if (not isinstance(packet,dict) or packet.get('format')!='dexguitar-lesson-v1' or
+                set(packet)!={'format','keywords','result'} or
+                len(json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode())>400000):
+            raise ValueError('Expected an inspected short lesson in each position.')
+        tags(packet['keywords'])
+        result=packet['result']
+        lesson=result['lesson']
+        duration=lesson['duration']
+        if (result['mode']!='mujoco' or not result['replay'] or
+                type(duration) not in (int,float) or not 0<duration<=30 or abs(duration*1000-length)>80 or
+                result['sound']['length']!=duration or not lesson['events'] or
+                len(result['score']['notes'])!=len(lesson['events'])):
+            raise ValueError('Check the duration, score and simulation of each section.')
+        current=lesson.get('instrument','electric')
+        if current not in ('electric','acoustic') or guitar and guitar!=current:
+            raise ValueError('Use one guitar type throughout a lesson.')
+        guitar=current
+    if not guitar:raise ValueError('At least one section must contain playable guitar.')
+
+
+def combine_packets(paths,total_ms):
+    if not 2<=len(paths)<=10:raise ValueError('Choose 2–10 lesson sections.')
+    parts=[]
+    for path in paths:
+        if str(path)=='-':
+            parts.append(None)
+        elif path.suffix.lower()=='.dglesson' and path.stat().st_size<=400000:
+            packet=json.loads(path.read_bytes())
+            if packet is None:raise ValueError('Use - only for a silent section.')
+            parts.append(packet)
+        else:raise ValueError('Choose short .dglesson files in playback order.')
+    validate_sections(parts,total_ms)
+    return {'format':SECTIONS,'totalMs':total_ms,'parts':parts}
+
+
 def html_page(result,video=None,lang='zh'):
     assets=SCRIPTS.parent/'assets'
     src=assets/'performance.html'
     if not src.is_file():src=CORE.parent/'dist/player/performance.html'
     if not src.is_file():raise ValueError('Install the packaged Skill or run npm run build from the repository.')
-    data={k:result[k] for k in ('lesson','sound','review','replay')}
+    data=result if result.get('format')==SECTIONS else {k:result[k] for k in ('lesson','sound','review','replay')}
     encoded=base64.b64encode(json.dumps(data,allow_nan=False,separators=(',',':')).encode()).decode()
     ref=''
     if video:
@@ -93,6 +143,8 @@ def main():
     ap.add_argument('--out',type=Path,help='New .dglesson file, or .dgtags for a tags-only task')
     ap.add_argument('--keywords-only',action='store_true')
     ap.add_argument('--deliver',type=Path,help='Return an already inspected .dglesson without rerendering')
+    ap.add_argument('--combine',nargs='+',type=Path,help='Ordered short .dglesson files. Use - to preserve a silent section.')
+    ap.add_argument('--duration-ms',type=int,help='Total selected duration in milliseconds for --combine')
     ap.add_argument('--html',type=Path,help='New standalone full Studio HTML')
     ap.add_argument('--embed-reference',type=Path,help='Include a matching local MP4 in the HTML only')
     ap.add_argument('--language',choices=['zh','en'],default='zh',help='Language of the practice tips')
@@ -115,13 +167,24 @@ def main():
     if args.embed_reference and not args.html:ap.error('Embedding requires --html.')
     if args.html and (args.keywords_only or args.html.suffix.lower()!='.html' or args.html.exists()):
         ap.error('Choose a new lesson HTML file.')
-    if args.deliver:
+    if args.duration_ms is not None and not args.combine:ap.error('Use --duration-ms with --combine.')
+    if args.combine:
+        if (args.deliver or args.score or args.keywords_only or not args.out or
+                args.out.suffix.lower()!='.dglesson' or args.out.exists() or args.duration_ms is None):
+            ap.error('Use --combine with --duration-ms and a new --out file ending in .dglesson.')
+        packet=combine_packets(args.combine,args.duration_ms)
+        payload=json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        if len(payload)>MAX_BATCH_BYTES:raise ValueError('Combined lesson too large.')
+        write_new(args.out,payload)
+    elif args.deliver:
         if args.keywords_only or args.score or args.out:ap.error('Use --deliver with --html, --offer or --pair.')
-        if args.deliver.suffix.lower()!='.dglesson' or args.deliver.stat().st_size>400000:
+        if args.deliver.suffix.lower()!='.dglesson' or args.deliver.stat().st_size>MAX_BATCH_BYTES:
             raise ValueError('Choose an inspected .dglesson.')
         payload=args.deliver.read_bytes()
         packet=json.loads(payload)
-        if packet.get('format')!='dexguitar-lesson-v1' or 'result' not in packet:
+        if packet.get('format')==SECTIONS and set(packet)=={'format','totalMs','parts'}:
+            validate_sections(packet['parts'],packet['totalMs'])
+        elif len(payload)>400000 or packet.get('format')!='dexguitar-lesson-v1' or 'result' not in packet:
             raise ValueError('Invalid Studio lesson.')
     else:
         if not args.score:ap.error('Choose a transcription or keywords JSON.')
@@ -144,6 +207,8 @@ def main():
             from inspection import diagnostic_markdown
             print(diagnostic_markdown(result),flush=True)
         if args.html:write_new(args.html,html_page(result,args.embed_reference,args.language))
+    elif packet.get('format')==SECTIONS and args.html:
+        write_new(args.html,html_page(packet,args.embed_reference,args.language))
     if args.pair or args.offer:
         try:
             if args.pair:

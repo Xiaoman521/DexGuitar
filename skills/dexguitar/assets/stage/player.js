@@ -1022,7 +1022,7 @@ function placeTarget(t){
 // The chosen media element is the time source. null uses the synth clock.
 let bpm=sourceTempo,playing=false,sourceAudio=null,muted=false,metronome=false;
 const band=new Audio(),bandPulse=mediaPulse();
-let grid=null;
+let grid=null,sourceOffset=0;
 function refreshClick(){
   bandPulse.reset();
   $('metronome').disabled=sourceAudio===video;
@@ -1161,7 +1161,7 @@ function seek(t){
   bandPulse.reset();
   const dest=clamp(t-origin,0,duration);
   if(loop>=0)loop=activeSegment(origin+dest);
-  if(video.readyState>=1)video.currentTime=dest;
+  if(video.readyState>=1)video.currentTime=sourceOffset+dest;
   if(sourceAudio===band)band.currentTime=dest;
   paint(dest+origin);
   if(playing&&!sourceAudio)audioStart();
@@ -1180,9 +1180,10 @@ function tick(){
   if(!playing)return;
   let t;
   if(sourceAudio){
-    t=origin+sourceAudio.currentTime;
+    const offset=sourceAudio===video?sourceOffset:0;
+    t=origin+sourceAudio.currentTime-offset;
     if(loop>=0&&t>=segments[loop].end-.003){
-      t=segments[loop].start;sourceAudio.currentTime=t-origin;bandPulse.reset();
+      t=segments[loop].start;sourceAudio.currentTime=t-origin+offset;bandPulse.reset();
     }
     if(sourceAudio===band){
       bandPulse.sync(ctx,band,grid.bpm,grid.offset,grid.click&&!muted?grid.level:0,
@@ -1196,8 +1197,8 @@ function tick(){
     }
     t=fromSong(Math.max(0,now));
   }
-  if(sourceAudio!==video&&readyVideo&&!video.seeking&&Math.abs(video.currentTime-(t-origin))>.07){
-    video.currentTime=clamp(t-origin,0,duration);
+  if(sourceAudio!==video&&readyVideo&&!video.seeking&&Math.abs(video.currentTime-(sourceOffset+t-origin))>.07){
+    video.currentTime=sourceOffset+clamp(t-origin,0,duration);
     if(video.paused&&t<origin+duration-.05)video.play().catch(()=>{});
   }
   if(t>=origin+duration-.0006&&loop===-1){pause();paint(origin+duration);return}
@@ -1218,7 +1219,7 @@ function startPlayback(){
     band.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===band)mediaFailed()});
   }
   if(readyVideo){
-    if(Math.abs(video.currentTime-(time-origin))>.018)video.currentTime=time-origin;
+    if(Math.abs(video.currentTime-(sourceOffset+time-origin))>.018)video.currentTime=sourceOffset+time-origin;
     video.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===video){pause();$('videoError').hidden=false}});
   }
   if(!sourceAudio)audioStart();
@@ -1234,7 +1235,7 @@ video.onended=band.onended=e=>{
 };
 video.onloadedmetadata=()=>{
   readyVideo=true;$('videoError').hidden=true;frameVideo();muteVideo();
-  video.currentTime=Math.max(0,time-origin);syncRate(time);
+  video.currentTime=sourceOffset+Math.max(0,time-origin);syncRate(time);
   $('clipStatus').hidden=true;
   if(pending&&sourceAudio){pending=false;startPlayback()}
   else if(playing)video.play().catch(()=>{});
@@ -1248,8 +1249,9 @@ function loadPerformance(){
   const initial=$('dg-media').textContent.trim();
   const choose=$('audioMode').querySelectorAll('button')[1];
   choose.disabled=true;$('clipStatus').hidden=true;
-  function setSource(file,backing){
+  function setSource(file,backing,offset=0){
     if(!file)return;
+    sourceOffset=Number.isFinite(offset)&&offset>=0&&offset<=300?offset:0;
     if(sourceAudio===band){pause();chooseSource(null)}
     if(grid){
       URL.revokeObjectURL(band.src);band.removeAttribute('src');band.load();grid=null;
@@ -1271,7 +1273,7 @@ function loadPerformance(){
   window.addEventListener('message',e=>{
     if(parent===window||e.source!==parent||e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;
     if(e.data.selectBand)pause();
-    setSource(e.data.file,e.data.backing);
+    setSource(e.data.file,e.data.backing,e.data.offset);
     if(e.data.selectBand&&grid)chooseSource(band);
   });
   if(parent!==window)parent.postMessage({type:'dg-ready'},'*');

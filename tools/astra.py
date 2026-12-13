@@ -13,6 +13,9 @@ MODEL='gpt-6.3-astra'
 HERE=Path(__file__).resolve().parent
 MAX_BYTES=250*1024*1024
 INSTRUMENTS=('acoustic','electric')
+class NoGuitar(ValueError):
+    """No playable notes in this interval. Preserve its duration in a longer song."""
+
 CLASSIFIER_URL='https://ml-assets.apple.com/coreml/models/Image/ImageClassification/MobileNetV2/MobileNetV2FP16.mlmodel'
 CLASSIFIER_SHA='c76832208ff4c936365f0f2609f7b77f7f1a6caf62b0b429056d5ad7e48635ad'
 
@@ -100,7 +103,7 @@ def analyze(pcm):
     import numpy as np
     from scipy.signal import find_peaks
     a=np.fromfile(pcm,dtype='<i2').astype(float)/32768
-    if len(a)<960 or np.max(abs(a))<1.e-5:raise ValueError('No audible guitar. Check the video audio track.')
+    if len(a)<960 or np.max(abs(a))<1.e-5:raise NoGuitar('No audible guitar. Check the video audio track.')
     slices=np.lib.stride_tricks.sliding_window_view(np.pad(a,(480,480)),960)[::240]
     spec=abs(np.fft.rfft(slices*np.hanning(960),axis=1))[:,3:258]
     flux=np.maximum(0,np.diff(np.log1p(spec),axis=0)).mean(axis=1)
@@ -162,7 +165,8 @@ def infer(video,work,inspector,choice='auto'):
         if b'login' in log or b'401' in log:raise ValueError('Sign in to Codex with an Astra account.')
         raise ValueError('Astra did not return a transcription. Check Codex access and model availability.')
     raw=json.loads(output.read_bytes())
-    if not raw.get('attacks'):raise ValueError('No reliable guitar notes. Fingering and pick direction could not be reconstructed. Try a closer clip with clear guitar audio.')
+    if raw.get('attacks')==[]:raise NoGuitar('No reliable guitar notes. Fingering and pick direction could not be reconstructed. Try a closer clip with clear guitar audio.')
+    if not raw.get('attacks'):raise ValueError('Astra did not return a transcription. Check Codex access and model availability.')
     return dict(observations=raw,duration=meta['duration'],wave=wave,onsets=[row[0] for row in peaks],peaks=peaks,
                 choice=choice,visual=visual)
 
@@ -255,7 +259,30 @@ def save_media(stream,count,suffix,work,formats):
     return clip
 
 
-def identify_movie(stream,count,suffix,inspector):
+def lesson_interval(start,end,*,reference=False):
+    """Milliseconds on the original video timeline. Never truncate a bad range."""
+    if (not all(isinstance(x,str) and x.isascii() and x.isdecimal() and len(x)<=6 for x in (start,end))
+        or not 200<=int(end)-int(start)<=(300000 if reference else 30000) or int(end)>300050):
+        raise ValueError('Choose a video section between 0.2 and 30 seconds.')
+    return (start,end)
+
+
+def export_excerpt(stream,count,suffix,inspector,work,interval,*,reference=False):
+    # This local-only step cannot invoke Codex. An export failure must never
+    # fall back to handing the full recording to from_movie.
+    clip=save_media(stream,count,suffix,work,('mp4','mov','m4v','webm'))
+    path=work/'excerpt.mp4'
+    try:
+        action='--reference' if reference else '--excerpt'
+        run=subprocess.run([inspector,clip,work,action,*interval],capture_output=True,timeout=180 if reference else 120)
+        if not run.returncode and path.is_file() and 0<path.stat().st_size<=MAX_BYTES:
+            return path
+    except (OSError,subprocess.TimeoutExpired):
+        pass
+    raise ValueError('Cannot prepare this section. Try another range or an H.264 MP4.')
+
+
+def identify_movie(stream,count,suffix,inspector,interval=()):
     """Visual preview before submission. Never invoke Codex or decode the audio."""
     with tempfile.TemporaryDirectory(prefix='dg-identify-') as name:
         work=Path(name).resolve()
@@ -263,7 +290,7 @@ def identify_movie(stream,count,suffix,inspector):
         model=classifier_file()
         if model:
             try:
-                run=subprocess.run([inspector,clip,work,'--identify',model],capture_output=True,timeout=30)
+                run=subprocess.run([inspector,clip,work,'--identify',model,*interval],capture_output=True,timeout=30)
                 if not run.returncode:return visual_instrument(json.loads(run.stdout).get('guitarScores',[]))
             except (OSError,subprocess.TimeoutExpired,ValueError):
                 pass

@@ -15,6 +15,26 @@ import studio
 
 
 class StudioReturn(unittest.TestCase):
+    def test_combine_sections_keeps_rests_and_checks_timing(self):
+        with tempfile.TemporaryDirectory() as home:
+            def section(name,duration,guitar='electric'):
+                path=Path(home)/(name+'.dglesson')
+                result={'mode':'mujoco','replay':'encoded','score':{'notes':[{}]},
+                        'lesson':{'events':[{}],'duration':duration,'instrument':guitar},
+                        'sound':{'length':duration}}
+                path.write_text(json.dumps({'format':'dexguitar-lesson-v1','keywords':[],'result':result}))
+                return path
+            first=section('a',30)
+            tail=section('b',2.391)
+            gap=Path('-')
+            batch=studio.combine_packets([first,gap,tail],62391)
+            self.assertEqual(batch['format'],'dexguitar-sections-v1')
+            self.assertIsNone(batch['parts'][1])
+            studio.combine_packets([section('c',29),section('d',1.1)],30100)
+            for paths,ms in [([first,tail],60000),([first]*11,330000),([gap,gap],60000),
+                             ([first,section('e',30,'acoustic')],60000),([first,gap],30000)]:
+                with self.assertRaises(ValueError):studio.combine_packets(paths,ms)
+
     def test_tags_only(self):
         with tempfile.TemporaryDirectory() as home:
             path=Path(home)/'tags.json'

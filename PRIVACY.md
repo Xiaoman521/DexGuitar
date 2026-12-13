@@ -22,7 +22,7 @@ The official database is in the US central region. Firestore rules restrict priv
 
 ### Your agent
 
-In the Mac app you select a video and confirm submission. The app runs the local Codex CLI under your own account. The model can process the selected video, sampled frames and audio measurements. Your provider's quota and data terms apply. The app removes its temporary working directory after processing. The source video is excluded from private cloud saves. An offline export with **Include video** contains a recoverable copy.
+In the Mac app you select a video and confirm submission. For a multi-section lesson, one confirmation covers the selected range, with up to ten separate Astra requests. Studio keeps the completed sections in memory for retries until you close the window, remove the file or sign out. On the web, you attach the video yourself in Codex. The app runs the local Codex CLI under your own account. The model can process the selected video, sampled frames and audio measurements. Your provider's quota and data terms apply. The app removes its temporary working directory after processing. The source video is excluded from private cloud saves. An offline export with **Include video** contains a recoverable copy.
 
 In the browser, **Continue in Codex** opens a short draft. Your provider processes the video you attach and send under its own terms and quota. Keyword requests include only tempo, duration, tone, fret range and techniques. Lessons are generated locally. A waiting tab can receive a signed result via a temporary loopback connection. A one-time key passes between same-origin tabs outside the chat. Confirm the lesson before saving it to your account. You can also use the HTML offline or import the result file. DexGuitar never asks for your agent credentials.
 
@@ -64,7 +64,7 @@ Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexG
 
 ### 个人 Agent
 
-Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 Astra。模型可处理所选视频、采样画面和音频测量值，使用你自己的额度，适用相应服务的数据条款。处理后应用会清理临时工作目录。勾选「包含视频」导出的离线 HTML 内含可提取的原片。
+Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 Astra。分段时一次确认涵盖所选范围，最多分别请求 10 次。已完成的分段结果暂存于内存，便于重试。关闭窗口、移除文件或退出登录会清除未完成的进度。网页版由你在 Codex 对话中自行附上视频。模型可处理所选视频、采样画面和音频测量值，使用你自己的额度，适用相应服务的数据条款。处理后应用会清理临时工作目录。勾选「包含视频」导出的离线 HTML 内含可提取的原片。
 
 网页版「在 Codex 中继续」只打开一句话草稿。你主动附上并发送的视频由所选服务按其规则和额度处理。仅补关键词时，草稿只附带速度、时长、音色、品位范围和技法。教程在本机生成。等待中的页面可通过临时本机连接接收带签名的结果，一次性密钥在同源标签页之间传递，不写入对话。确认后才会把教程保存到账号。也可以直接打开离线 HTML 或手动导入结果文件。DexGuitar 不要求提供模型账号凭据。
 

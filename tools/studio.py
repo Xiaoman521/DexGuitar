@@ -107,11 +107,14 @@ class Studio(SimpleHTTPRequestHandler):
                 shutil.copyfileobj(f,self.wfile)
     def do_POST(self):
         if not self.local():return self.send_error(403)
-        if self.path not in ('/api/render','/api/astra','/api/backing','/api/instrument'):return self.send_error(404)
+        if self.path not in ('/api/render','/api/astra','/api/backing','/api/instrument','/api/excerpt','/api/reference'):return self.send_error(404)
         preview=self.path=='/api/instrument'
+        reference=self.path=='/api/reference'
+        excerpt=reference or self.path=='/api/excerpt'
         backing=self.path=='/api/backing'
-        media=preview or backing or self.path=='/api/astra'
-        engine,submit=('backingEngine','backing') if backing else ('videoEngine','instrument' if preview else 'astra-6.3')
+        media=self.path!='/api/render'
+        engine='backingEngine' if backing else 'videoEngine'
+        submit='astra-6.3' if self.path=='/api/astra' else self.path.removeprefix('/api/')
         if media and (not self.server.cfg.get(engine) or self.headers.get('X-DexGuitar-Submit')!=submit
                       or self.headers.get('Origin')!='http://'+self.server.host):return self.send_error(403)
         auth=self.headers.get('Authorization','')
@@ -131,12 +134,31 @@ class Studio(SimpleHTTPRequestHandler):
             if backing:return self.backing(n)
             if media:
                 try:
+                    start,end=self.headers.get('X-Start-Ms'),self.headers.get('X-End-Ms')
+                    interval=()
+                    if excerpt or start is not None or end is not None:
+                        if not (preview or excerpt):raise ValueError('Submit only the selected video section.')
+                        interval=astra.lesson_interval(start,end,reference=reference)
+                    if excerpt:
+                        with tempfile.TemporaryDirectory(prefix='dg-excerpt-') as folder:
+                            path=astra.export_excerpt(self.rfile,n,self.headers.get('X-Video-Format'),
+                                                      INSPECT,Path(folder).resolve(),interval,reference=reference)
+                            self.send_response(200)
+                            self.send_header('Content-Type','video/mp4')
+                            self.send_header('Content-Length',str(path.stat().st_size))
+                            self.end_headers()
+                            with path.open('rb') as f:shutil.copyfileobj(f,self.wfile)
+                        return
                     if preview:
-                        kind=astra.identify_movie(self.rfile,n,self.headers.get('X-Video-Format'),INSPECT)
+                        kind=astra.identify_movie(self.rfile,n,self.headers.get('X-Video-Format'),INSPECT,interval)
                         return self.reply(200,{'instrument':kind})
                     result=astra.from_movie(self.rfile,n,self.headers.get('X-Video-Format'),INSPECT,
                                             self.headers.get('X-Guitar-Type','auto'))
                     return self.reply(200,result)
+                except astra.NoGuitar as exc:
+                    if self.path=='/api/astra' and self.headers.get('X-Lesson-Section')=='1':
+                        return self.reply(200,{'empty':True})
+                    return self.reply(422,{'error':str(exc)[:200]})
                 except ValueError as exc:
                     return self.reply(422,{'error':str(exc)[:200]})
                 except Exception:

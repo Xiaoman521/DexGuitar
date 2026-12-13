@@ -1,5 +1,7 @@
 // The browser never sends an account token, score or video to the loopback listener.
 const fail=()=>{throw new Error('Invalid lesson or keywords.')};
+// Ten separately validated short lessons plus a small private wrapper.
+export const maxLessonBytes=4004096;
 const ensure=v=>{if(!v)fail()};
 const numeric=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x,min,max)=>Number.isInteger(x)&&numeric(x,min,max);
@@ -195,11 +197,13 @@ export async function receive(job,signal){
     headers:{'Content-Type':'application/octet-stream'},cache:'no-store',credentials:'omit',
     referrerPolicy:'no-referrer',redirect:'error',signal});
   const mac=r.headers.get('X-DexGuitar-Mac')||'';
-  if(!r.ok||!/^[0-9a-f]{64}$/.test(mac)||Number(r.headers.get('Content-Length'))>400000)return null;
+  if(!r.ok||!/^[0-9a-f]{64}$/.test(mac)||Number(r.headers.get('Content-Length'))>maxLessonBytes)return null;
   const bytes=await r.arrayBuffer();
-  if(bytes.byteLength>400000)return null;
+  if(bytes.byteLength>maxLessonBytes)return null;
   const k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['verify']);
   const sig=Uint8Array.from(mac.match(/../g),x=>parseInt(x,16));
   if(!await crypto.subtle.verify('HMAC',k,sig,bytes))return null;
-  return JSON.parse(new TextDecoder().decode(bytes));
+  const packet=JSON.parse(new TextDecoder().decode(bytes));
+  if(bytes.byteLength>400000&&packet?.format!=='dexguitar-sections-v1')return null;
+  return packet;
 }

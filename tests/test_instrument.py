@@ -2,6 +2,7 @@
 from pathlib import Path
 from importlib.util import find_spec
 import json
+import io
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,29 @@ from planner import Invalid, plan
 
 
 class Classification(unittest.TestCase):
+    def test_local_section_does_not_fall_back_to_full_source(self):
+        bounds=astra.lesson_interval('6940','36940')
+        self.assertEqual(bounds,('6940','36940'))
+        for a,b in [(None,None),('0',None),('0','30001'),('-1','5000'),('300','300'),
+                    ('0','150'),('299000','301000'),('0.1','25000'),('NaN','1000')]:
+            with self.assertRaises(ValueError):astra.lesson_interval(a,b)
+        with tempfile.TemporaryDirectory() as folder,patch.object(astra.subprocess,'run') as run, \
+             patch.object(astra,'infer') as infer:
+            run.return_value.returncode=2
+            with self.assertRaisesRegex(ValueError,'Cannot prepare'):
+                astra.export_excerpt(io.BytesIO(b'video'),5,'mp4','inspect',Path(folder),bounds)
+            self.assertEqual(run.call_args.args[0][-3:],['--excerpt',*bounds])
+            infer.assert_not_called()
+
+    def test_preview_uses_selected_interval_without_submission(self):
+        bounds=astra.lesson_interval('0','20000')
+        with patch.object(astra,'classifier_file',return_value='weights'), \
+             patch.object(astra.subprocess,'run',return_value=SimpleNamespace(
+                 returncode=0,stdout=json.dumps(dict(guitarScores=[[.92,0]]*4)))) as run:
+            self.assertEqual(astra.identify_movie(io.BytesIO(b'video'),5,'mp4','inspect',bounds),'acoustic')
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-4:],['--identify','weights',*bounds])
+
     def test_consistent_views_are_required(self):
         electric=[.03,.62]
         wood=[.78,.01]
