@@ -1,6 +1,7 @@
 """Loopback Studio host. The portable browser app can also run on static hosting."""
 from pathlib import Path
 import argparse, functools, json, os, sys, threading, webbrowser
+import importlib.util, shutil, subprocess, tempfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 from urllib.parse import quote, urlsplit
@@ -16,6 +17,7 @@ import astra
 INSPECT=ROOT/"out"/"inspect"
 
 gate=threading.BoundedSemaphore(1)
+BACKING_FORMATS=('mp4','m4v','mov','webm','wav','mp3','m4a','aac','flac','aiff','aif')
 
 
 def config(emulate, path):
@@ -70,26 +72,61 @@ class Studio(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/config.json':
             return self.reply(200,self.server.cfg)
         return super().do_GET()
+    def backing(self,n):
+        suffix=self.headers.get('X-Media-Format')
+        if suffix not in BACKING_FORMATS:
+            return self.reply(415,{'error':'Choose a supported audio file or video.'})
+        with tempfile.TemporaryDirectory(prefix='dg-backing-') as name:
+            work=Path(name).resolve()
+            try:
+                clip=astra.save_media(self.rfile,n,suffix,work,BACKING_FORMATS)
+                def run(cmd,timeout):
+                    return subprocess.run(cmd,cwd=work,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL,timeout=timeout).returncode
+                if run([INSPECT,clip,work,'--backing'],60):
+                    return self.reply(422,{'error':'Cannot decode audio. Try MP4 or WAV up to 5 minutes.'})
+                # Isolate MLX and release GPU memory even on failure.
+                code=run([sys.executable,'-I','-B',ROOT/'core/backing.py'],360)
+                if code==2:return self.reply(422,{'error':'The audio track is silent.'})
+                if code==3:return self.reply(503,{'error':'Cannot load the separation model. Check your connection and retry.'})
+                if code:raise RuntimeError()
+                meta=json.loads((work/'beats.json').read_bytes())
+                track=work/'backing.wav'
+                size=track.stat().st_size
+            except subprocess.TimeoutExpired:
+                return self.reply(504,{'error':'Separation timed out. Try a shorter clip.'})
+            except (OSError,RuntimeError,ValueError):
+                return self.reply(500,{'error':'Could not separate the guitar. Try another recording.'})
+            self.send_response(200)
+            self.send_header('Content-Type','audio/wav')
+            self.send_header('Content-Length',str(size))
+            self.send_header('X-DexGuitar-Beats',json.dumps(meta,allow_nan=False))
+            self.end_headers()
+            with track.open('rb') as f:
+                shutil.copyfileobj(f,self.wfile)
     def do_POST(self):
         if not self.local():return self.send_error(403)
-        if self.path not in ('/api/render','/api/astra'):return self.send_error(404)
-        video=self.path=='/api/astra'
-        if video and (not self.server.cfg.get('videoEngine') or self.headers.get('X-DexGuitar-Submit')!='astra-6.3'
+        if self.path not in ('/api/render','/api/astra','/api/backing'):return self.send_error(404)
+        backing=self.path=='/api/backing'
+        media=backing or self.path=='/api/astra'
+        engine,submit=('backingEngine','backing') if backing else ('videoEngine','astra-6.3')
+        if media and (not self.server.cfg.get(engine) or self.headers.get('X-DexGuitar-Submit')!=submit
                       or self.headers.get('Origin')!='http://'+self.server.host):return self.send_error(403)
         auth=self.headers.get('Authorization','')
         if not auth.startswith('Bearer '):return self.reply(401,{'error':'Sign in to render.'})
         if not self.server.cfg.get('localEngine'):return self.send_error(404)
-        if not video and self.headers.get_content_type()!='application/json':return self.send_error(415)
+        if not media and self.headers.get_content_type()!='application/json':return self.send_error(415)
         try:n=int(self.headers.get('Content-Length','0'))
         except ValueError:n=0
-        if video and not 0<n<=astra.MAX_BYTES:return self.reply(413,{'error':'Choose a video under 250 MiB.'})
-        if not video and not 0<n<=65536:return self.reply(413,{'error':'Score must be under 64 KiB.'})
+        if media and not 0<n<=astra.MAX_BYTES:return self.reply(413,{'error':'Choose media up to 250 MiB.'})
+        if not media and not 0<n<=65536:return self.reply(413,{'error':'Score must be under 64 KiB.'})
         try:
             if not verify(auth[7:],self.server.cfg):return self.reply(401,{'error':'Your session expired. Sign in again.'})
         except Exception:return self.reply(503,{'error':'Account verification unavailable.'})
         if not gate.acquire(blocking=False):return self.reply(429,{'error':'Another render is running. Try again shortly.'})
         try:
-            if video:
+            if backing:return self.backing(n)
+            if media:
                 try:
                     result=astra.from_movie(self.rfile,n,self.headers.get('X-Video-Format'),INSPECT)
                     return self.reply(200,result)
@@ -118,6 +155,7 @@ if __name__=='__main__':
     except Exception:sys.exit('Firebase web config unavailable. See the setup guide or use --emulators with the local Firebase suite.')
     cfg['localEngine']=not a.browser_only
     cfg['videoEngine']=bool(not a.browser_only and INSPECT.is_file())
+    cfg['backingEngine']=bool(cfg['videoEngine'] and importlib.util.find_spec('demucs_mlx'))
     cfg['astraAvailable']=bool(cfg['videoEngine'] and astra.binary())
     host='127.0.0.1'
     http=ThreadingHTTPServer((host,a.port),functools.partial(Studio,directory=str(DIST)))

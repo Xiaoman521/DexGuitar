@@ -106,6 +106,12 @@ export function community(db,uid){
     const result=checkPerformance({mode:raw.mode,lesson:raw.lesson,sound:raw.sound,replay:raw.replay,...(raw.review?{review:raw.review}:{})});
     requireValid(result.lesson.title===meta.title);
     if(meta.official&&contents.showcase)meta.showcase=readShowcase(contents.showcase,result.lesson.duration);
+    const track=contents.backing;
+    if(meta.official&&meta.clip&&track?.mime==='audio/mpeg'&&track.media instanceof Bytes&&
+       Number.isInteger(track.offsetMs)&&Math.abs(track.offsetMs)<=2000){
+      const bytes=track.media.toUint8Array();
+      if(bytes.length>0&&bytes.length<=700*1024)return {meta,result,backing:{bytes,offsetMs:track.offsetMs}};
+    }
     return {meta,result};
   }
   async function clip(id){

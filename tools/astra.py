@@ -171,15 +171,20 @@ def reconstruct(data):
     return result
 
 
-def from_movie(stream,count,suffix,inspector):
-    if suffix not in ('mp4','mov','m4v','webm') or not 1<=count<=MAX_BYTES:
+def save_media(stream,count,suffix,work,formats):
+    if suffix not in formats or not 1<=count<=MAX_BYTES:
         raise ValueError('Choose a video under 250 MiB.')
+    clip=work/('performance.'+suffix)
+    with clip.open('xb') as f:
+        while count>0:
+            b=stream.read(min(count,1<<20))
+            if not b:raise ValueError('Media upload incomplete.')
+            count-=len(b);f.write(b)
+    return clip
+
+
+def from_movie(stream,count,suffix,inspector):
     with tempfile.TemporaryDirectory(prefix='dexguitar-') as name:
         work=Path(name).resolve()
-        clip=work/('performance.'+suffix)
-        with clip.open('xb') as f:
-            while count>0:
-                b=stream.read(min(count,1<<20))
-                if not b:raise ValueError('Video upload incomplete.')
-                count-=len(b);f.write(b)
+        clip=save_media(stream,count,suffix,work,('mp4','mov','m4v','webm'))
         return reconstruct(infer(clip,work,inspector))

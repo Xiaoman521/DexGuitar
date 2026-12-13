@@ -1,4 +1,6 @@
 import {videoInput} from './video.js';
+import {webBacking,preparedTrack} from './web-backing.js';
+import {lessonTempo} from './pulse.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
 import {initializeApp} from 'firebase/app';
 import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
@@ -32,6 +34,7 @@ let active=null,html='',saveId=null,plannerWorker,previewWorker,epoch=0;
 const form=$('noteForm');
 function page(id){
   if(id!=='plaza')plaza.leave();
+  if(id!=='studio')movie.pause();
   pages.forEach(k=>hide(k,k!==id));window.scrollTo(0,0);
   hide('mainNav',id!=='plaza'&&id!=='studio');
   for(const [button,view] of [['returnStudio','studio'],['browse','plaza']]){
@@ -67,6 +70,8 @@ function message(err) {
 }
 async function init() {
   settings=await webConfig(location.hostname);
+  settings.backingEngine=location.hostname==='127.0.0.1'&&!!settings.backingEngine;
+  settings.webBacking=!settings.backingEngine&&!!(window.WebAssembly&&window.OfflineAudioContext&&window.Worker&&window.crypto?.subtle);
   movie.configure(settings);
   const {apiKey,projectId,appId,authDomain}=settings;
   hide('socialLogin',!settings.socialLogin);
@@ -279,13 +284,25 @@ async function buildPage(result,showcase){
     .replace('__DG_WAV__',base64(new Uint8Array(audio)))
     .replace('/*__THREE__*/',()=>three);
 }
-const localOriginals=new Map();
+const localOriginals=new Map(),localBacking=new WeakMap();
+let viewerFile=null,viewerTask=null;
+function setViewerFile(clip,backing){
+  viewerTask?.abort();viewerTask=null;
+  viewerFile=clip?new File([clip.bytes],clip.mime==='video/mp4'?'clip.mp4':'clip.webm',{type:clip.mime}):
+    publicMeta?null:localOriginals.get(saveId);
+  if(viewerFile&&backing)localBacking.set(viewerFile,backing);
+  const available=(settings.backingEngine||settings.webBacking)&&active?.replay&&viewerFile&&!localBacking.get(viewerFile);
+  hide('viewerBacking',!available);
+  $('viewerBacking').disabled=false;
+}
 window.addEventListener('message',e=>{
-  if(e.source!==$('lesson').contentWindow||e.data?.type!=='dg-ready'||!saveId||publicMeta)return;
-  const file=localOriginals.get(saveId);
-  if(file)e.source.postMessage({type:'dg-video',file},'*');
+  if(e.source!==$('lesson').contentWindow||e.data?.type!=='dg-ready'||!saveId)return;
+  const file=viewerFile;
+  if(publicMeta&&!localBacking.has(file))return;
+  if(file)e.source.postMessage({type:'dg-video',file,backing:localBacking.get(file)},'*');
 });
 function clearPlayer(){
+  viewerTask?.abort();viewerTask=null;viewerFile=null;
   renderTicket++;$('lesson').removeAttribute('srcdoc');active=null;html='';saveId=null;privateSaved=false;publicMeta=null;
 }
 async function saveLesson(data,key,id){
@@ -303,23 +320,27 @@ async function saveLesson(data,key,id){
     notice('Save failed. '+message(err)+' Export your lesson before leaving.',true);
   }
 }
-async function showLesson(data,key,saved,id,meta=null){
+async function showLesson(data,key,saved,id,meta=null,track=null){
   if(!validSession(id))return;
   notice('Building the player…');
   const ticket=++renderTicket;
   // Only curated examples open with a paired reference automatically.
   // For member posts, fetching the video remains a separate gesture.
-  const [result,reference]=await Promise.all([
+  const [result,reference,blob]=await Promise.all([
     buildPage(data,meta?.showcase),
-    meta?.official&&meta.clip?shared.clip(key).catch(()=>null):null
+    meta?.official&&meta.clip?shared.clip(key).catch(()=>null):null,
+    track?preparedTrack(track.bytes,data.lesson.duration).catch(()=>null):null
   ]);
   if(!validSession(id)||ticket!==renderTicket)return;
   publicMeta=meta;privateSaved=saved&&!meta;
   active=data;html=result;saveId=key;showActions();
-  const source=reference?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
+  const backing=blob&&reference?{blob,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
+  setViewerFile(reference,backing);
+  const source=reference&&!backing?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
   $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
   if(reference)hide('watchClip');
   page('viewer');hide('retry');notice();
+  if(backing)notice('Choose Backing in the player to practice with the metronome.');
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
   if(meta){text('syncState','Community');return}
   if(saved)text('syncState',settings.emulators?'Emulated library':'Cloud library');
@@ -388,7 +409,10 @@ async function receiveLesson(result,file){
   try{
     const data=checkedResult(result);
     const key=doc(library()).id;
-    if(file)localOriginals.set(key,file);
+    if(file){
+      localOriginals.set(key,file);
+      localBacking.set(file,movie.backing(file));
+    }
     await showLesson(data,key,false,id);
   }catch(err){if(validSession(id))notice(message(err),true)}
 }
@@ -416,8 +440,42 @@ function showActions(){
   renderByline();
   text('back',pub?'← Community':'← Studio');
 }
+async function separate(file,signal,progress){
+  if(session&&settings.webBacking)return webBacking(file,signal,progress);
+  if(!session||!settings.backingEngine||location.hostname!=='127.0.0.1')throw Error('Open DexGuitar Desktop.');
+  const token=await session.getIdToken();
+  const r=await fetch('./api/backing',{method:'POST',redirect:'error',signal,body:file,
+    headers:{Authorization:'Bearer '+token,'X-DexGuitar-Submit':'backing','X-Media-Format':file.name.split('.').pop().toLowerCase()}});
+  if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||'Could not separate the guitar. Try another recording.');
+  const meta=JSON.parse(r.headers.get('X-DexGuitar-Beats'));
+  return {...meta,blob:await r.blob()};
+}
+click('viewerBacking',async()=>{
+  if(!viewerFile||viewerTask)return;
+  const task=viewerTask=new AbortController();
+  const file=viewerFile;
+  $('viewerBacking').disabled=true;
+  notice(settings.webBacking?'Preparing the separation model in your browser…':'Separating guitar on this Mac… Keep Studio open.');
+  try{
+    const {blob,grid,warning}=await separate(file,task.signal,(label,p)=>{
+      if(!task.signal.aborted)notice(t(label)+' '+p+'%');
+    });
+    if(task.signal.aborted)return;
+    const backing={blob,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
+      level:.6,click:true};
+    localBacking.set(file,backing);
+    $('lesson').contentWindow.postMessage({type:'dg-video',file,backing,selectBand:true},'*');
+    hide('viewerBacking');
+    notice(warning==='quiet'?'Very little accompaniment detected. A solo guitar may leave only the click.':
+      warning==='weak'?'Little guitar detected. Compare with the original mix.':'Backing ready. Press play to practice.');
+  }catch(e){
+    if(!task.signal.aborted)notice(e instanceof TypeError?'Could not separate the guitar. Try another recording.':e.message,true);
+  }finally{
+    if(viewerTask===task){viewerTask=null;$('viewerBacking').disabled=false}
+  }
+});
 const movie=videoInput({
-  skill:()=>assistant.open(),
+  skill:()=>assistant.open(),separate,
   async submit(file){
     if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')throw Error('Open DexGuitar Desktop.');
     const id=epoch;
@@ -557,15 +615,15 @@ async function readPost(item){
   const rev=++pageToken,account=epoch;
   renderTicket++;notice('Loading…');
   try{
-    let meta,result;
+    let meta,result,backing;
     if(item.study){
       if(!studies.includes(item))throw Error('Unknown study');
       const response=await fetch('./studies/'+item.id+'.json'+revision);
       if(!response.ok)throw Error('Study unavailable');
       meta=item;result=checkPerformance(await response.json());
-    }else ({meta,result}=await shared.open(item.id));
+    }else ({meta,result,backing}=await shared.open(item.id));
     if(rev!==pageToken||!validSession(account))return;
-    await showLesson(result,meta.id,true,account,meta);
+    await showLesson(result,meta.id,true,account,meta,backing);
     if(rev===pageToken&&validSession(account)&&publicMeta===meta){
       plaza.played(meta);
       history.replaceState(null,'',(meta.study?'#study/':'#learn/')+meta.id);
@@ -627,6 +685,7 @@ click('watchClip',async()=>{
   try{
     const clip=await shared.clip(id);
     if(ticket!==renderTicket)return;
+    setViewerFile(clip);
     const source='data:'+clip.mime+';base64,'+base64(clip.bytes);
     $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
     hide('watchClip');notice('Video loaded. Press play in the player.');

@@ -98,6 +98,20 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 </details>
 
+## Practice with a backing track
+
+Sign in to Studio on the web or on an Apple Silicon Mac and select **Remove guitar & practice**. Choose audio or video up to 5 minutes and 250 MiB, or use the same button below a video preview. Separation runs on your device without Astra. First use downloads a model of about 39 MiB on the web or 105 MiB on Mac. Browser support for media formats varies.
+
+1. Press **Play**, then compare **Backing** and **Original mix**. The click follows the playback speed.
+2. If needed, enter the original BPM, pause on a downbeat, choose **Set beat here** and fine-tune the offset in milliseconds. The estimate assumes a steady tempo.
+3. Mark **A** and **B** to loop a passage. **Save backing WAV** saves the stereo accompaniment at original speed without the click.
+
+Once a community 3D lesson loads its reference clip, you can also select **Remove guitar & practice** there. For your own video up to 30 seconds, separate first and then confirm Astra generation to enable **Backing** in the live 3D lesson. The player uses the lesson tempo to resolve half-time and double-time estimates.
+
+Some official demos, including [Take 02](https://dexguitar-b75da6e13d.web.app/#learn/Take0285e4199159d3e3), include a prepared track. Select **Backing** in the player to practice without downloading the model.
+
+Tracks you generate stay out of the library, community and standard HTML exports. Multiple guitars in the mix may be suppressed together, some guitar can remain and a solo performance can leave very little sound.
+
 ## Development
 
 [Setup](desktop/README.md) · [Score format](skills/dexguitar/references/input.md) · [Core engine](core/README.md) · [Hosting](docs/hosting.md) · [Privacy](PRIVACY.md)

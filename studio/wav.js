@@ -1,5 +1,5 @@
 export function wav(rate,left,right) {
-  if(left.length!==right.length||left.length>32*rate) throw new Error('Invalid channel length');
+  if(left.length!==right.length||left.length>300.1*rate) throw new Error('Invalid channel length');
   const b=new ArrayBuffer(44+left.length*4),v=new DataView(b);
   const str=(offset,s)=>[...s].forEach((c,i)=>v.setUint8(offset+i,c.charCodeAt(0)));
   str(0,'RIFF');v.setUint32(4,b.byteLength-8,true);str(8,'WAVEfmt ');

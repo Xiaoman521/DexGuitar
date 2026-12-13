@@ -1,5 +1,13 @@
 # DexGuitar simulation engine
 
+### Local Studio backing worker
+
+The Mac Studio host (`tools/studio.py`) exposes `POST /api/backing` only when the native decoder and `demucs-mlx` are available. This is separate from the WSGI service and the portable tutorial engine. Use `./Studio.command` from the repository root on Apple Silicon. To prefetch weights, run `core/.venv/bin/python -m demucs_mlx.hub download htdemucs_6s --output-dir ~/.cache/demucs-mlx`.
+
+Studio sends the raw file body (250 MiB maximum) using the existing same-origin and bearer checks, `X-DexGuitar-Submit: backing` and `X-Media-Format` set to the lowercase extension. The decoder reads at most five minutes of media at 44.1 kHz stereo. The worker sums drums, bass, vocals, piano and other sources. The response is a PCM16 WAV with JSON in `X-DexGuitar-Beats`. Its `grid` contains `bpm` and `offsetMs` relative to media time, or is null for uncertain tempo. The `warning` is empty, `quiet` (little accompaniment) or `weak` (little guitar).
+
+### Simulation service
+
 The same bounded Python search supplies the local physics engine and browser planner. The browser computes fingering and planned attacks. Local execution additionally fits both Shadow Hands and measures string contact in MuJoCo.
 
 From this directory, run `ops/setup.sh` and `ops/serve.sh`. The local Skill client uses `http://127.0.0.1:8765` by default. Studio users should run `../Studio.command` instead.

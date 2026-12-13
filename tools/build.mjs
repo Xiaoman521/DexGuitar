@@ -12,6 +12,11 @@ const runtime='runtime/'+JSON.parse(await readFile('node_modules/pyodide/package
 await mkdir('dist/'+runtime,{recursive:true});
 await mkdir('dist/player',{recursive:true});
 await mkdir('dist/download',{recursive:true});
+await mkdir('dist/separation',{recursive:true});
+const separatorFiles=['demucs_onnx_simd.js','demucs_onnx_simd.wasm','LICENSE'];
+for(const file of separatorFiles)await copyFile('node_modules/demucs-wasm/'+file,'dist/separation/'+file);
+await build({entryPoints:['studio/backing-worker.js'],bundle:true,minify:true,target:'es2022',
+    format:'iife',outfile:'dist/separation/backing-worker.js'});
 const {version}=JSON.parse(await readFile('package.json','utf8'));
 const downloads=await readFile('studio/download.html','utf8');
 await writeFile('dist/download/index.html',downloads.replaceAll('__VERSION__',version));
@@ -47,6 +52,7 @@ await build({entryPoints:['studio/audio-worker.js'],bundle:true,minify:true,targ
 // The HTML and its workers must load the same generation of player and score code.
 const hash=createHash('sha256');
 hash.update(studyHash.digest());
+for(const file of [...separatorFiles,'backing-worker.js'])hash.update(await readFile('dist/separation/'+file));
 for(const file of ['pick.svg','style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
                    'python/planner.py','python/lesson.py','player/player.html','player/performance.html','player/three.js','hand.json'])
   hash.update(await readFile('dist/'+file));

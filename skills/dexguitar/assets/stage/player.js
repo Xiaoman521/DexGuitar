@@ -1010,7 +1010,15 @@ function placeTarget(t){
   ring.hidden=!showTarget||(!customMarker&&!review.markers?.length);
   ring.style.left=pt.x*100+'%';ring.style.top=pt.y*100+'%';
 }
-let bpm=sourceTempo,playing=false,sourceAudio=false,muted=false,metronome=false;
+// The chosen media element is the time source. null uses the synth clock.
+let bpm=sourceTempo,playing=false,sourceAudio=null,muted=false,metronome=false;
+const band=new Audio(),bandPulse=mediaPulse();
+let grid=null;
+function refreshClick(){
+  bandPulse.reset();
+  $('metronome').disabled=sourceAudio===video;
+  indicate('metronome',sourceAudio===band?grid.click:metronome);
+}
 let ctx,channel,buffer,voice,soundStart=0,anim=0,job=0,rendered=0,pending=false;
 let previousNote=null,readyVideo=false;
 const worker=new Worker(URL.createObjectURL(new Blob([bytes64(synthData)],{type:'text/javascript'})));
@@ -1019,8 +1027,8 @@ const fromSong=s=>origin+seconds(s*bpm/60);
 function updateClock(t){
   $('now').textContent=clock(toSong(t));
   $('total').textContent='/ '+clock(toSong(origin+duration));
-  const beat=beats(t-origin)-beats(anchors[0]);
-  $('beat').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('lit',beat>=0&&Math.floor(beat)%4===i));
+  const beat=sourceAudio===band?(t-origin-grid.offset)*grid.bpm/60:beats(t-origin)-beats(anchors[0]);
+  $('beat').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('lit',((Math.floor(beat)%4)+4)%4===i));
   const ev=currentEvent(t),sec=t-origin;
   const pk=lastPick(sec+.013),evIndex=events.indexOf(ev),atk=rig.attacks[evIndex];
   const gesture=motionAt(t);
@@ -1031,7 +1039,11 @@ function updateClock(t){
   const def=current?.contact?.[3];
   $('deflect').textContent=def!=null?def.toFixed(2)+' mm':'No pick';
 }
-function muteVideo(){video.muted=!sourceAudio||muted}
+function muteVideo(){
+  video.muted=sourceAudio!==video||muted;
+  band.muted=muted;
+  if(muted)bandPulse.reset();
+}
 function openContext(){
   if(!ctx){
     ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -1121,7 +1133,11 @@ function exportAudio(){
   const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
   el.download='DexGuitar-'+['neck-','both-','bridge-'][pickupMode]+(bypass?'dry':presets[selectedTone].name)+'-'+bpm+'bpm.wav';el.click();setTimeout(()=>URL.revokeObjectURL(el.href),15000);
 }
-$('wav').onclick=exportAudio;
+$('wav').onclick=()=>{
+  if(sourceAudio!==band)return exportAudio();
+  const link=document.createElement('a');
+  link.download='DexGuitar-backing.wav';link.href=band.src;link.click();
+};
 function paint(t){
   window.studyTime=time=clamp(t,origin,origin+duration);
   seg=activeSegment(time);
@@ -1133,26 +1149,36 @@ function paint(t){
 }
 function seek(t){
   selected=null;
+  bandPulse.reset();
   const dest=clamp(t-origin,0,duration);
   if(loop>=0)loop=activeSegment(origin+dest);
   if(video.readyState>=1)video.currentTime=dest;
+  if(sourceAudio===band)band.currentTime=dest;
   paint(dest+origin);
   if(playing&&!sourceAudio)audioStart();
 }
 function syncRate(t){
   const rate=clamp(bpm/(60*beatSlope(beatIndex(t-origin))),.25,3);
   if(Math.abs(rate-video.playbackRate)>.0001)video.playbackRate=rate;
+  if(sourceAudio===band&&Math.abs(rate-band.playbackRate)>.0001)band.playbackRate=rate;
 }
 function pause(){
   pending=false;playing=false;clearInterval(anim);kill();video.pause();
+  band.pause();bandPulse.reset();
   $('play').querySelector('i').innerHTML=icon('play');
 }
 function tick(){
   if(!playing)return;
   let t;
   if(sourceAudio){
-    t=origin+video.currentTime;
-    if(loop>=0&&t>=segments[loop].end-.003){t=segments[loop].start;video.currentTime=t-origin}
+    t=origin+sourceAudio.currentTime;
+    if(loop>=0&&t>=segments[loop].end-.003){
+      t=segments[loop].start;sourceAudio.currentTime=t-origin;bandPulse.reset();
+    }
+    if(sourceAudio===band){
+      bandPulse.sync(ctx,band,grid.bpm,grid.offset,grid.click&&!muted?grid.level:0,
+        loop>=0?segments[loop].end-origin:duration);
+    }
   }else{
     let now=ctx.currentTime-soundStart;
     if(loop>=0){
@@ -1160,10 +1186,10 @@ function tick(){
       if(now>=end)now=start+(now-start)%(end-start);
     }
     t=fromSong(Math.max(0,now));
-    if(readyVideo&&!video.seeking&&Math.abs(video.currentTime-(t-origin))>.07){
-      video.currentTime=clamp(t-origin,0,duration);
-      if(video.paused&&t<origin+duration-.05)video.play().catch(()=>{});
-    }
+  }
+  if(sourceAudio!==video&&readyVideo&&!video.seeking&&Math.abs(video.currentTime-(t-origin))>.07){
+    video.currentTime=clamp(t-origin,0,duration);
+    if(video.paused&&t<origin+duration-.05)video.play().catch(()=>{});
   }
   if(t>=origin+duration-.0006&&loop===-1){pause();paint(origin+duration);return}
   syncRate(t);paint(t);
@@ -1175,20 +1201,25 @@ function startPlayback(){
   if(!sourceAudio){
     openContext();
     if(rendered!==job||!buffer){pending=true;return}
-  }else if(!readyVideo){pending=true;return}
+  }else if(sourceAudio===video&&!readyVideo){pending=true;return}
   playing=true;muteVideo();syncRate(time);
+  if(sourceAudio===band){
+    if(grid.click)openContext();
+    band.currentTime=time-origin;
+    band.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===band)mediaFailed()});
+  }
   if(readyVideo){
     if(Math.abs(video.currentTime-(time-origin))>.018)video.currentTime=time-origin;
-    video.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio){pause();$('videoError').hidden=false}});
+    video.play().catch(e=>{if(e.name!=='AbortError'&&sourceAudio===video){pause();$('videoError').hidden=false}});
   }
   if(!sourceAudio)audioStart();
   $('play').querySelector('i').innerHTML=icon('pause');
   clearInterval(anim);anim=setInterval(tick,1000/40);
 }
 function play(){if(playing||pending)pause();else startPlayback()}
-video.onended=()=>{
-  if(playing&&sourceAudio){
-    if(loop>=0){seek(segments[loop].start);video.play().catch(()=>pause())}
+video.onended=band.onended=e=>{
+  if(playing&&sourceAudio===e.target){
+    if(loop>=0){seek(segments[loop].start);sourceAudio.play().catch(()=>pause())}
     else{pause();paint(origin+duration)}
   }
 };
@@ -1202,14 +1233,25 @@ video.onloadedmetadata=()=>{
 video.onerror=mediaFailed;
 function mediaFailed(){
   $('clipStatus').hidden=true;$('videoError').hidden=false;
-  if(sourceAudio){pause();sourceAudio=false;press('audioMode',0)}
+  if(sourceAudio){pause();chooseSource(null)}
 }
 function loadPerformance(){
   const initial=$('dg-media').textContent.trim();
   const choose=$('audioMode').querySelectorAll('button')[1];
   choose.disabled=true;$('clipStatus').hidden=true;
-  function setSource(file){
+  function setSource(file,backing){
     if(!file)return;
+    if(sourceAudio===band){pause();chooseSource(null)}
+    if(grid){
+      URL.revokeObjectURL(band.src);band.removeAttribute('src');band.load();grid=null;
+      $('bandMode').hidden=true;
+    }
+    if(backing?.blob instanceof Blob&&backing.blob.type==='audio/wav'){
+      grid={...backing,bpm:backing.manual?backing.bpm:lessonTempo(backing.bpm,sourceTempo)};band.preservesPitch=true;
+      band.src=URL.createObjectURL(grid.blob);
+      $('bandMode').textContent=document.documentElement.lang.startsWith('zh')?'伴奏':'Backing';
+      $('bandMode').hidden=false;
+    }
     if(video.src.startsWith('blob:'))URL.revokeObjectURL(video.src);
     video.src=typeof file==='string'?file:URL.createObjectURL(file);
     video.load();choose.disabled=false;$('videoError').hidden=true;
@@ -1218,32 +1260,53 @@ function loadPerformance(){
   $('sourceFile').onchange=e=>setSource(e.target.files[0]);
   if(initial)setSource(initial);
   window.addEventListener('message',e=>{
-    if(e.source===parent&&e.data?.type==='dg-video'&&e.data.file instanceof Blob)setSource(e.data.file);
+    if(parent===window||e.source!==parent||e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;
+    if(e.data.selectBand)pause();
+    setSource(e.data.file,e.data.backing);
+    if(e.data.selectBand&&grid)chooseSource(band);
   });
   if(parent!==window)parent.postMessage({type:'dg-ready'},'*');
 }
+// Preserve playback speed across sources even if the detected groove
+// differs from the lesson tempo (e.g. a double-time transcription).
+function showTempo(){
+  const backing=sourceAudio===band;
+  $('bpm').step=backing?'.01':'.5';
+  $('bpm').value=backing?+(grid.bpm*clamp(bpm/sourceTempo,.25,3)).toFixed(2):bpm;
+}
 function changeTempo(n,force=false){
-  n=clamp(Math.round(n*2)/2||sourceTempo,17.5,240);$('bpm').value=n;
-  if(bpm===n&&!force)return;
-  const resume=playing||pending;pause();bpm=n;syncRate(time);requestRender();paint(time);
+  n=clamp(n||sourceTempo,17.5,240);
+  n=sourceAudio===band?+n.toFixed(3):Math.round(n*2)/2;
+  if(bpm===n&&!force){showTempo();return}
+  const resume=playing||pending;pause();bpm=n;showTempo();syncRate(time);requestRender();paint(time);
   if(resume)startPlayback();
+}
+function setDisplayedTempo(n){
+  if(sourceAudio!==band)return changeTempo(n);
+  changeTempo(clamp((n||grid.bpm)/grid.bpm,.25,3)*sourceTempo);
 }
 function chooseSource(v){
-  const resume=playing||pending;pause();sourceAudio=v;muteVideo();press('audioMode',v?1:0);
-  $('metronome').disabled=v;showFx();paintWave(time);
+  const resume=playing||pending;pause();sourceAudio=v;muteVideo();press('audioMode',v===band?2:v?1:0);
+  $('wav').title=v===band?'Save backing at original speed without the click':'Export the synthesized performance at this tempo';
+  refreshClick();showTempo();showFx();paintWave(time);
   if(resume)startPlayback();
 }
-$('audioMode').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>chooseSource(!!i));
-$('metronome').onclick=()=>{metronome=!metronome;indicate('metronome',metronome);changeTempo(bpm,true)};
-$('bpm').onchange=e=>changeTempo(e.target.value);
+$('audioMode').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>chooseSource([null,video,band][i]));
+$('metronome').onclick=()=>{
+  if(sourceAudio===band){
+    grid.click=!grid.click;if(grid.click)openContext();refreshClick();return;
+  }
+  metronome=!metronome;refreshClick();changeTempo(bpm,true);
+};
+$('bpm').onchange=e=>setDisplayedTempo(+e.target.value);
 $('bpm').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
-$('slower').onclick=()=>changeTempo(bpm-1);
-$('faster').onclick=()=>changeTempo(bpm+1);
+$('slower').onclick=()=>setDisplayedTempo(+$('bpm').value-1);
+$('faster').onclick=()=>setDisplayedTempo(+$('bpm').value+1);
 $('tempoBase').onclick=()=>changeTempo(sourceTempo);
 $('halftime').onclick=()=>changeTempo(sourceTempo/2);
 $('play').onclick=play;$('frame').onclick=play;
 $('repeat').onclick=()=>{
-  loop=loop===-1?seg:-1;indicate('repeat',loop!==-1);paintWave(time);
+  loop=loop===-1?seg:-1;bandPulse.reset();indicate('repeat',loop!==-1);paintWave(time);
   if(playing&&!sourceAudio)audioStart();
 };
 $('sound').onclick=()=>{muted=!muted;muteVideo();if(channel)channel.gain.value=muted?0:1;$('sound').querySelector('i').innerHTML=icon(muted?'mute':'sound')};
@@ -1299,7 +1362,7 @@ function showFx(){
   $('fxPower').setAttribute('aria-pressed',String(bypass));
   $('fxRack').classList.toggle('dry',bypass);
   $('fxHint').textContent=sourceAudio?'Choose Synth to hear the effects.':bypass?'Dry guitar signal. Effects are bypassed.':preset.info;
-  $('fxState').textContent=sourceAudio?'Original':bypass?'BYPASS':'STEREO';
+  $('fxState').textContent=sourceAudio===band?$('bandMode').textContent:sourceAudio?'Original':bypass?'BYPASS':'STEREO';
   $('fxListen').hidden=!sourceAudio;
   press('patches',selectedTone);
   document.querySelectorAll('.fxKnob').forEach((box,i)=>{
@@ -1310,7 +1373,7 @@ function showFx(){
   });
 }
 function commitFx(slide=false){
-  if(sourceAudio)chooseSource(false);
+  if(sourceAudio)chooseSource(null);
   showFx();
   try{localStorage.setItem('dexGuitar.session',JSON.stringify({preset:selectedTone,params:knobs,off:bypass}))}catch{}
   clearTimeout(updateFx);

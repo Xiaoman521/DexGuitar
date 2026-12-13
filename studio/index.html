@@ -89,12 +89,52 @@
         <p>Keep the fretboard in view and the guitar audible.</p>
         <button class="ghost" id="chooseMovie">Choose video</button>
         <small>MP4 · MOV · M4V · WebM　/　30 s　/　250 MiB</small>
+        <div id="backingEntry" hidden>
+          <input type="file" id="backingFile" accept=".mov,.mp4,.m4v,.webm,.wav,.mp3,.m4a,.aac,.aif,.aiff,.flac" hidden>
+          <button class="ghost" id="chooseBacking">Remove guitar &amp; practice</button>
+          <p id="backingHint"></p>
+        </div>
       </div>
       <div id="movieChosen" hidden>
         <video controls playsinline id="moviePreview" preload="metadata"></video>
         <div class="lined"><b id="movieName"></b><button id="movieClear" class="text">Remove</button></div>
       </div>
       <div id="movieStatus" role="status"></div>
+      <section id="backing" hidden>
+        <button id="backingStart" class="ghost">Remove guitar &amp; practice</button>
+        <p id="backingStatus" role="status"></p>
+        <audio id="backingAudio" preload="auto"></audio>
+        <div id="backingControls" hidden>
+          <div class="trackRow">
+            <div class="abSwitch">
+              <button id="justBand" aria-pressed="true">Backing</button>
+              <button id="fullMix" aria-pressed="false">Original mix</button>
+            </div>
+            <a id="backingSave" download="DexGuitar-backing.wav">Save backing WAV ↓</a>
+          </div>
+          <div class="trackRow transport">
+            <button class="primary" id="bandPlay">Play</button>
+            <input type="range" id="bandSeek" min="0" max="1" step=".01" value="0" aria-label="Playback position">
+            <output id="bandTime"></output>
+            <select id="bandRate" aria-label="Playback speed">
+              <option>0.5×</option><option>0.75×</option><option>0.9×</option><option selected>1×</option><option>1.25×</option>
+            </select>
+          </div>
+          <div class="trackRow">
+            <button id="bandLoop" class="ghost" aria-pressed="false">Loop</button>
+            <button id="markA" class="ghost">A</button><button id="markB" class="ghost">B</button>
+            <button id="resetAB" class="text">Reset loop</button>
+          </div>
+          <div class="trackRow bandPulse">
+            <button id="bandClick" class="ghost" aria-pressed="true">Metronome</button>
+            <label><input type="number" min="35" max="210" step="0.01" id="bandTempo"> BPM</label>
+            <button class="ghost" id="alignBeat">Set beat here</button>
+            <label><span>Offset</span><input type="number" min="-3500" max="3500" step="1" id="bandOffset"> ms</label>
+            <label><span>Click level</span><input type="range" id="bandGain" min="0" max="100" value="60"></label>
+          </div>
+          <p id="gridHint"></p>
+        </div>
+      </section>
       <button id="videoStart" class="primary" disabled>Generate with my Astra ↗</button>
       <p id="movieHelp"></p>
       <div class="actions">
@@ -212,6 +252,7 @@
 </dialog>
 <section id="viewer" hidden>
   <div class="intro bar"><button id="back" class="ghost">← Studio</button>
+    <button id="viewerBacking" class="ghost" hidden>Remove guitar &amp; practice</button>
     <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>
     <div class="actions readerActions"><button class="text" id="research" hidden>Research permission</button><button id="share" class="ghost" hidden>Share</button><button class="ghost" id="copyPublic" hidden>Copy link</button><button class="primary" id="watchClip" hidden>Play with video</button><button id="editLesson" class="text">Edit a copy</button><button id="downloadScore" class="ghost">Score JSON</button><label id="clipExport" hidden><input type="checkbox" id="embedMovie">Include video</label><button id="downloadLesson" class="primary">Download interactive HTML ↓</button></div>
   </div>

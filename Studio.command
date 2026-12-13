@@ -9,6 +9,10 @@ if [ ! -x core/.venv/bin/python ]; then core/ops/setup.sh; fi
 if [ ! -d node_modules ]; then npm ci --no-fund --no-audit; fi
 npm run build
 if [ "$(uname)" = Darwin ] && command -v swiftc >/dev/null; then
+  if [ "$(uname -m)" = arm64 ] && ! core/.venv/bin/python -c 'import demucs_mlx' 2>/dev/null; then
+    core/.venv/bin/python -m pip install --only-binary=:all: -r desktop/macos/backing-requirements.txt || \
+      echo "Guitar separation is unavailable. Continuing with Studio."
+  fi
   mkdir -p out
   swiftc -O -suppress-warnings desktop/macos/Inspect.swift -o out/inspect
 fi

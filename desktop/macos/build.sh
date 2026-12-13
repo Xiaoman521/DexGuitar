@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [[ "$(uname -m)" != arm64 ]]; then echo 'Build on Apple Silicon.'; exit 1; fi
-if [ ! -f out/Runtime-arm64.tar.gz ]; then desktop/macos/runtime.sh; fi
+if [ ! -f out/Runtime-arm64-mlx.tar.gz ]; then desktop/macos/runtime.sh; fi
 npm run build
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -18,10 +18,10 @@ swiftc -O -target arm64-apple-macosx14.0 ${options[@]+"${options[@]}"} desktop/m
 swiftc -O -suppress-warnings -target arm64-apple-macosx14.0 desktop/macos/Inspect.swift -o "$res/out/inspect"
 swift desktop/macos/Icon.swift "$stage/Main.iconset"
 iconutil -c icns "$stage/Main.iconset" -o "$res/DexGuitar.icns"
-tar -C "$res" -xzf out/Runtime-arm64.tar.gz
+tar -C "$res" -xzf out/Runtime-arm64-mlx.tar.gz
 cp -R dist "$res/"
 cp LICENSE THIRD_PARTY.md PRIVACY.md "$res/"
-cp core/practice.json core/{service,lesson,planner,inspection}.py "$res/core/"
+cp core/practice.json core/{service,lesson,planner,inspection,backing}.py "$res/core/"
 cp core/engine/{fit,model,bake,replay_data}.py "$res/core/engine/"
 cp -R core/engine/shadow_hand "$res/core/engine/"
 cp tools/{studio,astra}.py "$res/tools/"
@@ -36,7 +36,7 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>DexGuitar.icns</string>
-<key>CFBundleVersion</key><string>125</string>
+<key>CFBundleVersion</key><string>130</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

@@ -65,7 +65,7 @@
       <input type="range" min="0" max="30" step=".001" value="0" id="position" aria-label="Seek through the performance">
     </div>
     <div class="right">
-      <div id="audioMode" class="toggle"><button class="on" title="Listen to the simulated strings">Synth</button><button title="Listen to the original audio">Original</button></div>
+      <div id="audioMode" class="toggle"><button class="on" title="Listen to the simulated strings">Synth</button><button title="Listen to the original audio">Original</button><button id="bandMode" hidden>Backing</button></div>
       <div id="step"><button id="back" title="Previous frame (←)" aria-label="Previous frame"><i data-icon="back"></i></button><button id="forward" title="Next frame (→)" aria-label="Next frame"><i data-icon="forward"></i></button></div>
       <div id="tempo" title="17.5 to 240 BPM">
         <button id="slower" aria-label="Decrease tempo">−</button><label><input type="number" step="0.5" min="17.5" max="240" id="bpm" value="85" aria-label="Beats per minute">BPM</label><button id="faster" aria-label="Increase tempo">+</button></div>
@@ -94,7 +94,7 @@
       <div class="spacer"></div>
       <div id="extras">
         <span id="renderState" role="status"></span><button id="halftime" title="Play at half speed">0.5×</button><button id="tempoBase" title="Restore original tempo">1×</button>
-        <button id="metronome" title="Add a metronome to the synth" aria-pressed="false"><span id="beat"><i></i><i></i><i></i><i></i></span>Click</button>
+        <button id="metronome" title="Add a metronome" aria-pressed="false"><span id="beat"><i></i><i></i><i></i><i></i></span>Click</button>
         <button id="wav" title="Export the entire performance at this tempo" disabled><i data-icon="download"></i>WAV</button>
       </div>
       <button id="save" title="Export estimated MIDI"><i data-icon="download"></i>MIDI</button>

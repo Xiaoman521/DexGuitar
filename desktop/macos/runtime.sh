@@ -18,10 +18,11 @@ site="$base/lib/python3.12/site-packages"
 rm -rf "$site" "$base/lib/python3.12/test" "$base/lib/python3.12/idlelib" "$base/lib/python3.12/tkinter"
 mkdir -p "$site"
 grep -v '^gunicorn' core/requirements.txt > "$stage/deps.txt"
-"$DG_PYTHON_HOME/bin/python3.12" -I -B -m pip install --disable-pip-version-check --only-binary=:all: --no-compile --target "$site" -r "$stage/deps.txt" certifi
+"$DG_PYTHON_HOME/bin/python3.12" -I -B -m pip install --disable-pip-version-check --only-binary=:all: --no-compile \
+  --platform macosx_14_0_arm64 --target "$site" -r "$stage/deps.txt" -r desktop/macos/backing-requirements.txt certifi
 rm -rf "$site/bin"
 find "$base" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$base" -name '.DS_Store' -delete
-"$base/bin/python3.12" -I -B -c 'import numpy, scipy, mujoco, certifi;print("Ready",mujoco.__version__)'
+"$base/bin/python3.12" -I -B -c 'import numpy, scipy, mujoco, certifi, demucs_mlx, mlx.core;print("Ready",mujoco.__version__)'
 # The build script embeds this runtime in the signed application.
-COPYFILE_DISABLE=1 tar -C "$stage" -czf out/Runtime-arm64.tar.gz Python
+COPYFILE_DISABLE=1 tar -C "$stage" -czf out/Runtime-arm64-mlx.tar.gz Python

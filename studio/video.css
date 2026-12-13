@@ -29,3 +29,36 @@ body:has(#viewer:not([hidden])):has(#notice:not([hidden])) #lesson{height:calc(1
 #byline{padding-inline:18px}
 @media(max-width:780px){#viewer .intro{align-items:center;flex-direction:row;flex-wrap:wrap}.readerActions{flex-wrap:wrap}#viewer #lesson{min-height:910px}}
 [hidden]{display:none!important}
+
+/* Local backing practice */
+#moviePreview.audioOnly{height:72px}
+#backingEntry{width:100%;padding-top:16px;margin-top:4px;border-top:1px solid var(--line)}
+#backingEntry p{margin-top:7px}
+#chooseBacking,#backingStart{color:var(--lime);border-color:#bef57059;background:#bef5700a}
+#chooseBacking:hover,#backingStart:hover{background:#bef57019}
+#backing{padding:14px;border-radius:14px;background:#101513;border:1px solid var(--line);margin-bottom:15px}
+#backing p{font-size:13px;line-height:1.6}
+#backingStatus:not(:empty),#gridHint{margin-top:9px}
+#backingStart{width:100%}
+.trackRow,.abSwitch,.trackRow label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trackRow+.trackRow{margin-top:13px}
+.trackRow button,.trackRow select,.trackRow input{font-size:13px;padding:6px 10px;min-height:34px;font-variant-numeric:tabular-nums}
+.trackRow [aria-pressed=true]{color:var(--lime);background:#bdf6811a;border-color:#bdf68140}
+.abSwitch{gap:2px}
+#backingSave{margin-left:auto;color:var(--lime);font-size:13px}
+#backingSave:hover{text-decoration:underline}
+#bandPlay{min-width:70px}
+#bandTime{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.trackRow input[type=range]{accent-color:var(--lime);background:none;border:none;padding:0;height:28px;cursor:pointer}
+#bandSeek{flex:1;min-width:100px}
+#bandRate{width:auto;height:34px;padding:4px}
+#bandGain{width:84px}
+.bandPulse{border-top:1px solid var(--line);padding-top:13px;gap:10px 14px}
+.bandPulse label{gap:5px}
+.bandPulse input[type=number]{width:82px;height:34px;padding:5px 6px}
+#movieInput:has(#backingControls:not([hidden])) #moviePreview{height:clamp(210px,33vh,410px)}
+@media(max-width:560px){
+  #bandSeek{order:-1;flex-basis:100%}
+  .transport{justify-content:space-between}
+  #backingSave{margin-left:0}
+}

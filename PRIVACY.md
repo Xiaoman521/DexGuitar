@@ -10,6 +10,8 @@ On launch and when you choose **Check for Updates…**, the Mac app requests the
 
 ### Private library
 
+**Local backing tracks.** When you choose guitar separation, signed-in Studio processes the media on your device. The browser downloads a verified model from GitHub and may cache it in site storage. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. The player keeps your backing in memory for this session. You can save a local WAV. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
+
 Generating or importing a lesson saves the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode, simulated joint motion, contact counts and a review of uncertain passages. Desktop lessons may include estimated fret markers and a coarse loudness envelope. This data is stored to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
 
 The official database is in the US central region. Firestore rules restrict private library access to the owner. Authorized project administrators can access stored data. It is not end-to-end encrypted. Hosting and identity providers may retain operational and security logs.
@@ -43,6 +45,8 @@ Withdraw through **Research permission** at any time. This removes the permissio
 Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexGuitar 最新公开正式版。GitHub 会收到 IP 地址和常规请求头。版本比较在本机完成，跳过的版本号也只保存在这台 Mac 上。检查时不会发送账号、课程、视频或提示词。选择「立即更新」后，浏览器会打开 GitHub 下载链接。
 
 ### 私人曲库
+
+**本地伴奏。** 登录练习室并选择去吉他后，所选音视频在本机处理。网页从 GitHub 下载并校验模型，可以缓存在浏览器的站点存储中。Mac 客户端从 Hugging Face 下载模型，默认缓存到 `~/.cache/demucs-mlx`，处理结束后清理临时媒体和输出文件。下载模型时不会发送录音。播放器在本次会话中保留自己生成的伴奏，可另存为本地 WAV。调用 Astra 生成课程和分享原片需另行操作。部分官方示范附有预制伴奏，随社区课程一起存储。
 
 生成或导入仿真课程时，练习室会将标题、带时间的乐谱、指法、技法、建议关键词、音色、速度、生成时间、运行模式、声音合成参数、仿真关节轨迹、接触统计和核对报告（桌面版可能还包含指板估计点位与粗略音量包络）存入本人账号下的 Cloud Firestore。私人曲库不保存原始录音、视频、密码或 Agent 对话。播放器里的本地参考视频留在设备上。
 

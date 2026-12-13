@@ -1,4 +1,5 @@
 import {clampTempo} from './catalog.js';
+import {clickSound} from './pulse.js';
 
 export function metronome($,label,icon){
   let context,beat=0,next=0,timer,starting=false,revision=0,taps=[],bpm=85;
@@ -20,13 +21,8 @@ export function metronome($,label,icon){
     const now=context.currentTime;
     if(next<now)next=now;
     if(next>now+.1)return;
-    const osc=context.createOscillator(),gain=context.createGain(),ticket=revision,index=beat++%4;
-    osc.frequency.value=index?980:1480;
-    gain.gain.setValueAtTime(.001,next);
-    gain.gain.exponentialRampToValueAtTime(index ? .18 : .24,next+.002);
-    gain.gain.exponentialRampToValueAtTime(.0001,next+.055);
-    osc.connect(gain).connect(context.destination);
-    osc.start(next);osc.stop(next+.06);
+    const ticket=revision,index=beat++%4;
+    clickSound(context,next,index===0);
     setTimeout(()=>{if(ticket===revision)lights.forEach((dot,i)=>dot.classList.toggle('lit',i===index))},(next-now)*1000);
     next+=60/bpm;
   }
