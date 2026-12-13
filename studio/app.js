@@ -351,29 +351,61 @@ async function buildPage(result,showcase){
 }
 const localOriginals=new Map(),localBacking=new WeakMap(),localRanges=new WeakMap();
 const videoOffset=file=>(localRanges.get(file)?.from||0)/1000;
-let viewerFile=null,viewerTask=null;
+const waitingTracks=new WeakMap();
+let viewerFile=null,viewerTask=null,viewerReady=false;
 function setViewerFile(clip,backing){
-  viewerTask?.abort();viewerTask=null;
+  viewerTask?.abort();viewerTask=null;viewerReady=false;
   viewerFile=clip?new File([clip.bytes],clip.mime==='video/mp4'?'clip.mp4':'clip.webm',{type:clip.mime}):
     publicMeta?null:localOriginals.get(saveId);
   if(viewerFile&&backing)localBacking.set(viewerFile,backing);
-  const current=localBacking.get(viewerFile);
+  backingActions();
+}
+function backingActions(){
+  const current=localBacking.get(viewerFile),waiting=waitingTracks.has(viewerFile);
   const available=active?.replay&&viewerFile&&(settings.webBacking?!current?.guitar:settings.backingEngine&&!current);
-  text('viewerBacking',current?'Extract guitar stem':'Remove guitar & practice');
+  text('viewerBacking',waiting?'Preparing backing…':current?'Extract guitar stem':'Remove guitar & practice');
   hide('viewerBacking',!available);
-  $('viewerBacking').disabled=false;
+  $('viewerBacking').disabled=waiting||!!viewerTask;
+  hide('bandExport',!!publicMeta||!active?.replay||(!current&&!waiting));
+  hide('guitarExport',!!publicMeta||!active?.replay||!current?.guitar);
+  $('downloadLesson').disabled=waiting&&$('embedBacking').checked;
+}
+$('embedBacking').onchange=backingActions;
+function sendReference(){
+  const file=viewerFile;
+  if(!file||!viewerReady)return;
+  const backing=localBacking.get(file);
+  $('lesson').contentWindow.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:!!backing?.selected},'*');
 }
 window.addEventListener('message',e=>{
   if(e.source!==$('lesson').contentWindow||e.data?.type!=='dg-ready'||!saveId)return;
-  const file=viewerFile;
-  if(publicMeta&&!localBacking.has(file))return;
-    if(file){
-      const backing=localBacking.get(file);
-      e.source.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:!!backing?.selected},'*');
-    }
+  viewerReady=true;
+  sendReference();
 });
+// The score and the audio can finish in either order. A lesson keeps its own
+// selection even after leaving the viewer or opening another section.
+async function linkBacking(file,source,range,id){
+  if(!source)return;
+  const job=Promise.resolve(source).then(track=>lessonBacking(track,range));
+  waitingTracks.set(file,job);
+  const track=await job.catch(()=>null);
+  if(!validSession(id)||waitingTracks.get(file)!==job)return;
+  waitingTracks.delete(file);
+  if(track)localBacking.set(file,track);
+  if(file!==viewerFile||!active?.replay)return;
+  backingActions();
+  if(!track){
+    notice('Backing unavailable. You can keep practicing or retry separation.',true);
+    return;
+  }
+  sendBacking(track);
+}
+// If the iframe has not started, dg-ready will carry both stems instead.
+function sendBacking(backing){
+  if(viewerReady)$('lesson').contentWindow.postMessage({type:'dg-backing',backing},'*');
+}
 function clearPlayer(){
-  viewerTask?.abort();viewerTask=null;viewerFile=null;
+  viewerTask?.abort();viewerTask=null;viewerFile=null;viewerReady=false;
   renderTicket++;$('lesson').removeAttribute('srcdoc');active=null;html='';saveId=null;privateSaved=false;publicMeta=null;
 }
 async function saveLesson(data,key,id){
@@ -412,10 +444,13 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   if(!validSession(id)||ticket!==renderTicket)return;
   viewerFromAccount=!$('account').hidden;
   publicMeta=meta;privateSaved=saved&&!meta;
-  active=data;html=result;saveId=key;showActions();
-  const backing=stems&&reference?{...stems,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
+  active=data;html=result;saveId=key;
+  $('embedMovie').checked=$('embedGuitar').checked=false;
+  $('embedBacking').checked=true;
+  showActions();
+  const backing=stems&&reference?{...stems,selected:true,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
   setViewerFile(reference,backing);
-  const source=reference&&!backing?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
+  const source=reference&&!data.replay?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
   $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
   if(reference)hide('watchClip');
   page('viewer');hide('retry');notice();
@@ -423,10 +458,14 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   if(!meta&&data.review?.instrumentSource==='estimated')notice(data.lesson.instrument==='acoustic'?
     'Estimated acoustic guitar. You can choose the guitar type manually.':'Estimated electric guitar. You can choose the guitar type manually.');
   if(backing)notice('Select a recording track and toggle Synth independently.');
-  if(!meta&&localBacking.get(viewerFile))notice('The backing is local to this tab. Select Include backing when downloading to keep it offline.');
+  if(!meta&&localBacking.get(viewerFile))notice('Backing loaded. Your HTML download includes it unless you uncheck Include backing.');
   if(data.song?.gaps.length)notice(t('No reliable notes in sections')+' '+data.song.gaps.join(', ')+'. '+t('The original timing is preserved.'));
   if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
-  if(meta){text('syncState','Community');return}
+  if(meta){
+    text('syncState','Community');
+    if(reference&&!backing)autoViewerBacking();
+    return;
+  }
   if(saved)text('syncState',settings.emulators?'Emulated library':'Cloud library');
   else await saveLesson(data,key,id);
 }
@@ -517,10 +556,8 @@ async function receiveLesson(result,file,range){
   const id=epoch;
   try{
     const data=result?.song?joinSong(result.song.parts,result.song.totalMs,result.song.lengths):checkedResult(result);
-    let backing=movie.backing(file);
+    const backing=movie.backing(file);
     if(file&&range){
-      backing=await lessonBacking(backing,range);
-      if(!validSession(id))return;
       // Several courses may refer to different spans of the same local file.
       file=new File([file],file.name,{type:file.type});
       localRanges.set(file,range);
@@ -530,7 +567,7 @@ async function receiveLesson(result,file,range){
     if(file){
       recovery.rememberLesson(key);
       localOriginals.set(key,file);
-      localBacking.set(file,backing);
+      linkBacking(file,backing,range,id);
     }
     // A prior tab may have closed after the atomic write but before its reply.
     let saved=false;
@@ -559,9 +596,7 @@ function showActions(){
   const pub=!!publicMeta;
   for(const control of ['editLesson','downloadScore','downloadLesson'])hide(control,pub);
   for(const control of ['share','research'])hide(control,!privateSaved||!!active?.song);
-  $('embedMovie').checked=false;hide('clipExport',pub||!localOriginals.has(saveId)||localRanges.has(localOriginals.get(saveId)));
-  $('embedBacking').checked=false;hide('bandExport',pub||!active?.replay||!localBacking.get(localOriginals.get(saveId)));
-  $('embedGuitar').checked=false;hide('guitarExport',pub||!active?.replay||!localBacking.get(localOriginals.get(saveId))?.guitar);
+  hide('clipExport',pub||!localOriginals.has(saveId)||localRanges.has(localOriginals.get(saveId)));
   hide('editLesson');hide('downloadScore');
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
@@ -578,8 +613,12 @@ async function separate(file,signal,progress){
   const meta=JSON.parse(r.headers.get('X-DexGuitar-Beats'));
   return {...meta,blob:await r.blob()};
 }
-click('viewerBacking',async()=>{
-  if(!viewerFile||viewerTask)return;
+function autoViewerBacking(){
+  if(viewerFile&&active?.replay&&settings.webBacking&&!localBacking.has(viewerFile))extractInViewer();
+}
+click('viewerBacking',extractInViewer);
+async function extractInViewer(){
+  if(!viewerFile||viewerTask||waitingTracks.has(viewerFile))return;
   const task=viewerTask=new AbortController();
   const file=viewerFile;
   $('viewerBacking').disabled=true;
@@ -592,21 +631,20 @@ click('viewerBacking',async()=>{
     const backing=await lessonBacking({blob,guitar,bpm:lessonTempo(grid?.bpm,active.lesson.bpm),offset:(grid?.offsetMs||0)/1000,
       level:.6,click:true},localRanges.get(file));
     if(task.signal.aborted)return;
-    const recording=localBacking.get(file)&&guitar?'guitar':'backing';
-    backing.recording=recording;
-    localBacking.set(file,{...backing,selected:recording==='backing'});
-    hide('bandExport',!!publicMeta);
-    $('lesson').contentWindow.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:true},'*');
-    hide('viewerBacking');
-    if(!publicMeta){hide('bandExport',false);hide('guitarExport',!guitar)}
+    const replace=!!localBacking.get(file);
+    backing.recording=replace&&guitar?'guitar':'backing';
+    backing.selected=backing.recording==='backing';
+    localBacking.set(file,backing);
+    if(replace)sendReference();
+    else sendBacking(backing);
     notice(warning==='quiet'?'Very little accompaniment detected. A solo guitar may leave only the click.':
       warning==='weak'?'Little guitar detected. Compare with the original mix.':guitar?'Backing and guitar are ready. Select a track and toggle Synth independently.':'Backing ready. Press play to practice.');
   }catch(e){
     if(!task.signal.aborted)notice(e instanceof TypeError?'Could not separate the guitar. Try another recording.':e.message,true);
   }finally{
-    if(viewerTask===task){viewerTask=null;$('viewerBacking').disabled=false}
+    if(viewerTask===task){viewerTask=null;backingActions()}
   }
-});
+}
 function rangeHeaders(range){
   return range?{'X-Start-Ms':String(range.from),'X-End-Ms':String(range.to)}:{};
 }
@@ -672,12 +710,11 @@ const movie=videoInput({
       // This local reference is never passed to /api/astra.
       clip=job.wholeSource?file:await excerpt(span,'reference');
     }
-    const track=await lessonBacking(backing,span);
     if(!validSession(id))return;
     const data=multi?joinSong(job.parts,span.to-span.from):job.parts[0];
     const key=doc(library()).id;
     localOriginals.set(key,clip);
-    localBacking.set(clip,track);
+    linkBacking(clip,backing,span,id);
     await showLesson(data,key,false,id);
   }
 });
@@ -946,9 +983,10 @@ click('watchClip',async()=>{
     const clip=await shared.clip(id);
     if(ticket!==renderTicket)return;
     setViewerFile(clip);
-    const source='data:'+clip.mime+';base64,'+base64(clip.bytes);
+    const source=active.replay?'':'data:'+clip.mime+';base64,'+base64(clip.bytes);
     $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
     hide('watchClip');notice('Video loaded. Press play in the player.');
+    autoViewerBacking();
   }catch{if(ticket===renderTicket)notice('Video unavailable. You can still practice with TAB.',true)}
   finally{$('watchClip').disabled=false}
 });

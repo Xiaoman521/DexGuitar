@@ -13,7 +13,8 @@ const skill=home?path.join(home,'.agents/skills/dexguitar'):path.resolve('skills
 const work=fs.mkdtempSync(path.resolve('out/handoff-'));
 const source=fs.readFileSync(process.argv[2]);
 const multi=process.argv.includes('--multi');
-const backing=process.argv.includes('--backing');
+const late=process.argv.includes('--late-backing');
+const backing=late||process.argv.includes('--backing');
 const reload=process.argv.includes('--reload');
 const lang=multi?'en':'zh';
 const studio=async(...args)=>{
@@ -41,6 +42,13 @@ const studio=async(...args)=>{
     }
   });
   try{
+    const gate=Promise.withResolvers();
+    let workers=0;
+    await page.route('**/separation/backing-worker.js*',async route=>{
+      workers++;
+      if(late)await gate.promise;
+      await route.continue();
+    });
     if(process.env.DG_MODEL){
       const {parts}=await import('../studio/separation-model.js');
       const weights=fs.readFileSync(process.env.DG_MODEL);
@@ -63,8 +71,8 @@ const studio=async(...args)=>{
         };
       }
       addEventListener('message',e=>{
-        if(e.data?.type==='dg-video'){
-          globalThis.reference=[e.data.offset,e.data.file.size];
+        if(e.data?.type==='dg-video')globalThis.reference=[e.data.offset,e.data.file.size];
+        if(e.data?.type==='dg-video'||e.data?.type==='dg-backing'){
           globalThis.backing=e.data.backing?.blob?.size;
           globalThis.stemBytes=e.data.backing?.guitar?.size;
         }
@@ -79,8 +87,9 @@ const studio=async(...args)=>{
     assert.ok(await page.isDisabled('#videoStart'));
     await page.setInputFiles('#movieFile',{name:'private-take.mp4',mimeType:'video/mp4',buffer:source});
     await page.waitForSelector('#sectionStart');
-    if(backing){
-      await page.click('#backingStart');
+    assert.ok(await page.isEnabled('#videoStart'));
+    if(backing&&!late){
+      // Choosing the video starts extraction without a second click.
       await page.waitForSelector('#backingControls',{timeout:900000});
       await page.fill('#bandTempo','91');
       await page.fill('#bandOffset','125');
@@ -109,7 +118,7 @@ const studio=async(...args)=>{
       assert.equal(await page.evaluate(()=>document.querySelector('meta[name="studio-build"]')?.content),build);
       assert.equal(await page.inputValue('#sectionStart'),multi?'5':'15');
       assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage['dg-studio-resume']).task.job),job);
-      if(backing)assert.equal(await page.inputValue('#bandTempo'),'91');
+      if(backing&&!late)assert.equal(await page.inputValue('#bandTempo'),'91');
       assert.equal(commits,0);
     }
     await page.locator('#agent').screenshot({path:work+'/draft.png'});
@@ -168,6 +177,16 @@ const studio=async(...args)=>{
     });
     assert.deepEqual(reference,[multi?5:15,source.length]);
     if(backing){
+      if(late){
+        assert.equal(await frame.locator('#recording option[value="backing"]').evaluate(o=>o.disabled),true);
+        assert.ok(await page.isDisabled('#viewerBacking'));
+        assert.ok(await page.isDisabled('#downloadLesson'));
+        gate.resolve();
+        await frame.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached',timeout:900000});
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
+      }
+      assert.equal(workers,1);
+      assert.ok(await page.isHidden('#viewerBacking'));
       const bytes=44+44100*4*(multi?60:6);
       assert.equal(await frame.locator('body').evaluate(()=>globalThis.backing),bytes);
       assert.equal(await frame.locator('body').evaluate(()=>globalThis.stemBytes),bytes);
@@ -181,7 +200,7 @@ const studio=async(...args)=>{
       }
       await frame.locator('#synthMode').click();
       assert.equal(await frame.locator('#recording').inputValue(),'backing');
-      assert.equal(await page.isChecked('#embedBacking'),false);
+      assert.equal(await page.isChecked('#embedBacking'),true);
       assert.equal(await page.isVisible('#clipExport'),false);
       async function download(file){
         const save=page.waitForEvent('download');
@@ -189,13 +208,16 @@ const studio=async(...args)=>{
         await (await save).saveAs(file);
         return fs.readFileSync(file,'utf8');
       }
+      const html=await download(work+'/with-band.html');
+      await page.uncheck('#embedBacking');
       assert.doesNotMatch(await download(work+'/plain.html'),/data:audio\/wav;base64,UklG/);
       await page.check('#embedBacking');
-      const html=await download(work+'/with-band.html');
       const track=JSON.parse(html.match(/<script id="dg-backing"[^>]+>([^<]+)</)[1]);
       assert.equal(Buffer.from(track.audio.split(',')[1],'base64').length,bytes);
-      assert.equal(track.offset,.125-(multi?5:15));
-      assert.equal(track.bpm,91);
+      if(!late){
+        assert.equal(track.offset,.125-(multi?5:15));
+        assert.equal(track.bpm,91);
+      }
       assert.equal(track.guitar,undefined);
       assert.doesNotMatch(html,/data:video\/mp4;base64,/);
       const offline=await browser.newPage();

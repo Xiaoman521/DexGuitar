@@ -1409,7 +1409,11 @@ function loadPerformance(){
     if(!synthTouched)synthOn=false;
     chooseSource(track);
   }
-  $('sourceFile').onchange=e=>setSource(e.target.files[0]);
+  let paired=false,recordingTouched=false;
+  recording.addEventListener('change',()=>{recordingTouched=true});
+  $('sourceFile').onchange=e=>{
+    if(e.target.files[0]){paired=false;setSource(e.target.files[0])}
+  };
   if(initial)setSource(initial);
   const embedded=$('dg-backing')?.textContent;
   if(embedded){
@@ -1417,8 +1421,19 @@ function loadPerformance(){
     selectRecording(band.src?band:solo);
   }
   window.addEventListener('message',e=>{
-    if(parent===window||e.source!==parent||e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;
+    if(parent===window||e.source!==parent)return;
+    if(e.data?.type==='dg-backing'){
+      // Late audio belongs only to the paired video. Do not reload the movie
+      // or override a track the player has already selected.
+      const backing=e.data.backing;
+      if(!paired||band.src||!(backing?.blob instanceof Blob))return;
+      setBacking(backing);
+      if(!recordingTouched)selectRecording(band);
+      return;
+    }
+    if(e.data?.type!=='dg-video'||!(e.data.file instanceof Blob))return;
     const {file,backing,offset,selectBand}=e.data;
+    paired=true;recordingTouched=false;
     setSource(file,backing,offset);
     if(backing?.recording==='guitar')selectRecording(solo);
     else if(backing?.recording==='mix')selectRecording(video);
