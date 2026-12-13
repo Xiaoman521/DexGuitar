@@ -1,5 +1,6 @@
+import {meteredWrite,releaseQuota} from './quota.js';
 import {collection,doc,getDocs,getDoc,query,orderBy,where,limit,startAfter,serverTimestamp,Bytes,
-  writeBatch,deleteDoc,setDoc,runTransaction} from 'firebase/firestore/lite';
+  deleteDoc,setDoc,runTransaction} from 'firebase/firestore/lite';
 import {keywords,normalizeTerm,publicPerformance,checkPerformance,validId} from './exchange.js';
 import {isCover,coverUrl} from './cover.js';
 import {indexedTone,postTerms} from './catalog.js';
@@ -60,7 +61,8 @@ export function community(db,uid){
     else await deleteDoc(grant);
   }
   async function submit(id,data,form){
-    const ref=item(id),batch=writeBatch(db);
+    const ref=item(id);
+    let clipData;
     const title=clean(form.title,80),alias=clean(form.alias,32),tags=keywords(form.tags);
     const payload=publicPerformance(data,title);
     requireValid(new TextEncoder().encode(payload).length<=400000);
@@ -73,10 +75,12 @@ export function community(db,uid){
         post.cover=Bytes.fromUint8Array(cover);
       }
       requireValid(['video/webm','video/mp4'].includes(mime)&&bytes.length<=clipLimit);
-      batch.set(ref.clip,{mime,media:Bytes.fromUint8Array(bytes)});
+      clipData={mime,media:Bytes.fromUint8Array(bytes)};
     }
-    batch.set(ref.owner,{uid,state:'pending'});batch.set(ref.pending,post);batch.set(ref.body,{payload});
-    await batch.commit();
+    await meteredWrite(db,uid,id,'post',[id],tx=>{
+      if(clipData)tx.set(ref.clip,clipData);
+      tx.set(ref.owner,{uid,state:'pending'});tx.set(ref.pending,post);tx.set(ref.body,{payload});
+    });
   }
   async function remove(id,removePrivate=false,expected,version){
     const ref=item(id);
@@ -96,6 +100,8 @@ export function community(db,uid){
       }
       if(removePrivate){tx.delete(ref.grant);tx.delete(ref.lesson)}
     });
+    await releaseQuota(db,uid,[id],true);
+    if(removePrivate)await releaseQuota(db,uid,[id]);
   }
   // Read only this account's small ownership records for the status filters.
   // Legacy publications have no explicit state. They are still manageable.

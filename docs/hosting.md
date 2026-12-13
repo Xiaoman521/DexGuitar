@@ -85,7 +85,16 @@ Deploy the rules before enabling **My account**. The `/#account` page reads the 
 
 Pending listings never enter the public index. The rules deny direct publishing by older clients. Upgrade the web assets and desktop app alongside the rules. Existing published entries remain accessible. Review uses the same stored lesson and video as playback. Rejection and withdrawal delete submitted media. They leave the private library intact. Rejected entries keep the decision and optional note until resubmission or deletion.
 
-The app pages through 12 search records at a time and fetches video on demand. Search uses Firestore array membership for indexed terms, including title words, short Latin prefixes and CJK fragments. It does not rank results by similarity. The official deployment uses Firestore for short compressed clips. Storage, bandwidth and read quotas are shared across accounts. Monitor usage before opening a large community. Plan object storage and per-user rate controls for higher traffic or longer video. This release has no automated moderation or training job.
+The app pages through 12 search records at a time and fetches video on demand. Search uses Firestore array membership for indexed terms, including title words, short Latin prefixes and CJK fragments. It does not rank results by similarity. The official deployment uses Firestore for short compressed clips. Storage, bandwidth and read quotas are shared across accounts. Monitor usage before opening a large community. See the account limits below. This release has no automated moderation or training job.
+
+### Account quotas
+
+The Firestore rules enforce 30 cloud saves and 5 community submissions per account per UTC day. Saving the sections of one song together counts once. A resubmission counts again. Removing data restores capacity and preserves the daily counters. A denied transaction stores none of its lesson sections. A browser running an older Studio build must export any unsaved lesson and open the latest Studio to save it.
+
+Each account has a 64 MiB reservation budget for the private library and submitted copies together. New private sections reserve 128 KiB (payload up to 124 KiB), 512 KiB (up to 508 KiB), or 1 MiB for larger Unicode payloads. Sections in one save use the largest section's tier. A community submission reserves 2.5 MiB for its listing, performance and optional recording. Legacy private sections reserve 1 MiB, the Firestore document ceiling. The budget measures application reservations. Firestore indexes, operational metadata and reads have separate billing. Local production and offline export do not use the allowance.
+
+For an existing project, run `python3 tools/backfill_quota.py --project YOUR_PROJECT_ID` with an authorized gcloud account. Add `--apply` to count existing records. Deploy matching Studio assets and rules together, then repeat the backfill and dry run to cover writes during rollout. The migration reads document IDs and ownership metadata and preserves daily counters. An account over the limit retains its lessons and can delete items before saving again.
+
 
 ### Private review email
 
