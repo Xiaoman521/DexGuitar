@@ -1,11 +1,13 @@
 import {build} from 'esbuild';
+import {packHand} from './pack_hand.mjs';
 import {mkdir, copyFile, rm, readFile, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist/python',{recursive:true});
 await mkdir('dist/player',{recursive:true});
-for (const name of ['index.html','style.css','mark.svg','fretboard.svg','planner-worker.js','manifest.webmanifest'])
+await packHand();
+for (const name of ['index.html','style.css','mark.svg','chord.webp','showcase.js','planner-worker.js','manifest.webmanifest'])
   await copyFile('studio/'+name,'dist/'+name);
 for (const name of ['pyodide.mjs','pyodide.asm.mjs','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'])
   await copyFile('node_modules/pyodide/'+name,'dist/python/'+name);

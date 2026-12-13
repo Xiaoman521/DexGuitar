@@ -1,8 +1,7 @@
 const zh={
   'Local test':'本地测试','Source ↗':'源码 ↗','Sign out':'退出登录','Connecting to your studio…':'正在连接练习室…',
   'Interactive guitar lessons':'交互式吉他教学','See the fingering.':'看清每个指法，','Play the phrase.':'练好每段旋律。',
-  'Turn a timed score into a 3D practice session. Rotate the neck, slow down tricky shifts and loop a few notes at a time.':'把带时间的乐谱变成 3D 练习课。旋转指板查看按弦，放慢换把动作，反复练习难点。',
-  'STANDARD E · 85 BPM':'标准调弦 · 85 BPM','Your workspace':'个人练习室','Welcome back':'欢迎回来','Email':'邮箱',
+  'Drag to rotate':'拖动旋转','Your workspace':'个人练习室','Welcome back':'欢迎回来','Email':'邮箱',
   'Password':'密码','Enter your password':'输入密码','Show':'显示','Hide':'隐藏','Forgot password?':'忘记密码？',
   'Use at least 10 characters. Your scores and generated lessons will sync to your account. Reference videos stay on this device.':'密码至少 10 位。乐谱和课程将同步到个人账号，参考视频仅留在本机。',
   'Sign in':'登录','Create account':'注册账号','New to DexGuitar?':'第一次使用？','Already registered?':'已有账号？','Signing in…':'正在登录…',

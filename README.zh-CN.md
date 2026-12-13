@@ -6,6 +6,10 @@
 
 ![练习界面示例](docs/preview.png)
 
+## 登录前先试试和弦
+
+拖动首页的 3D 左手切换视角，点击暂停观察指法，也可以选择 **Cmaj7、Dm、G**。机械手指节上的数字是指号，右下角按六弦到一弦依次列出品位，× 表示不弹。演示无声，使用真实的 Shadow Hand 网格和[预先拟合的关节姿态](tools/bake_showcase.py)。设备不支持 WebGL 时显示同场景静帧。
+
 ## 先试一段
 
 1. 在[网页版](https://dexguitar-b75da6e13d.web.app/)右上角选择简体中文或 English。用 **Google** 或 **GitHub** 登录，也可以点击「注册账号」创建邮箱密码账号。

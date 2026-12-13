@@ -6,6 +6,10 @@
 
 ![DexGuitar showing Driftwood, a three-note grip, synchronized tablature and playback controls](docs/preview.png)
 
+## Try the hand before signing in
+
+On the sign-in screen, drag to orbit the left Shadow Hand, pause the movement or pick **Cmaj7**, **Dm** or **G**. The six numbers read from the lowest string to the highest, with × for a silent string. The demo is silent. It uses WebGL to replay [fitted poses](tools/bake_showcase.py) with the original Shadow Hand meshes. It does not run a physics solver in your browser. A still frame is available on devices without WebGL.
+
 ## Play your first phrase
 
 1. [Open Studio](https://dexguitar-b75da6e13d.web.app/) and choose **English** or **简体中文**. Sign in with **Google** or **GitHub**, or choose **Create account** to register with an email address and password.
@@ -82,6 +86,8 @@ core/ops/setup.sh
 (cd core && .venv/bin/python -m unittest discover -s tests)
 python3 tools/package_skill.py
 ```
+
+The front-page animation uses the checked-in `studio/poses.json`. To change its chords, edit `GRIPS` in `tools/bake_showcase.py`, run `core/.venv/bin/python tools/bake_showcase.py`, update the chord buttons and tests, then rebuild. The browser build reads the original left-hand OBJ assets and packages the display meshes with the precomputed joint poses.
 
 See [deployment and account setup](docs/hosting.md), [the core service](core/README.md) and [the score specification](skills/dexguitar/references/input.md). Test account isolation with `node tests/firestore.mjs` while the local Firebase emulators are running.
 

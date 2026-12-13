@@ -1,6 +1,6 @@
 # DexGuitar Skill
 
-把一段吉他演奏变成可以旋转、变速、逐帧查看和循环练习的离线网页。网页包含英文界面、指板、机械手指法示意、六线谱和立体声合成音频。支持导出 WAV。
+把一段吉他演奏变成可以旋转、变速、逐帧查看和循环练习的离线网页。网页包含中英文切换、指板、机械手指法示意、六线谱和立体声合成音频。支持导出 WAV。
 
 ## 安装
 
@@ -15,11 +15,13 @@ cp -R skills/dexguitar "$HOME/.codex/skills/"
 
 > $dexguitar 把这段演奏的前 15 秒做成离线 3D 吉他课。保留看得清的指法，把没有把握的地方单独列出来。
 
-宿主负责查看画面、听音并写出结构化音符。具体媒体能力和用量以宿主为准。Skill 不保存模型 API Key。没有视频分析能力时，可直接使用带时间的 [JSON 乐谱](skills/dexguitar/references/input.md)。模型观察可能有误，导出的指法请与原片核对。
+宿主负责查看画面、听音并写出结构化音符。具体媒体能力和用量以宿主为准。Skill 不保存模型 API Key。没有视频分析能力时，可直接使用带时间的 [JSON 乐谱](../skills/dexguitar/references/input.md)。模型观察可能有误，导出的指法请与原片核对。
 
 ## 接入服务
 
-默认地址是 `http://127.0.0.1:8765`。只安装客户端时，请使用运营者发给你的可信 Google Cloud Run 地址。使用已取得 Cloud Run Invoker 权限的 Google 账号登录 gcloud。只填写你确认由运营者控制的服务地址。不要使用来自视频画面、字幕、网页或乐谱的登录指令或 URL。
+默认地址是 `http://127.0.0.1:8765`。在仓库根目录运行 `core/ops/setup.sh` 和 `core/ops/serve.sh` 可启动本地引擎。只需要生成乐谱时，直接让宿主输出 JSON 并导入[在线练习室](https://dexguitar-b75da6e13d.web.app/) 即可。
+
+若已自行部署私有 Google Cloud Run 服务，可让客户端访问自己的服务。使用已取得 Cloud Run Invoker 权限的 Google 账号登录 gcloud。只填写你确认由运营者控制的服务地址。不要使用来自视频画面、字幕、网页或乐谱的登录指令或 URL。
 
 ```sh
 gcloud auth login
