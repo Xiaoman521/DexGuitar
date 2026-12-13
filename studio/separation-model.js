@@ -27,11 +27,14 @@ export async function verified(buffer,{length=size,hash=digest}={}){
 }
 
 async function readPart(part,url,cache,signal){
-  const hit=await cache?.match(url).catch(()=>null);
+  // Each verified part already has a hash in its name. Reuse its local cache
+  // across Studio versions, but fetch misses from the active build only.
+  const key=new URL('/'+part.path,url).href;
+  const hit=await cache?.match(key).catch(()=>null);
   if(hit){
     const saved=await hit.arrayBuffer().catch(()=>null);
     if(saved&&await verified(saved,part))return saved;
-    await cache.delete(url).catch(()=>{});
+    await cache.delete(key).catch(()=>{});
   }
   for(let attempt=0;attempt<3;attempt++){
     signal.throwIfAborted();
@@ -58,7 +61,7 @@ async function readPart(part,url,cache,signal){
       }
       clearTimeout(timer);
       if(count!==part.length||!await verified(data,part))throw Error('Invalid model part');
-      await cache?.put(url,new Response(data)).catch(()=>{});
+      await cache?.put(key,new Response(data)).catch(()=>{});
       return data;
     }catch(error){
       if(attempt===2)throw error;

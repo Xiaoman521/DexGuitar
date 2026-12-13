@@ -147,11 +147,28 @@ export function backingPlayer($,video){
     $('backingControls').hidden=false;
   }
   // Keep audio and the listening preference local, separate from saved lesson data.
-  function snapshot(){
+  function snapshot(forRecovery=false){
     return result&&{blob:result.blob,guitar:result.guitar,recording:master===guitar?'guitar':master===video?'mix':'backing',bpm:result.grid||manual?+tempo.value:null,manual,offset:+offset.value/1000,
+      ...(forRecovery?{loop,start,end,speed:$('bandRate').value}:{}),
       level:+$('bandGain').value/100,click,selected:master===track};
   }
-  return {load,pause,reset,paint,snapshot,
+  function restore(saved,seconds,audioOnly){
+    const grid=saved.bpm?{bpm:saved.bpm,offsetMs:Math.round(saved.offset*1000)}:null;
+    load({...saved,grid},seconds,audioOnly);
+    click=saved.click;manual=saved.manual;
+    if(saved.start>=0&&saved.end<=seconds&&saved.end>saved.start){
+      start=saved.start;end=saved.end;loop=!!saved.loop;
+    }
+    if([...$('bandRate').options].some(o=>o.value===saved.speed)){
+      $('bandRate').value=saved.speed;rate();
+    }
+    offset.value=Math.round(saved.offset*1000);
+    $('bandGain').value=Math.round(saved.level*100);
+    if(saved.recording==='mix')switchTo(video);
+    if(saved.recording==='guitar'&&saved.guitar)switchTo(guitar);
+    paint();
+  }
+  return {load,pause,reset,paint,snapshot,restore,
     position:()=>result?master.currentTime:video.currentTime,
     loopRange:()=>({start,end})};
 }

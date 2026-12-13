@@ -27,6 +27,10 @@
   </div>
 </header>
 <main>
+<div class="lined" id="updateNotice" role="status" hidden>
+  <span id="updateMessage"></span>
+  <button class="ghost" id="reloadBuild" hidden>Refresh to update</button>
+</div>
 <p id="notice" role="status" class="notice">Connecting to your studio…</p>
 <section class="welcome" id="welcome" hidden>
   <div class="hero">
@@ -107,6 +111,7 @@
         </div>
       </div>
       <div id="movieStatus" role="status"></div>
+      <p id="recoveryState" role="status"></p>
       <section id="backing" hidden>
         <button id="backingStart" class="ghost">Remove guitar &amp; practice</button>
         <p id="backingStatus" role="status"></p>
@@ -325,6 +330,8 @@
     <ol id="jobSteps"><li>Transfer</li><li>Transcribe</li><li>Simulate</li><li>Return</li></ol>
     <progress id="jobBytes" aria-labelledby="jobLabel" hidden></progress>
     <p id="jobLabel" role="status"></p>
+    <p id="jobRecovery"></p>
+    <p id="jobUpdate" role="status"></p>
   </div>
   <details id="requestDetails" open>
     <summary id="requestSummary">View Codex request</summary>

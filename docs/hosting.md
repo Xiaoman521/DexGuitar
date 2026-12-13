@@ -41,6 +41,14 @@ npx --yes firebase-tools@15.39.0 deploy --only firestore:rules,hosting --project
 
 Firebase Hosting provides `/__/firebase/init.json`. A separate static host needs the public config bundled with `DEXGUITAR_WEB_CONFIG=.state/firebase.json npm run build`. Serve the resulting `dist` directory over HTTPS with `.wasm` served as application/wasm and `.mjs` as JavaScript. Configure available auth providers on the target project before announcing a deployment.
 
+### Updating a live site
+
+Build with `npm run build` and deploy Hosting from the repository root. The Firebase predeploy hook stages `out/hosting` from `dist`. Each version gets a separate asset directory. The hook reads the live version catalog and retains replaced versions for eight days from replacement. Keep deployments serial. Rebuild the desired source through the same hook for rollbacks so ongoing sessions keep their resources.
+
+When migrating an existing unversioned site for the first time, set `DG_LEGACY_DIR` to a copy of its last deployed `dist` for the deploy command. This preserves its original worker, runtime and player paths. Subsequent deployments recover retained assets from the previous output, verified local cache or the live site. Missing or mismatched assets stop the deployment. Check `/version.json` and the matching `/versions/<revision>/files.json` after deployment.
+
+Studio checks for new versions on focus and once a minute while visible. It never refreshes a running page automatically. A reload within two hours in the same signed-in tab can restore a locally cached selection, tracks, task and unconfirmed lesson. An interrupted separation starts again. The local Skill must still be available for an unfinished transfer. Run the emulator handoff check below with `--reload` to cover reconnecting and confirming after two reloads.
+
 ## Local CPU service
 
 Run `./Studio.command` from the repository root. The local Studio server binds to 127.0.0.1, checks the request host and origin, and verifies Firebase ID tokens with the project before invoking MuJoCo. Keep the CLI worker on its own loopback port. The optional private Cloud Run worker has a separate Google IAM access boundary. Never expose a development worker or emulator directly to the internet.

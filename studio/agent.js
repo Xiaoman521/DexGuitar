@@ -22,7 +22,7 @@ const phases={
   unreadable:[-1,'This file is no longer readable. Choose the original video again.']
 };
 
-export function agentDialog({acceptLesson,acceptTags}){
+export function agentDialog({acceptLesson,acceptTags,recovery}){
   const $=id=>document.getElementById(id);
   const dialog=$('agent');
   let pending=null;
@@ -37,7 +37,8 @@ export function agentDialog({acceptLesson,acceptTags}){
     p.channel=null;
     p.controller?.abort();
   }
-  function reset(){
+  function reset(keep=false){
+    if(!keep&&pending?.job)recovery?.progress(null);
     if(pending)stopListening(pending);
     pending=null;
     $('sourceName').textContent=$('sourceRange').textContent='';
@@ -54,7 +55,7 @@ export function agentDialog({acceptLesson,acceptTags}){
     $('launch').removeAttribute('href');
     $('taskFile').value='';
   }
-  function cancel(){reset();dialog.close()}
+  function cancel(keep=false){reset(keep);dialog.close()}
   function dismiss(){
     if(pending?.stop&&!confirm(t('Disconnect this tab? Codex will lose access to the temporary video.')))return;
     cancel();
@@ -64,7 +65,7 @@ export function agentDialog({acceptLesson,acceptTags}){
   dialog.addEventListener('close',()=>{if(!dialog.open)reset()});
   function submit(p,result){
     if(p!==pending)return;
-    cancel();
+    cancel(true);
     if(p.tags)acceptTags(result);else acceptLesson(result,p.range,p.source?.file);
   }
   function decode(p,packet){
@@ -165,9 +166,22 @@ export function agentDialog({acceptLesson,acceptTags}){
     if(pending!==p||p.setup||p.channel||p.stop||p.result)return;
     if(p.job){
       if(!p.selecting)$('requestDetails').open=false;
-      p.stop=startHandoff({job:p.job,file:p.source.file,progress:(...args)=>showProgress(p,...args),
-        complete:packet=>{
+      p.stop=startHandoff({job:p.job,file:p.source.file,resume:p.task.flight,
+        checkpoint:flight=>{
+          if(pending!==p)return;
+          p.task.flight=flight;
+          recovery?.progress(p.task);
+        },
+        progress:(stage,section=1,received=0)=>{
+          if(pending!==p)return;
+          Object.assign(p.task,{stage,section,received});
+          recovery?.progress(p.task);
+          showProgress(p,stage,section,received);
+        },
+        complete:async packet=>{
           const result=decode(p,packet);
+          await recovery?.result(p.job,packet);
+          if(pending!==p||p.result)return;
           p.stop=null;
           preview(p,result);
         }});
@@ -215,17 +229,23 @@ export function agentDialog({acceptLesson,acceptTags}){
       const packet=JSON.parse(await file.text());
       if(pending!==p)return;
       if(file.size>400000&&packet?.format!=='dexguitar-sections-v1')throw Error();
-      preview(p,decode(p,packet));
+      const result=decode(p,packet);
+      if(p.job){
+        stopListening(p);
+        recovery?.progress(p.task);
+        await recovery?.result(p.job,packet);
+      }
+      if(pending===p)preview(p,result);
     }catch(err){if(pending===p)info(err.message==='This lesson does not match the selected sections.'?err.message:'Invalid lesson or keywords.',true)}
   };
   $('toggleSetup').onclick=()=>pending.setup&&!pending.source&&!pending.tags?cancel():
     open(pending.summary,!pending.setup,pending.instrument,pending.range,pending.source);
   $('restartAgent').onclick=()=>open('',false,pending.instrument,pending.range,pending.source);
 
-  function open(summary='',setup=false,instrument='auto',range=null,source=null){
+  function open(summary='',setup=false,instrument='auto',range=null,source=null,saved=null){
     reset();
     const tags=!!summary;
-    const job=source&&!setup&&!tags?newJob():null;
+    const job=source&&!setup&&!tags?(saved?.job||newJob()):null;
     let prompt=setup?installRequest(chinese()):instruction(summary,chinese());
     if(job)prompt=chinese()?
       '请用 DexGuitar 制作网页版 3D 吉他教程。视频已在网页选好，无需附件。请先运行技能的 studio.py --connect '+job+' 自动接收原片。若缺少此功能，请从 https://github.com/Xiaoman521/DexGuitar 最新正式版安装或更新技能并继续。每次仿真和最终交付都用 --job 加同一编号，向原网页回报进度并返回课程。':
@@ -251,9 +271,10 @@ export function agentDialog({acceptLesson,acceptTags}){
       prompt+=chinese()?'保留休止，inspection.duration 设为 '+duration+' 秒。':
         ' Preserve rests and set inspection.duration to '+duration+' seconds.';
     }
-    pending={summary,tags,setup,prompt,instrument,range,source,job};
+    pending={summary,tags,setup,prompt,instrument,range,source,job,task:saved||{job,instrument,range}};
     $('requestDetails').hidden=false;
     if(job){
+      recovery?.progress(pending.task);
       $('agentSource').hidden=false;
       $('sourceName').textContent=source.file.name;
       $('sourceRange').textContent=spanLabel(range||{from:0,to:Math.round(source.duration*1000)})+
@@ -286,5 +307,15 @@ export function agentDialog({acceptLesson,acceptTags}){
     info('');
     if(!dialog.open)dialog.showModal();
   }
-  return {open,cancel};
+  function restore({task,packet},source){
+    if(!task||pending)return;
+    open('',false,task.instrument,task.range,source,task);
+    const p=pending;
+    try{
+      if(packet){preview(p,decode(p,packet));return}
+      if(task.stage)showProgress(p,task.stage,task.section,task.received);
+      if(task.flight&&!['expired','invalid','failed','unreadable'].includes(task.stage))listen(p);
+    }catch{showProgress(p,'invalid')}
+  }
+  return {open,cancel,restore,busy:()=>!!pending?.job};
 }

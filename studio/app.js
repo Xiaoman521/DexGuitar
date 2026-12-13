@@ -20,6 +20,8 @@ import {createPlaza} from './plaza.js';
 import {community} from './community.js';
 import {createModeration} from './moderation.js';
 import {agentDialog} from './agent.js';
+import {createRecovery} from './recovery.js';
+import {watchUpdates,recoveryMessage} from './updates.js';
 import {shareVideo} from './share-video.js';
 
 const revision=new URL(import.meta.url).search;
@@ -105,9 +107,16 @@ async function init() {
     last=null;notes=[];$('authForm').reset();authMessage('');setRegister(false);
     text('emailUser',user?.email||user?.displayName||'');hide('signOut',!user);
     text('generate','Generate & save ↗');
-    if(!user){page('welcome');return}
+    if(!user){recovery.discard();page('welcome');return}
     moderation.connect(user.emailVerified);
-    page('studio');loadScore(example);if(!followLink())loadLibrary();
+    page('studio');loadScore(example);
+    const id=epoch;
+    if(!settings.videoEngine)recovery.restore(user.uid).then(saved=>{
+      if(saved&&validSession(id))movie.restore(saved,source=>{
+        if(validSession(id))assistant.restore(saved,source);
+      });
+    });
+    if(!followLink())loadLibrary();
   });
 }
 function setRegister(on){
@@ -312,7 +321,7 @@ async function perform(score){
     if(!r.ok)throw new Error(result.error||'Rendering failed.');
     return result;
   }
-  plannerWorker??=new Worker('./planner-worker.js'+revision,{type:'module'});
+  plannerWorker??=new Worker(new URL('./planner-worker.js'+revision,import.meta.url),{type:'module'});
   return runWorker(plannerWorker,score);
 }
 function base64(bytes){
@@ -322,9 +331,9 @@ function base64(bytes){
 }
 async function buildPage(result,showcase){
   previewWorker?.terminate();
-  previewWorker=new Worker('./audio-worker.js'+revision);
+  previewWorker=new Worker(new URL('./audio-worker.js'+revision,import.meta.url));
   const get=async file=>{
-    const r=await fetch('./player/'+file+revision);if(!r.ok)throw new Error('Player asset unavailable.');return r.text();
+    const r=await fetch(new URL('./player/'+file+revision,import.meta.url));if(!r.ok)throw new Error('Player asset unavailable.');return r.text();
   };
   if(result.replay){
     const [page,three]=await Promise.all([get('performance.html'),get('three.js')]);
@@ -373,7 +382,10 @@ async function saveLesson(data,key,id){
       for(const row of songRecords(key,data,serverTimestamp()))batch.set(doc(library(),row.id),row.value);
       await batch.commit();
     }else await setDoc(doc(library(),key),record(data,serverTimestamp()));
-    if(validSession(id))libraryDirty=true;
+    if(validSession(id)){
+      libraryDirty=true;
+      if(recovery.lesson===key)recovery.discard();
+    }
     if(!validSession(id)||key!==saveId)return;
     privateSaved=true;showActions();
     text('syncState',settings.emulators?'Saved to emulator':'Saved to cloud');
@@ -478,7 +490,15 @@ let working=false,dialogRev=0;
 const media=shareVideo({$,text,changed(){
   $('agreeShare').checked=false;updatePublish();
 }});
+const build=document.querySelector('meta[name="studio-build"]')?.content||'';
+const recovery=createRecovery({build,notify:state=>{
+  for(const id of ['recoveryState','jobRecovery']){
+    text(id,recoveryMessage[state]||'');
+    $(id).classList.toggle('warning',['missing','partial','unavailable','expired'].includes(state));
+  }
+}});
 const assistant=agentDialog({
+  recovery,
   acceptLesson:(data,range,source)=>receiveLesson(data,source||movie.file(range),range),
   acceptTags:tags=>{
     if(!$('publish').open||!privateSaved)return;
@@ -500,12 +520,21 @@ async function receiveLesson(result,file,range){
       file=new File([file],file.name,{type:file.type});
       localRanges.set(file,range);
     }
-    const key=doc(library()).id;
+    const previous=file&&recovery.lesson;
+    const key=previous||doc(library()).id;
     if(file){
+      recovery.rememberLesson(key);
       localOriginals.set(key,file);
       localBacking.set(file,backing);
     }
-    await showLesson(data,key,false,id);
+    // A prior tab may have closed after the atomic write but before its reply.
+    let saved=false;
+    if(previous){
+      const recordId=data.song?songRecords(key,data,serverTimestamp())[0].id:key;
+      saved=(await getDoc(doc(library(),recordId))).exists();
+    }
+    if(saved&&validSession(id)&&recovery.lesson===key)recovery.discard();
+    await showLesson(data,key,saved,id);
   }catch(err){if(validSession(id))notice(message(err),true)}
 }
 function resetFeatures(){
@@ -577,6 +606,7 @@ function rangeHeaders(range){
   return range?{'X-Start-Ms':String(range.from),'X-End-Ms':String(range.to)}:{};
 }
 const movie=videoInput({
+  recovery,
   skill:(instrument,range,source)=>assistant.open('',false,instrument,range,source),separate,
   async identify(file,signal,range){
     if(!session||!settings.videoEngine||location.hostname!=='127.0.0.1')return 'unknown';
@@ -800,7 +830,7 @@ async function readPost(item){
     let meta,result,backing;
     if(item.study){
       if(!studies.includes(item))throw Error('Unknown study');
-      const response=await fetch('./studies/'+item.id+'.json'+revision);
+      const response=await fetch(new URL('./studies/'+item.id+'.json'+revision,import.meta.url));
       if(!response.ok)throw Error('Study unavailable');
       meta=item;result=checkPerformance(await response.json());
     }else ({meta,result,backing}=await shared.open(item.id));
@@ -882,6 +912,15 @@ click('watchClip',async()=>{
 });
 
 prepareLanguage();
+watchUpdates({build,$,text,busy:()=>movie.processing()||assistant.busy()||working||
+  recovery.saving||recovery.inProgress||!!viewerTask||!$('retry').hidden||
+  !!document.querySelector('dialog[open]')||!!session&&$('generate').disabled,
+  local:()=>recovery.active||!!active||localOriginals.size>0});
+window.addEventListener('beforeunload',event=>{
+  if(recovery.saving||recovery.inProgress||movie.processing()||viewerTask||!$('retry').hidden){
+    event.preventDefault();event.returnValue=true;
+  }
+});
 $('language').onchange=()=>{
   switchLanguage($('language').value);
   for (const [id,value] of messages)text(id,value);

@@ -71,16 +71,16 @@ test('a damaged part is retried independently, subsequent jobs reuse verified pa
     if(calls.length===1)return new Response(new Uint8Array(part.length));
     return new Response(graph.subarray(part.offset,part.offset+part.length));
   });
-  const run=async()=>{
+  const run=async(path=base)=>{
     const steps=[];
-    const data=await loadModel(base,new AbortController().signal,(_,n)=>steps.push(n),cache);
+    const data=await loadModel(path,new AbortController().signal,(_,n)=>steps.push(n),cache);
     assert.equal(Buffer.compare(graph,new Uint8Array(data)),0);
     assert.equal(steps.at(-1),100);
     assert.deepEqual(steps,[...steps].sort((a,b)=>a-b));
   };
   await run();
   assert.equal(calls.length,parts.length+1);
-  await run();
+  await run(base+'versions/aaaaaaaaaaaaaaaaaaaaaaaa/app.js');
   assert.equal(calls.length,parts.length+1);
   const damaged=base+parts[3].path;
   store.set(damaged,new ArrayBuffer(98));

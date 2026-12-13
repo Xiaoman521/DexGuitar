@@ -39,11 +39,17 @@ export async function transport(job,origin){
   };
 }
 
-export function startHandoff({job,file,progress,complete}){
+export function startHandoff({job,file,progress,complete,checkpoint=()=>{},resume}){
   const ext=file.name.split('.').pop().toLowerCase();
   let request,timer,controller,stopped=false,busy=false,connected=false,received=0,sent=0;
   const started=Date.now();
   let expires=started+30*60*1000,lastContact=started;
+  if(resume){
+    ({sent,received,connected,expires}=resume);
+    if(![sent,received,expires].every(Number.isSafeInteger)||received<0||sent<received||sent>file.size)
+      throw Error('Invalid transfer checkpoint');
+  }
+  function save(){checkpoint({sent,received,connected,expires})}
   function stop(action='cancel'){
     if(stopped)return;
     stopped=true;
@@ -51,7 +57,7 @@ export function startHandoff({job,file,progress,complete}){
     controller?.abort();
     document.removeEventListener('visibilitychange',wake);
     window.removeEventListener('beforeunload',warn);
-    if(connected)request(action,undefined,AbortSignal.timeout(5000)).catch(()=>{});
+    if(connected&&request)request(action,undefined,AbortSignal.timeout(5000)).catch(()=>{});
   }
   async function exchange(action,body){
     controller=new AbortController();
@@ -75,7 +81,7 @@ export function startHandoff({job,file,progress,complete}){
         if(!connected){connected=true;expires=lastContact+2*60*60*1000}
         if(data?.format){
           if(sent!==file.size){stop();progress('invalid');return}
-          try{complete(data);stop('ack')}
+          try{await complete(data);stop('ack')}
           catch{stop();progress('invalid')}
           return;
         }
@@ -84,6 +90,7 @@ export function startHandoff({job,file,progress,complete}){
           stop();progress('invalid');return;
         }
         received=data.received;
+        save();
         if(data.stage==='failed'){stop('ack');progress('failed');return}
         if(data.stage!=='waiting'&&data.stage!=='receiving'){
           if(received!==file.size){stop();progress('invalid');return}
@@ -96,6 +103,7 @@ export function startHandoff({job,file,progress,complete}){
         if(stopped)return;
         if(!part.length){stop();progress('unreadable');return}
         sent=received+part.length;
+        save();
         const header=utf8.encode(JSON.stringify([received,file.size,ext])+'\n');
         data=await exchange('chunk',join(header,part));
       }
@@ -114,7 +122,8 @@ export function startHandoff({job,file,progress,complete}){
   function warn(event){event.preventDefault();event.returnValue=true}
   window.addEventListener('beforeunload',warn);
   document.addEventListener('visibilitychange',wake);
-  progress('waiting');
+  save();
+  if(!resume?.connected)progress('waiting');
   poll();
   return stop;
 }
