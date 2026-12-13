@@ -7,9 +7,9 @@ export function videoInput({submit,skill}){
   function status(){
     const zh=chinese();
     $('movieHelp').textContent=desktop?(model?t('The clip goes to your signed-in Codex account for Astra inference. MuJoCo runs on your Mac.'):t('Install Codex and sign in with an Astra account. Restart DexGuitar after installation.')):
-      t('Use the Mac app for automatic video submission. In a browser, attach this same clip when Codex opens.');
+      t('Attach your video in Codex. You can also preview it here before you start.');
     go.textContent=busy?t('Reconstructing…'):desktop?t('Generate with my Astra ↗'):t('Continue in Codex ↗');
-    go.disabled=busy||!current||!video.duration||!!warning||(desktop&&!model);
+    go.disabled=busy||!!warning||(desktop&&(!model||!current))||!!(current&&!video.duration);
     $('movieFile').disabled=busy;
     $('chooseMovie').disabled=busy;
     $('movieClear').disabled=busy;
@@ -51,7 +51,7 @@ export function videoInput({submit,skill}){
     if(type==='drop')choose(e.dataTransfer.files[0]);
   });
   go.onclick=async()=>{
-    if(go.disabled||!current)return;
+    if(go.disabled)return;
     video.pause();
     if(!desktop){skill();return}
     const file=current;

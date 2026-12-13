@@ -1,4 +1,7 @@
 interface:
   display_name: "DexGuitar"
   short_description: "Turn guitar videos into checked 3D lessons"
-  default_prompt: "Use $dexguitar to turn this guitar performance into a playable 3D lesson and flag inferred details."
+  default_prompt: "请用 $dexguitar 给我这段视频的教程"
+
+policy:
+  allow_implicit_invocation: true

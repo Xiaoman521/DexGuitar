@@ -1,0 +1,154 @@
+<div align="center">
+
+<h1>DexGuitar</h1>
+
+<p><strong>We’ve been teaching robotic hands to play music. What if they could teach us? 🤔</strong></p>
+
+<p><img src="docs/dexguitar.png" alt="The DexGuitar robot playing a blue electric guitar on a practice amp" width="270"></p>
+
+[![Release](https://img.shields.io/github/v/release/Xiaoman521/DexGuitar?label=release&labelColor=202a26&color=bff578)](https://github.com/Xiaoman521/DexGuitar/releases/latest)
+[![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
+
+**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [Docs](#development) · [简体中文](README.md)**
+
+</div>
+
+## Set up with Astra
+
+Turn a guitar clip into a **3D lesson** you can rotate and slow down. To install, copy this line into a local **Astra** chat in Codex.
+
+```text
+Install the latest release of https://github.com/Xiaoman521/DexGuitar and test the demo.
+```
+
+Start a fresh local chat after setup. For each lesson, attach your guitar video and send this line.
+
+```text
+Please use DexGuitar to make a lesson from this video.
+```
+
+Open the **HTML** to practice offline without a Studio account. Video analysis uses your current chat’s quota. The hand simulation runs on your CPU.
+
+## Design philosophy
+
+You’re scrolling through Instagram when a guitar riff stops you. You replay it a dozen times, but the neck hides the player’s fingers just as they shift position. What if you could turn the camera around, see the fretboard from the player’s side and slow that moment down? 🎶
+
+I’ve been following research on dexterous hands playing piano, especially the step from simulation to real keys (Sim-to-Real). With tactile feedback, perhaps a robotic hand will one day reproduce every subtle change in a pianist’s touch.
+
+Even then, what I treasure most about music is the moment one person makes another feel something. That drew me to **teaching**. A robotic hand could show us the movement we missed. What we do with that phrase is up to us. ❤️‍🔥
+
+**Could a guitar video become a 3D lesson you can watch from any angle?**
+
+I’d love to give beginning and intermediate players some of those hours back to play. When you’re learning by ear, placing a note on the fretboard can take longer than identifying it. In standard tuning, **the open high E string and the fifth fret of the B string both give you E4**. Even a perfect audio-to-MIDI transcription leaves that choice open. Each position sets up a different move on the next beat. This is called *string–fret ambiguity*.
+
+| Cue | What we’re trying to learn |
+| --- | --- |
+| 🎧 Audio | When does the note start? How does the pitch move? Is there a fresh attack or a continuous slide? |
+| 📷 Vision | Where are the neck and frets? Which fingertip stays on the string through the shift? |
+| 🔗 Audio-visual alignment | Which string, fret, finger and contact time best explain both the sound and the visible motion? |
+
+DexGuitar puts these observations into a sequence of timed events. MuJoCo simulates both hands so the 3D replay and the TAB follow the same beat. Where the camera misses a detail, the lesson marks it as an estimate. Check it against the clip or try a fingering that suits your hand.
+
+## Try six seconds of Driftwood
+
+<a href="https://github.com/Xiaoman521/DexGuitar/releases/latest/download/Driftwood.html"><img src="docs/preview.png" alt="The Driftwood lesson showing both hands playing a chord above the timeline, six-line TAB and effects rack" width="100%"></a>
+
+**[Download the interactive lesson ↓](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/Driftwood.html)**　·　85 BPM　·　Standard tuning　·　WebGL 2
+
+Click the **7** on the high E string in the TAB and choose **0.5×**. Hold fret 7 with your index finger, hammer onto fret 9 with your ring finger, then pull off to 7. At **2.92 s**, follow the slide from fret 9 to 14.
+
+| What do you want to check? | Try this in Studio |
+| --- | --- |
+| Which finger lands first after a shift? | Choose **Fret**, orbit the neck and step through the notes. |
+| Did the player pick the second note? | Choose **Pick**, loop the phrase and compare the original with the synthesized guitar. |
+| What if a finger is hidden? | Jump to a timestamp in **Practice tips**. Expand **Performance details** to check estimated movements. |
+
+## Choose where to practice
+
+| Start here | What to do |
+| --- | --- |
+| **Astra chat** | Attach the clip and send the short request above. Keep the HTML for offline practice and the `.dglesson` for importing later. |
+| **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose **Continue in Codex** and attach your video in chat. Keep Studio open, check the returned lesson and choose **Save to private library**. |
+| **[Mac beta ↓](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-macOS-arm64.dmg)** | Drop a clip into the app and choose **Generate with my Astra**. Each confirmation starts one model task under your Codex account. |
+
+Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, four simultaneous notes, 180 events and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
+
+<details>
+<summary><strong>Setup, updates and manual import</strong></summary>
+
+- Get [DexGuitar-Setup.zip](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-Setup.zip) from the [latest release](https://github.com/Xiaoman521/DexGuitar/releases/latest). Extract the whole archive, then follow the [installer guide](desktop/README.md) to check the engine and render the example. Reuse a working installation of the same version.
+- Setup needs Python 3.9+ and pip on macOS or Linux. It installs Python 3.12 and MuJoCo in your user directory. Windows support is experimental.
+- The Mac beta bundles its runtime. Use Apple Silicon and macOS 14 or newer, email sign-in for Studio and a local Codex login with Astra access. Use clips up to 250 MiB, preferably H.264 MP4. The app has an ad hoc signature and no Apple notarization. Gatekeeper may block it.
+- Choose **Open lesson** to import the `.dglesson` if several tabs are waiting, another browser opens or your browser blocks local connections.
+
+</details>
+
+<details>
+<summary><strong>Saving, sharing and privacy</strong></summary>
+
+- The private library syncs your lesson, score and practice data. Original footage stays out of the library. Selecting **Include video** embeds a recoverable copy in the exported HTML.
+- Open **Share** under **My lessons** to review the title, alias and bilingual keywords. Use **Generate keywords** or import a `.dgtags` file. Only musical details are sent when requesting keywords.
+- Publishing requires confirmation. You may add a clip you have permission to share, up to 30 seconds and 900 KiB. Signed-in members can search and copy lessons. **Unpublish** keeps your private lesson and leaves any copies others have made. Research permission is a separate opt-in.
+
+</details>
+
+## Development
+
+[Setup](desktop/README.md) · [Score format](skills/dexguitar/references/input.md) · [Core engine](core/README.md) · [Hosting](docs/hosting.md) · [Privacy](PRIVACY.md)
+
+<details>
+<summary><strong>Build a local lesson from source</strong></summary>
+
+Use Python 3.12, Node.js 22+ and npm. Run these commands in the repository root with fresh output names.
+
+```sh
+npm ci
+npm run build
+core/ops/setup.sh
+client=skills/dexguitar/scripts/studio.py
+python3 "$client" --doctor
+python3 "$client" skills/dexguitar/assets/demo.json --out out/example.dglesson --language en
+python3 "$client" --deliver out/example.dglesson --html out/example.html --language en
+```
+
+Open `out/example.html` to practice. See `out/example.review.md` for up to three practice tips. Add `--diagnostics` for the full technical review.
+
+Run `./Studio.command` for local Studio. To build the Mac app, install Xcode command line tools and uv, then run `desktop/macos/build.sh`.
+
+</details>
+
+<details>
+<summary><strong>How the player works</strong></summary>
+
+| Stage | Implementation |
+|---|---|
+| Analyze video | [Astra adapter](tools/astra.py) aligns sampled frames, attacks and frequency peaks. The prompt asks for a closer look at up to four disputed passages in the same task. |
+| Resolve string, fret and finger | [Planner](core/planner.py) searches a bounded set of candidate grips across the phrase. Explicit observations constrain the search. |
+| Fit and simulate | [Pose fitter](core/engine/fit.py) uses bounded least squares. [MuJoCo simulation](core/engine/bake.py) evaluates hand–string and pick–string contacts. |
+| Check and repair | [Inspection](core/inspection.py) marks unobserved details and weak audio support. A new grip must keep the notes and timing, improve fretting and preserve pick releases. Video rechecks depend on the media tools available in the session. |
+| Generate sound | [Synthesis](core/engine/strings.js) renders a damped string model at 32 kHz with four guitar tones. It falls back to scheduled events when contact is missing. |
+| Teach and replay | [Studio](studio/) and the [portable player](skills/dexguitar/assets/stage/) render the fingering, synchronized TAB, speed controls and reference video. |
+
+</details>
+
+<details>
+<summary><strong>Tests and packaging</strong></summary>
+
+```sh
+npm ci
+npm run build
+npm test
+core/ops/setup.sh
+core/.venv/bin/python -m unittest discover -s tests
+(cd core && .venv/bin/python -m unittest discover -s tests)
+core/.venv/bin/python tools/package_skill.py
+```
+
+The front-page animation uses the checked-in `studio/poses.json`. To change its phrases, edit `BARS` in `tools/bake_showcase.py`, run `core/.venv/bin/python tools/bake_showcase.py`, update the technique buttons and tests, then rebuild. The browser build reads the original left-hand OBJ assets and packages the display meshes with the precomputed joint poses.
+
+See [deployment and account setup](docs/hosting.md), [the core service](core/README.md) and [the score specification](skills/dexguitar/references/input.md). Test account isolation with `node tests/firestore.mjs` while the local Firebase emulators are running.
+
+</details>
+
+DexGuitar is licensed under [AGPL-3.0-only](LICENSE). Models and dependencies retain their [third-party licenses](THIRD_PARTY.md). You keep the rights to your performances and scores.

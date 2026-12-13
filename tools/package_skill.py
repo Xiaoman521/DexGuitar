@@ -1,5 +1,6 @@
 """Create a portable Skill and a desktop installer with an explicit asset manifest."""
 from pathlib import Path
+import json
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -16,6 +17,8 @@ for setup in (False,True):
     name='DexGuitar-Setup' if setup else 'dexguitar'
     prefix='DexGuitar-Setup/' if setup else ''
     with zipfile.ZipFile(out/(name+'.zip'),'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as bundle:
+        version=json.loads((ROOT/'package.json').read_text())['version']
+        bundle.writestr(prefix+'dexguitar/VERSION',version+'\n')
         def add(f,path):
             if not f.is_file() or f.resolve()!=f:raise SystemExit(f'Bad package member: {path}')
             bundle.write(f,prefix+path)

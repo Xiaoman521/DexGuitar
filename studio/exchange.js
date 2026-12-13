@@ -156,13 +156,32 @@ export function musicSummary(lesson){
   return JSON.stringify(facts);
 }
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
-export function newJob(){return hex(crypto.getRandomValues(new Uint8Array(16)))}
-export function instruction(job,summary='',zh=false){
-  ensure(/^[a-f0-9]{32}$/.test(job));
-  const request=summary
-    ? (zh?'仅根据以下音乐特征生成 2–4 组中英文成对的检索关键词，不猜歌名或身份。使用 --keywords-only。':'Generate 2–4 pairs of Chinese and English search keywords only from these musical facts. Do not guess titles or identities. Use --keywords-only. ')+summary
-    : (zh?'分析我附上的吉他演奏视频前 30 秒以内的一个乐句，按音频和画面转谱。回看可疑片段，区分看不清的指法、模型推测与仿真未命中，先检修再回传，附分时核对报告。自动生成 2–4 组中英文成对的检索关键词。用本机 MuJoCo 生成 .dglesson 并回传给等待中的练习室。没有附件请先提醒我添加。':'Transcribe one phrase up to 30 seconds from the attached guitar video, using audio and visible fingerings. Recheck disputed windows, run the local inspection, and return a timestamped report distinguishing inferred details and missing contacts. Automatically generate 2–4 pairs of Chinese and English search keywords. Run MuJoCo on this computer and return the .dglesson to the waiting tab. Ask for the attachment if missing.');
-  return '$dexguitar · Studio\n'+request+'\nStudio task ID '+job+'\nUse the installed Skill scripts/studio.py with --pair '+job+'. No publication or research consent.';
+export function newJob(bytes=16){return hex(crypto.getRandomValues(new Uint8Array(bytes)))}
+export function instruction(summary='',zh=false){
+  if(!summary)return zh?'请用DexGuitar，给我这段视频的教程':'Please use DexGuitar to make a lesson from this video.';
+  const facts=JSON.parse(summary);
+  const techniques=[...facts.techniques];
+  if(facts.vibrato)techniques.push('vibrato');
+  if(facts.slide)techniques.push('slide');
+  if(facts.chord)techniques.push('chords');
+  const detail=[facts.bpm+' BPM',facts.tone,facts.duration+' s',
+    (zh?'品位 ':'frets ')+facts.frets.join('–'),...[...new Set(techniques)]].join(zh?'，':', ');
+  return zh?'请用DexGuitar，为这段吉他练习生成中英文关键词（'+detail+'）':
+    'Please use DexGuitar to suggest bilingual keywords for this guitar exercise ('+detail+').';
+}
+export function installRequest(zh=false){
+  return zh?'请安装或更新 https://github.com/Xiaoman521/DexGuitar 的最新正式版，配好依赖并测试示例。':
+    'Install the latest release of https://github.com/Xiaoman521/DexGuitar and test the demo.';
+}
+
+// Advertise a random return address only. The local renderer sends the
+// signing key to the matching tab through the browser, outside the prompt.
+export async function announce(nonce,tags,signal){
+  ensure(/^[a-f0-9]{64}$/.test(nonce));
+  await fetch('http://127.0.0.1:8769/v1/wait/'+(tags?'tags':'lesson'),{
+    method:'POST',body:nonce,headers:{'Content-Type':'application/octet-stream'},
+    cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal
+  });
 }
 export async function receive(job,signal){
   ensure(/^[a-f0-9]{32}$/.test(job));

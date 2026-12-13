@@ -1,24 +1,35 @@
 # DexGuitar Skill
 
-完整教程从用户上传的吉他视频开始。安装后让本地 Astra 使用 `$dexguitar`，详见[完整操作](../README.zh-CN.md)。当前模型负责结合原片与音频观察，用户无需编写乐谱。模型需把不确定片段、手部可见性、推断和无法还原的细节写进[内部数据](../skills/dexguitar/references/input.md)。
+按 [README 开头](../README.md)的第一句话完成本机安装。新建本地 Astra 对话，附上演奏视频，发送下面这句话。
 
-## 先检修再交付
+```text
+请用DexGuitar，给我这段视频的教程
+```
 
-在 Skill 目录下运行以下命令。仓库开发版需先在根目录运行 `npm ci`、`npm run build` 和 `core/ops/setup.sh`。
+本次对话负责识别画面与声音。本机引擎负责指法仿真和导出。直接打开返回的 HTML 即可练习，无需启动服务或登录练习室。请对照原片检查报告里标出的音符和指法。
+
+## 连接在线练习室
+
+也可以在网页选择「在 Codex 中继续」。发送同一句话并附上视频，保留练习室标签页。收到结果后核对标题与时长，点「存入私人曲库」。如果浏览器拦截本机连接、默认浏览器不同或多个页面同时等待，可手动导入 `.dglesson`。仅补关键词时，在分享弹窗选「生成关键词」并确认建议，或导入 `.dgtags`。这两种操作都不会自动公开作品或授权研究。
+
+## 本机生成与检查
+
+开发者可在已安装的 `dexguitar` 目录中执行以下命令。乐谱 JSON 遵循[输入格式](../skills/dexguitar/references/input.md)。仅补词时，输入文件只包含 `keywords`，例如 `{"keywords":["滑音","Slide","揉弦","Vibrato"]}`。每项不超过 24 个字符，最多 10 项。
 
 ```sh
 python3 scripts/studio.py --doctor
-python3 scripts/studio.py phrase.json --out check.dglesson
-python3 scripts/studio.py --deliver check.dglesson --html lesson.html
+python3 scripts/studio.py score.json --out lesson.dglesson
+python3 scripts/studio.py --deliver lesson.dglesson --html lesson.html
+python3 scripts/studio.py tags.json --keywords-only --out lesson.dgtags
 ```
 
-`check.review.md` 给学习者最多三个带时间点的练习提示。用 `--diagnostics` 在终端查看详细检查记录。优先回看漏按、漏拨、音高冲突或不可见的短片段。只有新证据支持时才修改，最多额外重算一次，保留效果更好的版本。网页任务仅在最后一步附上本次有效的 `--pair` 码。生成报告和本机复算不会自动启动另一个模型任务。
+`lesson.review.md` 给学习者最多三个带时间点的练习提示。用 `--diagnostics` 在终端查看详细检查记录。优先回看漏按、漏拨、音高冲突或不可见的短片段。只有新证据支持时才修改，最多额外重算一次，保留效果更好的版本。生成报告和本机复算不会自动启动另一个模型任务。
 
-## 兼容旧版服务
+以上命令只输出本地文件。需要回传时，在最后的导出命令或关键词命令中加 `--offer`。旧版任务仍可用原来的配对方式。
 
-以下命令仅供维护早期的单手播放器集成。完整双手课使用上面的 `studio.py`。
+## 旧版 HTTP 客户端
 
-## 接入服务
+以下选项供单独使用 HTTP 服务的开发者参考。常规视频教程不需要此服务。
 
 默认地址是 `http://127.0.0.1:8765`。在仓库根目录运行 `core/ops/setup.sh` 和 `core/ops/serve.sh` 可启动本地引擎。只需要生成乐谱时，直接让宿主输出 JSON 并导入[在线练习室](https://dexguitar-b75da6e13d.web.app/) 即可。
 
@@ -45,5 +56,5 @@ python3 "$client" build skills/dexguitar/assets/demo.json --out out/lesson.html
 - 服务仅接收标题、速度、音色、音符和可选的指法提示。宿主处理你主动上传的媒体时适用该宿主的数据规则。
 - 每个请求最多 30 秒、180 个音符、64 KiB，标准调弦，每次最多四个音。暂不支持任意 MP4 直接提交给 HTTP 服务。
 - 服务返回教学事件和 WAV。客户端根据指号绘制机械手示意，动作属于教学近似。接触统计只对输入乐谱负责。
-- 运行 `core/.venv/bin/python -m unittest discover -s tests` 测试客户端，运行 `python3 tools/package_skill.py` 生成 `out/dexguitar.zip` 和 `out/DexGuitar-Setup.zip`。两个包都带有仿真源码、模型及许可证，后者另含安装程序。
+- 运行 `python3 -m unittest discover -s tests` 测试客户端，运行 `python3 tools/package_skill.py` 生成 `out/dexguitar.zip` 和 `out/DexGuitar-Setup.zip`。两个包都带有仿真源码、模型及许可证，后者另含安装程序。
 - Three.js r171 的 MIT 授权声明位于 `assets/three.js` 文件头，随网页一同保留。

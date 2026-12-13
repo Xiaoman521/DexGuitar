@@ -7,6 +7,7 @@ import threading
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'skills/dexguitar/scripts'))
 import connector
@@ -25,18 +26,50 @@ class StudioReturn(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     studio.make_packet(path,True)
 
+    def test_offer_skips_missing_or_ambiguous_tabs(self):
+        origin='https://dexguitar-b75da6e13d.web.app'
+        for waiters in [set(),{(origin,'ab'*32),(origin,'cd'*32)}]:
+            with connector.channel('ab'*16,b'lesson',port=0) as server:
+                def discover(listener,seconds):
+                    self.assertEqual(listener.wait_path,'/v1/wait/lesson')
+                    listener.waiters.update(waiters)
+                with patch.object(connector,'channel',return_value=server), \
+                     patch.object(connector,'serve_until',side_effect=discover), \
+                     patch.object(connector.webbrowser,'open_new_tab') as launch:
+                    self.assertFalse(connector.offer(b'lesson'))
+                    launch.assert_not_called()
+
+    def test_offer_picks_one_origin_for_the_right_kind_of_result(self):
+        origin='https://dexguitar-b75da6e13d.web.app'
+        nonce='cd'*32
+        with connector.channel('ab'*16,b'tags',port=0) as server:
+            def serve(listener,seconds):
+                if listener.wait_path:
+                    self.assertEqual(listener.wait_path,'/v1/wait/tags')
+                    listener.waiters.update([(origin,nonce)]*2)
+                    return False
+                self.assertEqual(listener.receiver,origin)
+                return True
+            with patch.object(connector,'channel',return_value=server), \
+                 patch.object(connector,'serve_until',side_effect=serve), \
+                 patch.object(connector.webbrowser,'open_new_tab',return_value=True) as launch:
+                self.assertTrue(connector.offer(b'tags',True))
+                url=launch.call_args.args[0]
+                self.assertEqual(url.split('#')[0],origin+'/return.html')
+                self.assertRegex(url.split('#')[1],'^'+nonce+r'\.[a-f0-9]{32}$')
+
     def test_single_result(self):
         pair='ab'*16
         key=bytes.fromhex(pair)
         challenge=hashlib.sha256(key).hexdigest()
         with connector.channel(pair,b'lesson',port=0) as server:
             server.timeout=2
-            def request(origin,body):
+            def request(origin,body,path='/v1/receive'):
                 task=threading.Thread(target=server.handle_request)
                 task.start()
                 client=HTTPConnection(*server.server_address,timeout=3)
                 try:
-                    client.request('POST','/v1/receive',body,{'Origin':origin,'Content-Type':'application/octet-stream'})
+                    client.request('POST',path,body,{'Origin':origin,'Content-Type':'application/octet-stream'})
                     r=client.getresponse()
                     return r.status,r.read(),r.getheader('X-DexGuitar-Mac')
                 finally:
@@ -45,6 +78,15 @@ class StudioReturn(unittest.TestCase):
             good='https://dexguitar-b75da6e13d.web.app'
             self.assertEqual(request('https://example.com',challenge),(403,b'',None))
             self.assertEqual(request(good,'0'*64),(403,b'',None))
+            server.wait_path='/v1/wait/lesson'
+            self.assertEqual(request(good,'c'*64,'/v1/wait/tags'),(403,b'',None))
+            self.assertEqual(request(good,'?'*64,server.wait_path),(403,b'',None))
+            self.assertEqual(request('https://example.com','c'*64,server.wait_path),(403,b'',None))
+            self.assertEqual(request(good,'c'*64,server.wait_path),(204,b'',None))
+            self.assertEqual(server.waiters,{(good,'c'*64)})
+            server.receiver=good
+            server.wait_path=None
+            self.assertEqual(request('http://127.0.0.1:8767',challenge),(403,b'',None))
             self.assertFalse(server.delivered)
             self.assertEqual(request(good,challenge),(200,b'lesson',hmac.digest(key,b'lesson','sha256').hex()))
             self.assertTrue(server.delivered)

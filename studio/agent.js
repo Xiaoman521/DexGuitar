@@ -1,63 +1,110 @@
-import {newJob,instruction,receive,decodePacket} from './exchange.js';
+import {newJob,instruction,installRequest,announce,receive,decodePacket} from './exchange.js';
 import {chinese,t} from './i18n.js';
 
 export function agentDialog({acceptLesson,acceptTags}){
   const $=id=>document.getElementById(id);
   const dialog=$('agent');
   let pending=null;
-  const info=(message,warn=false)=>{
+  function info(message,warn=false){
     $('agentState').classList.toggle('warning',warn);
     $('agentState').textContent=t(message);
-  };
+  }
+  function stopListening(p){
+    clearTimeout(p.timer);
+    p.channel?.close();
+    p.channel=null;
+    p.controller?.abort();
+  }
   function reset(){
-    if(pending){
-      clearTimeout(pending.timer);
-      pending.controller?.abort();
-    }
+    if(pending)stopListening(pending);
     pending=null;
     $('taskPreview').textContent='';
+    $('acceptResult').hidden=true;
+    $('agentActions').hidden=false;
+    $('toggleSetup').hidden=false;
     $('launch').removeAttribute('href');
     $('taskFile').value='';
   }
   function cancel(){reset();dialog.close()}
   dialog.addEventListener('close',()=>{if(!dialog.open)reset()});
-  function submit(p,packet){
+  function submit(p,result){
     if(p!==pending)return;
-    const result=decodePacket(packet,p.tags);
     cancel();
     if(p.tags)acceptTags(result);else acceptLesson(result);
   }
+  // A plain sentence cannot bind a specific chat to a tab. Show the local
+  // result before saving it to the signed-in account or replacing any tags.
+  function preview(p,result){
+    p.result=result;
+    $('agentTitle').textContent=t(p.tags?'Keywords ready':'Lesson ready');
+    $('agentExplain').textContent=t(p.tags?'Check these suggestions before using them.':'Check the lesson before saving it to your private library.');
+    $('taskPreview').textContent=p.tags?result.join(' · '):result.lesson.title+' · '+result.lesson.duration.toFixed(1)+' s';
+    $('agentActions').hidden=true;
+    $('toggleSetup').hidden=true;
+    $('acceptResult').textContent=t(p.tags?'Use keywords':'Save to private library');
+    $('acceptResult').hidden=false;
+    $('agentReturn').textContent='';
+    info('');
+  }
+  $('acceptResult').onclick=()=>{if(pending?.result)submit(pending,pending.result)};
+
   async function poll(p){
-    if(pending!==p)return;
-    if(Date.now()>p.expires){info('The waiting period ended. Import the result file or start again.',true);p.started=false;return}
-    p.controller=new AbortController();
-    const timer=setTimeout(()=>p.controller.abort(),3400);
-    let packet;
-    try{packet=await receive(p.job,p.controller.signal)}catch{/* Engine runs only after transcription. */}
-    finally{clearTimeout(timer)}
-    if(pending!==p)return;
-    if(packet){
-      try{submit(p,packet)}catch{info('Invalid lesson or keywords.',true)}
+    if(pending!==p||!p.channel)return;
+    if(Date.now()>p.expires){
+      stopListening(p);
+      info('The waiting period ended. Import the result file or start again.',true);
       return;
     }
-    p.timer=setTimeout(()=>poll(p),4200);
+    const controller=p.controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),3000);
+    try{
+      await announce(p.nonce,p.tags,controller.signal);
+    }catch{
+      // The loopback listener exists only during final delivery.
+    }finally{clearTimeout(timer)}
+    if(pending===p&&p.channel)p.timer=setTimeout(()=>poll(p),2000);
   }
-  function listen(p,copied){
-    if(pending!==p)return;
-    info(copied?'Copied. Send it in Codex. Waiting for your computer…':'Waiting for your computer… If Codex did not open, copy the request.');
-    if(p.started)return;
-    p.started=true;p.expires=Date.now()+30*60*1000;
-    p.timer=setTimeout(()=>poll(p),5000);
+  async function collect(p,key){
+    if(pending!==p||!p.channel||typeof key!=='string'||!/^[a-f0-9]{32}$/.test(key))return;
+    stopListening(p);
+    const controller=p.controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),8000);
+    try{
+      const packet=await receive(key,controller.signal);
+      if(!packet)throw Error();
+      if(pending===p)preview(p,decodePacket(packet,p.tags));
+    }catch{
+      if(pending===p)info('Open the HTML to practice or import the result here.',true);
+    }finally{clearTimeout(timer)}
   }
-  $('launch').onclick=()=>{if(pending)listen(pending,false)};
+  function listen(p){
+    if(pending!==p||p.setup||p.channel)return;
+    if(!window.BroadcastChannel){
+      info('Open the HTML to practice or import the result here.');
+      return;
+    }
+    p.nonce=newJob(32);
+    p.channel=new BroadcastChannel('dexguitar-'+p.nonce);
+    p.channel.onmessage=event=>collect(p,event.data);
+    p.expires=Date.now()+30*60*1000;
+    p.timer=setTimeout(()=>poll(p),2000);
+  }
+
+  $('launch').onclick=()=>{if(pending)listen(pending)};
   $('copyTask').onclick=async()=>{
     const p=pending;
-    try{await navigator.clipboard.writeText(p.prompt);listen(p,true)}
-    catch{
-      if(p!==pending)return;
-      dialog.querySelector('details').open=true;
-      listen(p,false);info('Select and copy the request above. Waiting for the result…');
+    if(!p)return;
+    try{
+      await navigator.clipboard.writeText(p.prompt);
+      if(pending!==p)return;
+      info('Copied. Paste this sentence into your chat.');
+    }catch{
+      if(pending!==p)return;
+      const selection=window.getSelection();
+      selection.selectAllChildren($('taskPreview'));
+      info('Copy the selected sentence into your chat.');
     }
+    listen(p);
   };
   $('taskImport').onclick=()=>$('taskFile').click();
   $('taskFile').onchange=async e=>{
@@ -65,21 +112,36 @@ export function agentDialog({acceptLesson,acceptTags}){
     if(!p||!file)return;
     try{
       if(file.size>400000)throw Error();
-      submit(p,JSON.parse(await file.text()));
+      submit(p,decodePacket(JSON.parse(await file.text()),p.tags));
     }catch{if(pending===p)info('Invalid lesson or keywords.',true)}
   };
-  function open(summary=''){
+  $('toggleSetup').onclick=()=>open(pending.summary,!pending.setup);
+
+  function open(summary='',setup=false){
     reset();
-    const job=newJob(),tags=!!summary,prompt=instruction(job,summary,chinese());
-    pending={job,tags,prompt,started:false};
-    $('agentTitle').textContent=t(tags?'Use Astra for keywords ↗':'Use my Astra');
-    $('agentExplain').textContent=t(tags?'Only tempo, tone, duration, fret range and techniques are included. No video or title.':'Attach your guitar clip in Codex. Astra transcribes up to 30 seconds and suggests bilingual search keywords.');
-    $('agentReturn').textContent=t(tags?'Review the suggested keywords before publishing.':'The local CPU runs MuJoCo. The returned lesson and keywords will save to your private library automatically.');
+    const tags=!!summary;
+    const prompt=setup?installRequest(chinese()):instruction(summary,chinese());
+    pending={summary,tags,setup,prompt};
+    if(setup){
+      $('agentTitle').textContent=t('Set up DexGuitar');
+      $('agentExplain').textContent=t('Send this once to Astra on this computer.');
+      $('agentReturn').textContent=t('After setup, start a fresh local chat and attach your video.');
+    }else if(tags){
+      $('agentTitle').textContent=t('Generate keywords');
+      $('agentExplain').textContent=t('Only tempo, tone, duration, fret range and techniques are included. No video or title.');
+      $('agentReturn').textContent=t('Review the suggested keywords before publishing.');
+    }else{
+      $('agentTitle').textContent=t('Make a video lesson');
+      $('agentExplain').textContent=t('Attach your guitar video in Astra and send this sentence.');
+      $('agentReturn').textContent=t('Open the HTML to practice offline. Keep this tab open to save the lesson privately. Uses your Codex quota.');
+    }
     $('taskPreview').textContent=prompt;
     $('launch').href='codex://threads/new?prompt='+encodeURIComponent(prompt);
+    $('toggleSetup').textContent=t(setup?'Already set up? Continue':'First time? Set up DexGuitar');
+    $('taskImport').hidden=setup;
     $('taskFile').accept=tags?'.dgtags,application/json':'.dglesson,application/json';
-    dialog.querySelector('details').open=false;
-    info('');dialog.showModal();
+    info('');
+    if(!dialog.open)dialog.showModal();
   }
   return {open,cancel};
 }

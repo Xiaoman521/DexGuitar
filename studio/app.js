@@ -405,7 +405,7 @@ const movie=videoInput({
     if(validSession(id))await receiveLesson(result,file);
   }
 });
-click('skillHelp',()=>assistant.open());
+click('skillHelp',()=>assistant.open('',true));
 click('generateTags',()=>{if(privateSaved&&active)assistant.open(musicSummary(active.lesson))});
 
 // Personal consent and community visibility are distinct, reversible decisions.

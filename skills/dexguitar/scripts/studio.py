@@ -83,7 +83,9 @@ def write_new(path,data):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('score',type=Path,nargs='?')
-    ap.add_argument('--pair',help='Single-use task code supplied by the signed-in Studio tab.')
+    delivery=ap.add_mutually_exclusive_group()
+    delivery.add_argument('--offer',action='store_true',help='Offer the final result to one waiting local Studio tab.')
+    delivery.add_argument('--pair',help='Single-use task code supplied by the signed-in Studio tab.')
     ap.add_argument('--out',type=Path,help='New .dglesson file, or .dgtags for a tags-only task')
     ap.add_argument('--keywords-only',action='store_true')
     ap.add_argument('--deliver',type=Path,help='Return an already inspected .dglesson without rerendering')
@@ -110,7 +112,7 @@ def main():
     if args.html and (args.keywords_only or args.html.suffix.lower()!='.html' or args.html.exists()):
         ap.error('Choose a new lesson HTML file.')
     if args.deliver:
-        if args.keywords_only or args.score or args.out:ap.error('Use --deliver by itself with --pair or --html.')
+        if args.keywords_only or args.score or args.out:ap.error('Use --deliver with --html, --offer or --pair.')
         if args.deliver.suffix.lower()!='.dglesson' or args.deliver.stat().st_size>400000:
             raise ValueError('Choose an inspected .dglesson.')
         payload=args.deliver.read_bytes()
@@ -138,12 +140,17 @@ def main():
             from inspection import diagnostic_markdown
             print(diagnostic_markdown(result),flush=True)
         if args.html:write_new(args.html,html_page(result,args.embed_reference,args.language))
-    if args.pair:
-        print('Return to the original DexGuitar tab within 3 minutes.',flush=True)
-        try:sent=connector.deliver(args.pair,payload)
-        except OSError:sent=False
+    if args.pair or args.offer:
+        try:
+            if args.pair:
+                print('Return to the original DexGuitar tab within 3 minutes.',flush=True)
+                sent=connector.deliver(args.pair,payload)
+            else:
+                sent=connector.offer(payload,args.keywords_only)
+        except OSError:
+            sent=False
         print('Delivered locally. Check Studio for cloud save status.' if sent else
-              'No delivery. Import the local result in Studio.')
+              'Saved locally. Studio can import this file.')
     return 0
 
 

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>DexGuitar</title>
+<style>
+  body{background:#0f1312;color:#f1f5f0;display:grid;place-content:center;min-height:100vh;margin:0;font:16px/1.6 system-ui}
+  main{padding:24px;max-width:30em}strong{color:#bef570}
+</style>
+<main><strong>DexGuitar</strong><p id="status">Return to your original Studio tab. You can also import the local file there.</p></main>
+<script>
+  // Only the waiting tab knows the channel name. Clear the one-use fragment
+  // before handing the signing key to that tab. This page never reads a lesson.
+  const match=/^#([a-f0-9]{64})\.([a-f0-9]{32})$/.exec(location.hash);
+  history.replaceState(null,'',location.pathname);
+  if((localStorage.getItem('dexguitar-language')||navigator.language).startsWith('zh')){
+    document.documentElement.lang='zh-CN';
+    document.getElementById('status').textContent='请回到原来的练习室标签页查看结果，也可以在那里导入本地文件。';
+  }
+  if(match&&window.BroadcastChannel){
+    const channel=new BroadcastChannel('dexguitar-'+match[1]);
+    channel.postMessage(match[2]);
+    channel.close();
+    window.close();
+  }
+</script>
+</html>

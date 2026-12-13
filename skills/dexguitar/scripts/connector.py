@@ -3,7 +3,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import hashlib
 import hmac
 import re
+import secrets
 import time
+import webbrowser
 
 ORIGINS = {'https://dexguitar-b75da6e13d.web.app', 'https://dexguitar-b75da6e13d.firebaseapp.com',
            *(f'http://127.0.0.1:{p}' for p in (8766,8767,8768))}
@@ -26,7 +28,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def authorized(self):
         return (self.headers.get('Host') == f'127.0.0.1:{self.server.server_port}'
-                and self.path == '/v1/receive' and self.headers.get('Origin') in ORIGINS)
+                and (self.path == '/v1/receive' or self.path == self.server.wait_path)
+                and self.headers.get('Origin') in ORIGINS)
 
     def reply(self,status,data=b''):
         self.send_response(status)
@@ -51,8 +54,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.authorized() or self.headers.get('Content-Length')!='64'
-            or self.headers.get_content_type()!='application/octet-stream'
-            or not hmac.compare_digest(self.rfile.read(64),self.server.challenge)):
+            or self.headers.get_content_type()!='application/octet-stream'):
+            return self.reply(403)
+        body=self.rfile.read(64)
+        origin=self.headers['Origin']
+        if self.path==self.server.wait_path:
+            if not re.fullmatch(b'[a-f0-9]{64}',body):
+                return self.reply(403)
+            self.server.waiters.add((origin,body.decode('ascii')))
+            return self.reply(204)
+        if (self.server.receiver and self.server.receiver!=origin
+            or not hmac.compare_digest(body,self.server.challenge)):
             return self.reply(403)
         self.reply(200,self.server.payload)
         self.server.delivered=True
@@ -65,13 +77,41 @@ def channel(pair,payload,port=PORT):
     server.signature=hmac.digest(key,payload,'sha256').hex()
     server.payload=payload
     server.delivered=False
+    server.wait_path=None
+    server.waiters=set()
+    server.receiver=None
     return server
+
+
+def serve_until(server,seconds):
+    until=time.monotonic()+seconds
+    while not server.delivered and time.monotonic()<until:
+        server.timeout=min(.5,max(0,until-time.monotonic()))
+        server.handle_request()
+    return server.delivered
 
 
 def deliver(pair,payload,seconds=180):
     with channel(pair,payload) as server:
-        until=time.monotonic()+seconds
-        server.timeout=.5
-        while not server.delivered and time.monotonic()<until:
-            server.handle_request()
-        return server.delivered
+        return serve_until(server,seconds)
+
+
+def offer(payload,keywords_only=False):
+    """A waiting tab advertises a nonce, never the key for the signed result."""
+    pair=secrets.token_hex(16)
+    with channel(pair,payload) as server:
+        server.wait_path='/v1/wait/tags' if keywords_only else '/v1/wait/lesson'
+        serve_until(server,5)
+        if len(server.waiters)!=1:
+            return False
+        origin,nonce=server.waiters.pop()
+        server.wait_path=None
+        server.receiver=origin
+        # Only the original browser profile can forward the key to the waiting
+        # same-origin tab. Neither the chat nor the hosting request gets it.
+        try:
+            if not webbrowser.open_new_tab(f'{origin}/return.html#{nonce}.{pair}'):
+                return False
+        except (webbrowser.Error,OSError):
+            return False
+        return serve_until(server,30)

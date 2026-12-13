@@ -12,7 +12,7 @@ await mkdir('dist/'+runtime,{recursive:true});
 await mkdir('dist/player',{recursive:true});
 await packHand();
 await stageTemplate();
-for (const name of ['index.html','style.css','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
+for (const name of ['index.html','return.html','style.css','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
   await copyFile('studio/'+name,'dist/'+name);
 await writeFile('dist/style.css',(await readFile('dist/style.css','utf8'))+'\n'+await readFile('studio/video.css','utf8'));
 for (const name of ['pyodide.mjs','pyodide.asm.mjs','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'])

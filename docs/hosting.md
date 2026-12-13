@@ -43,7 +43,9 @@ Run `./Studio.command` from the repository root. The local Studio server binds t
 
 ## Skill return and community storage
 
-The desktop Skill relays one result on `127.0.0.1:8769` for up to three minutes. A new 128-bit task ID binds the waiting Studio tab to that result. Keep the draft private. The tab sends a SHA-256 challenge and verifies an HMAC over the response. It never sends a Firebase token or the original clip to this endpoint. The web page polls for up to 30 minutes to allow time for transcription. A blocked or expired connection can be replaced by manual file import.
+Deploy `return.html` alongside Studio. After the user opens or copies a request, the tab advertises a random channel name for up to 30 minutes. The final export with `--offer` listens for five seconds on `127.0.0.1:8769`. If exactly one matching tab announces itself from an allowed origin, the renderer opens that origin's return page in the default browser. Its URL fragment carries a fresh signing key, which the page removes and forwards over a same-origin BroadcastChannel. The fragment stays out of HTTP requests and chat drafts. The waiting tab sends a SHA-256 challenge and checks the response HMAC. Delivery expires after 30 seconds. The tab asks before saving the lesson. No Firebase token or original video is sent to the listener.
+
+Use manual file import if multiple tabs are waiting, the default browser profile differs or local network access is blocked. The older explicit pairing option still accepts a single result for up to three minutes.
 
 For your own domain, replace the allowed origins in `skills/dexguitar/scripts/connector.py` and the installer and policy links in `studio/index.html`. Repackage with `python3 tools/package_skill.py`. Use an explicit HTTPS origin and keep the listener on loopback. Custom sites can use file import without changing the listener.
 
