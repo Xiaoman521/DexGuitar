@@ -1,6 +1,6 @@
 ---
 name: dexguitar
-description: Turn a guitar performance video into an interactive Dual Shadow Hand lesson, synchronized TAB and a timestamped uncertainty report. Use for DexGuitar Studio, checking a reconstruction against a clip, correcting fingering, standalone HTML exports, and Studio keyword requests.
+description: Turn a guitar performance video into an interactive Dual Shadow Hand lesson, synchronized TAB and short timestamped practice tips. Use for DexGuitar Studio, checking a reconstruction against a clip, correcting fingering, standalone HTML exports, and Studio keyword requests.
 ---
 
 # DexGuitar
@@ -17,9 +17,9 @@ Start from the user's performance clip. Ask for it if absent. Use the current se
 
 ## Check before delivery
 
-Run `python3 "<skill-dir>/scripts/studio.py" phrase.json --out check.dglesson` locally. Read `check.review.md`. The engine tests contact depth and alternative barre shapes under fixed contact criteria. If it reports missed strings, suspect timing, impossible hand shapes or discarded techniques, revisit the highest-priority windows in the original media within this same session. Correct only supported fields in a new file. Allow one revised local render. Stop if no new evidence appears, a visible detail would be lost or the comparison worsens. Preserve the better candidate and disclose remaining failures. Never change a note just to raise a contact count.
+Run `python3 "<skill-dir>/scripts/studio.py" phrase.json --out check.dglesson --language zh --diagnostics` locally. Use `--language en` for English on both passes. Inspect the diagnostic output privately. Keep `check.review.md` for the learner. The engine tests contact depth and alternative barre shapes under fixed contact criteria. If it reports missed strings, suspect timing, impossible hand shapes or discarded techniques, revisit the highest-priority windows in the original media within this same session. Correct only supported fields in a new file. Allow one revised local render. Stop if no new evidence appears, a visible detail would be lost or the comparison worsens. Preserve the better candidate and disclose remaining failures. Never change a note just to raise a contact count.
 
-Run `python3 "<skill-dir>/scripts/studio.py" --deliver check.dglesson --html lesson.html` on the selected result. Add `--embed-reference excerpt.mp4` only when the user requests video inside the export. This makes that video extractable. Otherwise attach the matching local excerpt in the player. Inspect the start, a disputed change and the end when playback is available. Return the HTML, .dglesson, editable JSON and .review.md. In the user's language summarize the most important times, guesses, repairs and missing details. Explain that wrist motion, vibrato depth, pick pressure and synthesized sound are approximations.
+Run `python3 "<skill-dir>/scripts/studio.py" --deliver check.dglesson --html lesson.html --language zh` on the selected result. Add `--embed-reference excerpt.mp4` only when the user requests video inside the export. This makes that video extractable. Otherwise attach the matching local excerpt in the player. Inspect the start, a disputed change and the end when playback is available. Lead with the playable HTML. Give one timestamped practice cue in the user's language and a brief note on any important estimates or incomplete motion. Offer the .dglesson, editable JSON and short .review.md as supporting files. Keep contact ratios, retry logs and exhaustive timestamp lists in diagnostics unless requested. Give at most three distinct practice cues. Prefer a simple instruction such as “At 0:06, place your index finger first, then add the other notes.” Label any inferred fingering as a suggestion. Never imply an exact reproduction when details cannot be seen.
 
 ## Studio pairing and search
 

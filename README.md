@@ -4,7 +4,7 @@
 
 [Open Studio](https://dexguitar-b75da6e13d.web.app/) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Xiaoman521/DexGuitar/releases) · [Score format](skills/dexguitar/references/input.md) · [Privacy](PRIVACY.md)
 
-[Download the Mac beta](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-macOS-arm64.dmg) · [Try an offline exercise](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/Driftwood.html) · [Get the local Skill](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip)
+[Download the Mac beta](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/DexGuitar-macOS-arm64.dmg) · [Try an offline exercise](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/Driftwood.html) · [Get the local Skill](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/DexGuitar-Setup.zip)
 
 ## Try the hand before signing in
 
@@ -14,12 +14,12 @@ On the sign-in screen, drag to orbit the left Shadow Hand, pause the movement or
 
 1. On Apple Silicon with macOS 14 or newer, use the desktop beta. It includes Python and MuJoCo. It has a local ad hoc signature and is not notarized by Apple. Gatekeeper may block the downloaded build. The browser and Skill are also available. Sign in to Studio with email and password. Set up a separate local Codex login with access to GPT-6.3-Astra.
 2. Drop a clip with audible guitar into Studio, up to 30 seconds and 250 MiB. H.264 MP4 is recommended. Confirm **Generate with my Astra** to submit the selected media under your Codex account. The Mac app starts one model task per submission. It extracts frames and audio features locally, fits both Shadow Hands on your CPU, and saves a lesson to your private library.
-3. Open **Review**. Jump to uncertain fingering, missing contact or timing warnings. Compare Original and Synth at half speed. Orbit either hand, switch cameras, loop a phrase, read TAB, adjust the five effects and export WAV or MIDI.
+3. Open **Practice tips** and tap a passage to see the hand position. Expand **Performance details** for estimated or incomplete movements. Compare Original and Synth at half speed. Orbit either hand, switch cameras, loop a phrase, read TAB, adjust the five effects and export WAV or MIDI.
 4. Download an interactive HTML for offline playback in a current WebGL 2 browser. The lesson carries the hands, instrument, player, synthesizer and report. Reattach your source or explicitly select **Include video**. Anyone with an embedded copy can extract the video.
 
 ## Browser and Skill
 
-Use the [Skill + CPU installer](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip) on macOS or Linux. Windows support is experimental. See [setup instructions](desktop/README.md). Open a fresh local Codex chat, attach your clip and ask `Use $dexguitar to make a 3D lesson from this video and flag uncertain details.`
+Use the [Skill + CPU installer](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/DexGuitar-Setup.zip) on macOS or Linux. Windows support is experimental. See [setup instructions](desktop/README.md). Open a fresh local Codex chat, attach your clip and ask `Use $dexguitar to make a 3D lesson from this video and flag uncertain details.`
 
 [Web Studio](https://dexguitar-b75da6e13d.web.app/) supports email, Google and GitHub login. Use **Continue in Codex** and attach the same video in Codex. The browser cannot submit the file automatically. Keep the tab open for local return, or select **Open lesson** to import the resulting `.dglesson`. The returned lesson syncs to your account. A standalone Skill export works without a Studio account.
 
@@ -40,11 +40,11 @@ npm run build
 core/ops/setup.sh
 client=skills/dexguitar/scripts/studio.py
 python3 "$client" --doctor
-python3 "$client" skills/dexguitar/assets/demo.json --out out/example.dglesson
-python3 "$client" --deliver out/example.dglesson --html out/example.html
+python3 "$client" skills/dexguitar/assets/demo.json --out out/example.dglesson --language en
+python3 "$client" --deliver out/example.dglesson --html out/example.html --language en
 ```
 
-The first pass writes `out/example.review.md`. Review that file before final delivery. The legacy worker and `scripts/dexguitar.py` remain available for earlier score-only integrations. Use `scripts/studio.py` for full two-hand playback.
+The first pass writes brief practice tips to `out/example.review.md`. Use `--language en` for English tips and `--diagnostics` for a full technical review. The legacy worker and `scripts/dexguitar.py` remain available for earlier score-only integrations. Use `scripts/studio.py` for full two-hand playback.
 
 ## How it works
 

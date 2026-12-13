@@ -12,7 +12,7 @@ python3 scripts/studio.py phrase.json --out check.dglesson
 python3 scripts/studio.py --deliver check.dglesson --html lesson.html
 ```
 
-检查 `check.review.md`。优先回看漏按、漏拨、音高冲突或不可见的短片段。只有新证据支持时才修改，最多额外重算一次，保留效果更好的版本。网页任务仅在最后一步附上本次有效的 `--pair` 码。生成报告和本机复算不会自动启动另一个模型任务。
+`check.review.md` 给学习者最多三个带时间点的练习提示。用 `--diagnostics` 在终端查看详细检查记录。优先回看漏按、漏拨、音高冲突或不可见的短片段。只有新证据支持时才修改，最多额外重算一次，保留效果更好的版本。网页任务仅在最后一步附上本次有效的 `--pair` 码。生成报告和本机复算不会自动启动另一个模型任务。
 
 ## 兼容旧版服务
 

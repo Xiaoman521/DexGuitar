@@ -1,58 +1,96 @@
-// Keep the disclosure with the offline file. Use only validated, allowlisted evidence fields.
+// The same short practice card is shown in Studio, the offline lesson and the text export.
 (()=>{
-  const r=review, zh=(document.documentElement.lang||'').startsWith('zh')||navigator.language.startsWith('zh');
+  const r=review,zh=(document.documentElement.lang||navigator.language).startsWith('zh');
   const tr=(en,cn)=>zh?cn:en;
-  const panel=$('reviewDialog'),button=$('reviewOpen'),list=$('reviewList');
-  const row=(tag,value,cls='')=>{const item=document.createElement(tag);item.textContent=value;item.className=cls;list.append(item);return item};
-  const details={pitch:'音高',timing:'节奏',string:'弦号',fret:'品位',finger:'指号',stroke:'拨弦方向',technique:'技法',slide:'滑音落点',vibrato:'揉弦幅度',mute:'闷音',missing:'遗漏音符'};
-  const label=fields=>fields.map(f=>zh?details[f]:f).join(zh?'、':', ');
-  const jump=(t,text,cls='')=>{
-    const line=row('button',clock(t)+'   '+text,'moment '+cls);
-    line.onclick=()=>{panel.close();pause();if(loop>=0)$('repeat').click();seek(t);stage?.setView(1)};
-  };
-  const problems=checks.targets-checks.fretted+checks.strokes-checks.releases;
-  button.textContent=tr('Review','核对报告')+(problems?' · '+problems:'');
-  const inferred=r.coverage?.some(c=>c.estimated.length||c.unresolved.length);
-  if(!problems&&inferred)button.textContent+=tr(' · Estimates',' · 含推断');
-  button.classList.toggle('attention',!!problems||!!r.uncertain?.length||!!inferred);
-  button.onclick=()=>{pause();panel.showModal()};
+  const panel=$('reviewDialog'),open=$('reviewOpen'),list=$('reviewList');
+  function add(parent,tag,value='',cls=''){
+    const node=document.createElement(tag);
+    node.textContent=value;node.className=cls;parent.append(node);
+    return node;
+  }
+  function jump(t,view){
+    panel.close();pause();
+    if(loop>=0)$('repeat').click();
+    seek(t);stage?.setView(view);
+  }
+  const title=tr('Practice tips','练习提示');
+  $('reviewTitle').textContent=open.textContent=title;
+  open.onclick=()=>{pause();panel.showModal();panel.scrollTop=0};
+  $('reviewClose').setAttribute('aria-label',tr('Close','关闭'));
   $('reviewClose').onclick=()=>panel.close();
-  row('h2',tr('What needs a closer look','哪些地方要再看一遍'));
-  row('p',tr('Tap a timestamp to jump to the fingering. Check it at half speed with Original selected.','点时间跳到对应指法。切到原声和半速，和原片对照。'));
-  row('p',tr('Fretting','按弦')+'  '+checks.fretted+'/'+checks.targets+'     ·     '+tr('Pick release','拨片离弦')+'  '+checks.releases+'/'+checks.strokes,'summary');
-  row('p',tr('These counts measure simulated contact. They cannot confirm that a person used the same fingers.','这些数字只表示仿真中的接触。无法据此确认演奏者也用了同样的指法。'));
-  if(r.input==='frames_features')row('p',tr('Only sampled frames and measured audio features were available. No direct listening check.','本次仅使用采样画面和音频特征，未直接听辨原声。'),'issue');
-  if(!r.input||r.input==='unknown')row('p',tr('Direct video and listening evidence was not recorded. Treat the hand positions as suggestions.','没有记录直接视听依据。请把手型当作练习建议。'),'issue');
-  row('h3',tr('Unresolved contacts','仍未实现的接触'));
-  for(const [t,k,s,f] of r.missed||[])jump(t,tr('String '+s+' · fret '+f+' · finger '+k+' did not contact its target.',s+' 弦 '+f+' 品，'+k+' 指未检测到目标接触。'),'issue');
-  for(const t of r.noPick||[])jump(t,tr('No pick release detected. Estimated sound only.','未检测到离弦，使用估计起音。'),'issue');
-  if(!problems)row('p',tr('All planned contacts were detected.','已检测到所有计划接触。'));
-  else row('p',tr('You may still hear these notes in the synthesized track.','仿真音轨中仍可能听到这些音。'));
-  for(const [t,field] of r.removed||[])jump(t,tr('Could not reproduce the proposed '+field+'. A playable substitute is shown.',label([field])+'无法按原估计实现，已改用可播放的方案。'),'issue');
-  for(const t of r.pitchCheck||[])jump(t,tr('Pitch differs from nearby spectral peaks. Check the original audio.','单音与附近的频谱峰值不吻合，建议听原声核对。'));
-  row('h3',tr('Visibility and estimates','画面与推断'));
-  const names={both:'双手入镜',fret:'仅按弦手清楚',pick:'仅拨弦手清楚',neither:'手部被挡或出画',unknown:'细节未核实'};
-  for(const part of r.coverage||[]){
-    const flags=[(zh?names[part.visibility]:({both:'Both hands in frame',fret:'Fretting hand only',pick:'Picking hand only',neither:'Hands obscured',unknown:'Visibility unverified'})[part.visibility])];
-    for(const [key,name] of [['estimated',tr('Estimated','推断')],['unresolved',tr('Unresolved','未还原')],['corrected',tr('Revised','已修订')]]){
-      if(part[key]?.length)flags.push(name+' '+label(part[key]));
+  const {tips,note}=practiceTips(lesson,r,practiceCopy,zh);
+  add(list,'p',tr('Tap a passage to see the fingering. Try it at 0.5×.','点选片段查看手型，建议先用半速练习。'),'tipIntro');
+  const exportText=[title+'  ·  '+lesson.title,''];
+  for(const item of tips){
+    const row=add(list,'button','','practiceCue');
+    add(row,'span',clock(item.t),'cueTime');
+    const words=add(row,'span');
+    add(words,'strong',item.title);
+    add(words,'span',item.cue);
+    add(row,'span','›','nextCue').setAttribute('aria-hidden','true');
+    row.onclick=()=>jump(item.t,item.view);
+    exportText.push(clock(item.t)+'  '+item.title+'　'+item.cue);
+  }
+  if(note){
+    add(list,'p',note,'tipNote');
+    exportText.push('',note);
+  }
+  // Surface specific teaching limitations on demand, grouped by time rather than by solver.
+  const detailNames={
+    pitch:['pitch','音高'],timing:['timing','节奏'],string:['string','弦号'],fret:['fret','品位'],
+    finger:['fingering','指法'],stroke:['pick direction','拨向'],technique:['technique','技法'],
+    slide:['slide target','滑音落点'],vibrato:['vibrato depth','揉弦幅度'],mute:['muting','闷音'],missing:['notes','音符']
+  };
+  const labels=fields=>fields.map(k=>detailNames[k][zh?1:0]).join(zh?'、':', ');
+  const moments=new Map();
+  function at(t,text,view=1){
+    if(!moments.has(t))moments.set(t,{t,texts:new Set(),view});
+    moments.get(t).texts.add(text);
+  }
+  for(const [t,k,s,f] of r.missed||[]){
+    at(t,tr('String '+s+', fret '+f+' · finger '+k+' contact incomplete',s+' 弦 '+f+' 品，'+k+' 指按弦未完整呈现'));
+  }
+  for(const t of r.noPick||[])at(t,tr('Pick release estimated','拨片离弦时刻为估计值'),2);
+  for(const [t,k] of r.removed||[])at(t,tr('Alternative '+labels([k]),labels([k])+'采用替代示范'));
+  for(const t of r.pitchCheck||[])at(t,tr('Compare the pitch with the recording','对照原声确认音高'));
+  for(const t of r.offbeat||[])at(t,tr('Compare the timing with the recording','对照原声确认节奏'));
+  for(const t of r.changed||[])at(t,tr('Alternative fingering with the same pitches','指法有调整，音高不变'));
+  const spans=[];
+  for(const w of r.coverage||[]){
+    const fields=w.estimated.filter(k=>!w.unresolved.includes(k));
+    const parts=[];
+    if(w.unresolved.length)parts.push(tr('Unconfirmed ','未能确认')+labels(w.unresolved));
+    if(fields.length)parts.push(tr('Estimated ','推测')+labels(fields));
+    if(!parts.length)continue;
+    const text=parts.join(' · ');
+    const prev=spans.at(-1);
+    if(prev&&prev.text===text&&prev.end===w.start)prev.end=w.end;
+    else spans.push({t:w.start,end:w.end,text,view:fields.length===1&&fields[0]==='stroke'?2:1});
+  }
+  // A single sentence covers all stretches with no hand-level observation.
+  const fallback=(r.coverage||[]).filter(w=>w.visibility==='unknown'&&!w.unresolved.length&&
+    w.estimated.every(k=>['finger','fret','string','stroke'].includes(k)));
+  const generic=new Set(fallback.map(w=>w.start));
+  const rows=[...moments.values(),...spans.filter(w=>!generic.has(w.t))].sort((a,b)=>a.t-b.t);
+  if(rows.length||fallback.length){
+    const extra=add(list,'details','','practiceDetails');
+    panel.addEventListener('close',()=>{extra.open=false});
+    add(extra,'summary',tr('Performance details','演奏细节'));
+    if(fallback.length)add(extra,'p',tr('Where hand details are unverified, the string, fret, finger and pick direction are suggested.','未核实手部细节的片段中，弦号、品位、指法和拨向均为推测。'));
+    for(const line of rows){
+      const row=add(extra,'button','','detailMoment');
+      const stamp=clock(line.t)+(line.end?' – '+clock(line.end):'');
+      add(row,'span',stamp);
+      add(row,'span',line.text||[...line.texts].join(' · '));
+      row.onclick=()=>jump(line.t,line.view);
     }
-    jump(part.start,'– '+clock(part.end)+'   '+flags.join(' · '));
+    if(r.missed?.length||r.noPick?.length)add(extra,'p',tr('You may hear a planned note even when the hand motion is incomplete.','动作未完整呈现时，合成音仍可能按谱面播放。'));
   }
-  row('h3',tr('Repairs and timing checks','修复与节奏检查'));
-  if(Number.isInteger(r.before))row('p',tr('First pass','首次按弦命中')+' '+r.before+' → '+checks.fretted+' / '+checks.targets);
-  for(const t of r.changed||[])jump(t,tr('Different fingering after testing a barre. Same pitches and strings.','比较横按后更改指号，保留弦品和音高。'));
-  for(const t of r.offbeat||[])jump(t,tr('No nearby audio transient. Check the timing.','未找到邻近的音频起音，请复核节奏。'));
-  const flags=r.uncertain||[];
-  if(flags.length){
-    row('h3',tr('Check these attacks','建议复核的起音')+' · '+flags.length);
-    for(const t of flags)jump(t,'','chip');
-  }
-  row('p',tr('Slide curves, vibrato depth, wrist paths and pick pressure are approximations.','滑音曲线、揉弦幅度、腕部轨迹和拨弦力度均为教学近似。'));
-  $('saveReview').textContent=tr('Save report ↓','下载报告 ↓');
+  $('saveReview').textContent=tr('Save tips ↓','保存提示 ↓');
   $('saveReview').onclick=()=>{
-    const body=Array.from(list.children,x=>x.textContent).join('\n');
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}));
-    a.download='DexGuitar-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([exportText.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+    a.download='DexGuitar-'+tr('practice-tips','练习提示')+'.txt';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
 })();

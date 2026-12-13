@@ -55,7 +55,7 @@ def make_packet(path,only_tags=False):
     return {'format':'dexguitar-lesson-v1','keywords':keywords,'result':result}
 
 
-def html_page(result,video=None):
+def html_page(result,video=None,lang='zh'):
     assets=SCRIPTS.parent/'assets'
     src=assets/'performance.html'
     if not src.is_file():src=CORE.parent/'dist/player/performance.html'
@@ -68,7 +68,9 @@ def html_page(result,video=None):
             raise ValueError('Embed an MP4 file up to 100 MiB.')
         ref='data:video/mp4;base64,'+base64.b64encode(video.read_bytes()).decode()
     three=(assets/'three.js').read_text(encoding='utf-8').replace('</script','<\\/script')
-    return (src.read_text(encoding='utf-8').replace('__DG_PROJECT__',encoded)
+    page=src.read_text(encoding='utf-8')
+    if lang=='zh':page=page.replace('<html lang="en">','<html lang="zh-CN">')
+    return (page.replace('__DG_PROJECT__',encoded)
             .replace('__DG_REFERENCE__',ref).replace('/*__THREE__*/',three)).encode()
 
 
@@ -87,6 +89,8 @@ def main():
     ap.add_argument('--deliver',type=Path,help='Return an already inspected .dglesson without rerendering')
     ap.add_argument('--html',type=Path,help='New standalone full Studio HTML')
     ap.add_argument('--embed-reference',type=Path,help='Include a matching local MP4 in the HTML only')
+    ap.add_argument('--language',choices=['zh','en'],default='zh',help='Language of the practice tips')
+    ap.add_argument('--diagnostics',action='store_true',help='Print the technical review to the console for local rechecking')
     ap.add_argument('--doctor',action='store_true')
     args=ap.parse_args()
     if args.pair:connector.key_bytes(args.pair)
@@ -125,16 +129,15 @@ def main():
         if len(payload)>400000:raise ValueError('Split the phrase and retry.')
         if 'result' in packet:
             from inspection import markdown
-            write_new(report,markdown(packet['result']).encode())
+            write_new(report,markdown(packet['result'],args.language).encode())
         write_new(out,payload)
     if 'result' in packet:
         result=packet['result']
-        c=result['lesson']['checks']
-        print(f"Contacts matched: {c['fretted']}/{c['targets']} fretted · {c['releases']}/{c['strokes']} picked",flush=True)
-        review=result['review']
-        for t,finger,string,fret in review['missed']:
-            print(f'Recheck {t:.3f}s · S{string} F{fret} finger {finger}')
-        if args.html:write_new(args.html,html_page(result,args.embed_reference))
+        if args.diagnostics:
+            sys.path.insert(0,str(CORE))
+            from inspection import diagnostic_markdown
+            print(diagnostic_markdown(result),flush=True)
+        if args.html:write_new(args.html,html_page(result,args.embed_reference,args.language))
     if args.pair:
         print('Return to the original DexGuitar tab within 3 minutes.',flush=True)
         try:sent=connector.deliver(args.pair,payload)

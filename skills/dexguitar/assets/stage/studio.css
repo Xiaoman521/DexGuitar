@@ -553,18 +553,30 @@ kbd{font:12px var(--mono);background:#2b3033;border:1px solid #3f4446;border-rad
 }
 @media(max-width:670px){#phraseChip{max-width:65%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;bottom:5px;left:5px}}
 #reviewOpen{padding:7px 12px;font-size:13px;color:#c7efc6;background:#1b2621;border:1px solid #475e52;border-radius:8px;white-space:nowrap}
-#reviewOpen.attention{color:#ffcf95;border-color:#604e3c;background:#2b241e}
-#reviewDialog{max-height:85dvh;width:min(650px,94vw);background:#171b1b;color:#e4ebe7;border:1px solid #404744;padding:0;border-radius:18px;overflow:auto}
-#reviewDialog::backdrop{background:#030806bb;backdrop-filter:blur(5px)}
-#reviewList{padding:6px 23px 22px}
-#reviewList h2{font-size:23px;margin:14px 0}
-#reviewList h3{font-size:16px;margin:20px 0 9px}
-#reviewList p{color:#c1c9c5;line-height:1.6;font-size:14px;margin:8px 0}
-#reviewList .moment{display:block;background:#242b29;color:#c6edcc;border:1px solid #34433d;border-radius:8px;margin:6px 0;white-space:pre-line;text-align:left;font-size:13px;line-height:1.6;padding:8px 11px;width:100%;min-height:30px;height:auto}
-#reviewList .moment:hover{background:#333f39}
-#reviewList .chip{display:inline-block;width:auto;margin:3px;font-family:monospace}
-#reviewList .issue{color:#ffd39e}
-#reviewList .summary{font-weight:bold;color:#c0f67a}
-#reviewDialog .dhead{position:sticky;top:0;background:#171b1b;display:flex;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #39423d}
-#reviewDialog .dhead button{color:#d0fa9d;font-size:14px}
+#reviewDialog{max-height:86dvh;width:min(536px,94vw);background:#171b1b;color:#e4ebe7;border:1px solid #404744;border-radius:18px;overflow:auto;overscroll-behavior:contain}
+#reviewDialog::backdrop{background:#030806ab;backdrop-filter:blur(5px)}
+#reviewDialog .dhead{z-index:2;gap:10px;padding:15px 18px 14px 23px;background:#171b1b;border-color:#303836}
+#reviewDialog h2{font-size:19px;letter-spacing:-.03em;margin-right:auto}
+#reviewClose{padding:7px}
+#reviewClose svg{width:18px;height:18px}
+#saveReview{font-size:13px;color:var(--lime)}
+#reviewList{padding:0 23px 18px;font-size:14px;line-height:1.55}
+#reviewList p{color:#b4bfba;font-size:13px;margin:14px 0}
+#reviewList .tipNote{margin-bottom:0}
+#reviewList button{width:100%;text-align:left;white-space:normal;line-height:1.55;border-radius:11px}
+#reviewList .practiceCue{display:grid;grid-template-columns:max-content 1fr 14px;align-items:center;gap:15px;background:#212725;border:1px solid #343d38;padding:14px 15px;margin:9px 0;color:#c2ccc7}
+#reviewList .practiceCue:hover,#reviewList .detailMoment:hover{background:#2b362e;border-color:#56704e}
+#reviewList .cueTime,#reviewList .detailMoment span:first-child{font:600 13px ui-monospace,Menlo,monospace;color:var(--lime);font-variant-numeric:tabular-nums}
+#reviewList .practiceCue strong{display:block;color:#f2f6f2;font-size:15px;margin-bottom:2px}
+#reviewList .nextCue{color:#aab8ae;font-size:21px}
+#reviewList .practiceDetails{margin-top:15px;border-top:1px solid #303836;font-size:13px}
+#reviewList summary{color:#cad4cf;cursor:pointer;padding-top:13px}
+#reviewList summary:focus-visible{outline:2px solid var(--lime)}
+#reviewList .detailMoment{display:grid;grid-template-columns:10.8em 1fr;align-items:start;gap:9px;margin-top:6px;padding:8px 4px}
+#reviewList .detailMoment span:first-child{line-height:1.6;font-size:12px}
 @media(max-width:650px){#reviewOpen{padding:5px;font-size:11px}#info{display:none}}
+@media(max-width:450px){
+  #reviewList{padding:0 15px 16px}#reviewDialog .dhead{padding:11px 10px 11px 15px}
+  #reviewDialog h2{font-size:17px}#reviewList .practiceCue{grid-template-columns:1fr 12px;gap:4px 9px;padding:10px 12px}
+  #reviewList .nextCue{grid-area:1/2/3/3}#reviewList .detailMoment{grid-template-columns:1fr;gap:2px}
+}

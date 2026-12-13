@@ -4,7 +4,7 @@
 
 [打开练习室](https://dexguitar-b75da6e13d.web.app/) · [English](README.md) · [下载](https://github.com/Xiaoman521/DexGuitar/releases) · [数据与隐私](PRIVACY.md)
 
-[下载 Mac 测试版](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-macOS-arm64.dmg) · [下载离线示例](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/Driftwood.html) · [下载 Skill 和 CPU 引擎](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip)
+[下载 Mac 测试版](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/DexGuitar-macOS-arm64.dmg) · [下载离线示例](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/Driftwood.html) · [下载 Skill 和 CPU 引擎](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/DexGuitar-Setup.zip)
 
 ## 登录前先试试和弦
 
@@ -14,12 +14,12 @@
 
 1. Mac 测试版适用于 Apple Silicon 和 macOS 14 及以上，内置 Python 和 MuJoCo。使用本地签名，尚未通过 Apple 公证，系统可能拦截下载版。也可使用网页版和 Skill。桌面版用邮箱密码登录，另需在本机登录有 GPT-6.3-Astra 权限的 Codex。
 2. 选择有吉他原声的视频，最长 30 秒，最大 250 MiB，推荐 H.264 MP4。点击「用我的 Astra 生成」并确认后，应用会调用你自己的 Codex 额度。本机先提取采样画面和音频特征，模型推断演奏事件，再由本机 CPU 仿真两只 Shadow Hand。每次确认启动一个模型任务。
-3. 打开「核对报告」查看哪些手指看不清、哪些细节来自推测、哪些接触没有实现。点击时间点定位，用原声和半速对照。仿真接触率无法衡量扒谱准确率。
+3. 打开「练习提示」，点选想练的片段看手型。展开「演奏细节」可查看推测指法和未完整呈现的动作。
 4. 切换机位、拖动视角、循环练习，跟着六线谱听原声或合成音。可以调节五个效果器，导出 WAV 和 MIDI。课程保存到私人曲库。下载互动网页后，使用支持 WebGL 2 的现代浏览器即可离线播放。原片可以重新选择，也可以勾选「包含视频」一起导出，收件人可提取内嵌视频。
 
 ## 网页版与 Skill
 
-安装 [Skill 和 CPU 引擎](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.0/DexGuitar-Setup.zip)，详见[安装说明](desktop/README.md)。在新建的本地 Codex 对话中附上演奏视频，发送「请用 $dexguitar 做成双手互动课，把看不清和推测的地方列出来」。
+安装 [Skill 和 CPU 引擎](https://github.com/Xiaoman521/DexGuitar/releases/download/v1.2.1/DexGuitar-Setup.zip)，详见[安装说明](desktop/README.md)。在新建的本地 Codex 对话中附上演奏视频，发送「请用 $dexguitar 做成双手互动课，把看不清和推测的地方列出来」。
 
 [网页版](https://dexguitar-b75da6e13d.web.app/)支持邮箱、Google 和 GitHub 登录。选视频后点「在 Codex 中继续」，还需在 Codex 里附上同一段视频。保持网页打开等待回传，也可以用「打开课程」导入生成的 `.dglesson`。独立使用 Skill 生成离线文件无需练习室账号。
 
@@ -44,6 +44,6 @@ python3 "$client" skills/dexguitar/assets/demo.json --out out/example.dglesson
 python3 "$client" --deliver out/example.dglesson --html out/example.html
 ```
 
-第一步生成的 `out/example.review.md` 会标出需要复核的时间点。引擎会比较按弦深度和横按候选，保留弦品和节奏，只在按弦改善且不损失拨片命中时采用新方案。回看原片依赖当前会话的媒体工具。只看到采样帧和音频特征时应保留推断标记。
+`out/example.review.md` 最多列出三个练习要点。加上 `--diagnostics` 可在终端查看完整检查记录。引擎会比较按弦深度和横按候选，保留弦品和节奏，只在按弦改善且不损失拨片命中时采用新方案。回看原片依赖当前会话的媒体工具。只看到采样帧和音频特征时应保留推断标记。
 
 当前支持标准调弦、22 品、同时最多 4 根弦，每段最多 180 个演奏事件。详见[Skill 说明](docs/skill.zh.md)、[部署](docs/hosting.md)、[第三方许可](THIRD_PARTY.md)和 [AGPL-3.0](LICENSE)。

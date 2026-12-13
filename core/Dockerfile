@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libg
     && rm -rf /var/lib/apt/lists/* && node --version
 COPY requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt && python -c "import mujoco, scipy, numpy"
-COPY service.py planner.py lesson.py inspection.py ./
+COPY service.py planner.py lesson.py inspection.py practice.json ./
 COPY engine ./engine
 USER 65532:65532
 RUN python -c 'from service import render; assert render({"notes":[{"time":0.1,"duration":0.4,"midi":67}]})["audio_wav"].startswith("UklG")'

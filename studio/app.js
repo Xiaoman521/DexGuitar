@@ -302,9 +302,7 @@ async function showLesson(data,key,saved,id,meta=null){
   publicMeta=meta;privateSaved=saved&&!meta;
   active=data;html=result;saveId=key;showActions();
   $('lesson').srcdoc=html.replace('__DG_REFERENCE__','');page('viewer');hide('retry');notice();
-  const c=data.lesson.checks;
-  if(c)notice('MuJoCo · '+c.fretted+'/'+c.targets+' fretted contacts · '+c.releases+'/'+c.strokes+' pick releases');
-  else notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
+  if(!data.lesson.checks)notice('Browser preview · Planned fingering and synthesized sound. Run locally for MuJoCo contact checks.');
   if(meta){text('syncState','Community');return}
   if(saved)text('syncState',settings.emulators?'Emulated library':'Cloud library');
   else await saveLesson(data,key,id);

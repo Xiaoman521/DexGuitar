@@ -1,6 +1,8 @@
 """Evidence, physically checked contacts and unresolved details are distinct."""
 from itertools import groupby
 from math import isfinite
+from pathlib import Path
+import json
 
 DETAILS=('pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing')
 LABELS=dict(zip(DETAILS,('音高','节奏','弦号','品位','指号','拨弦方向','技法','滑音终点','揉弦幅度','闷音','遗漏音符')))
@@ -112,7 +114,7 @@ def stamp(t):
     return f'{int(t//60):02d}:{t%60:05.2f}'
 
 
-def markdown(result):
+def diagnostic_markdown(result):
     doc=result['lesson'];c=doc['checks'];r=result['review']
     counts=len(set(e['onset'] for e in doc['events']))
     def times(v):return '、'.join(stamp(t) for t in v) or '无'
@@ -141,4 +143,88 @@ def markdown(result):
     if r['uncertain']:
         rows+=['','<details>',f"<summary>展开查看另外标记的 {len(r['uncertain'])} 组起音（可能与上面重合）</summary>",'',
                times(r['uncertain']),'','</details>']
+    return '\n'.join(rows)+'\n'
+
+
+def practice_points(doc,review,lang="zh"):
+    """Select distinct musical actions. Keep every observation in the lesson packet."""
+    copy=json.loads(Path(__file__).with_name('practice.json').read_text(encoding='utf-8'))
+    notes=doc['events']
+    offers={}
+    def offer(key,t,spot=None):
+        if key not in offers:offers[key]=(t,spot)
+    for t in review.get('pitchCheck',[]):offer('pitch',t)
+    for t in review.get('offbeat',[]):offer('timing',t)
+    for t in review.get('noPick',[]):offer('pick',t)
+    for t,_,s,f in review.get('missed',[]):
+        chord=sum(abs(n['onset']-t)<.01 for n in notes)>1
+        offer('grip' if chord else 'fret',t,(s,f))
+    for w in review.get('coverage',[]):
+        for n in notes:
+            if not w['start']<=n['onset']<w['end']:continue
+            if 'vibrato' in w['unresolved'] and n.get('vibrato'):offer('vibrato',n['onset'])
+            if 'slide' in w['unresolved'] and 'slide_to' in n:offer('slide',n['onset'])
+    for n in notes:
+        t=n['onset']
+        if 'slide_to' in n or n['technique']=='slide':offer('slide',t)
+        if n.get('vibrato'):offer('vibrato',t)
+        if n['technique'] in ('hammer','pull'):offer('legato',t)
+        if n['technique']=='mute':offer('mute',t)
+    if not offers:offer('phrase',notes[0]['onset'])
+    chosen=[]
+    for key in copy:
+        if key not in offers:continue
+        t,spot=offers[key]
+        if any(abs(t-at)<.6 for at,_,_ in chosen):continue
+        title,cue=copy[key][int(lang=='en')]
+        if spot:
+            position=f'string {spot[0]}, fret {spot[1]}' if lang=='en' else f'{spot[0]} 弦 {spot[1]} 品'
+            cue=cue.replace('{spot}',position)
+        chosen.append((t,title,cue))
+        if len(chosen)==3:break
+    return sorted(chosen)
+
+
+def practice_note(doc,r,lang="zh"):
+    zh=lang!='en'
+    def tr(en,cn):return cn if zh else en
+    def join(items):
+        if len(items)<2:return ''.join(items)
+        if zh:return '、'.join(items[:-1])+'和'+items[-1]
+        return ', '.join(items[:-1])+(', and ' if len(items)>2 else ' and ')+items[-1]
+    fields={v for w in r.get('coverage',[]) for v in w['estimated']+w['unresolved']}
+    bits=[]
+    if r.get('input','unknown')=='unknown':
+        bits.append(tr('Hand positions are unverified. Use the fingering and pick direction as a guide.',
+                       '手部细节未核实，指法和拨向供参考。'))
+    elif r['input']=='frames_features':
+        bits.append(tr('Fingering is estimated from sampled frames and audio features. Check the recording.',
+                       '根据采样画面和音频特征推测指法，建议对照原声。'))
+    elif fields or r.get('uncertain') or r.get('changed'):
+        choices=[]
+        if fields.intersection(('finger','string','fret')) or r.get('changed'):
+            choices.append(tr('fingerings','指法'))
+        if 'stroke' in fields:choices.append(tr('pick directions','拨向'))
+        if 'slide' in fields:choices.append(tr('slide targets','滑音落点'))
+        if 'vibrato' in fields:choices.append(tr('vibrato depths','揉弦幅度'))
+        names=join(choices[:3]) or tr('details','演奏细节')
+        bits.append(tr(f'Some {names} are estimates.',f'部分{names}为推测。'))
+    c=doc.get('checks') or {}
+    gaps=[]
+    if r.get('missed') or c.get('fretted',0)<c.get('targets',0):gaps.append(tr('fretting motions','按弦'))
+    if r.get('noPick') or c.get('releases',0)<c.get('strokes',0):gaps.append(tr('pick strokes','拨弦'))
+    if 'missing' in fields:gaps.append(tr('notes','音符'))
+    if gaps:bits.append(tr(f'Some {join(gaps)} are incomplete.',f'有些{join(gaps)}未完整呈现。'))
+    if r.get('removed') and not gaps:bits.append(tr('Some moves use an alternative technique.','部分动作采用替代示范。'))
+    return ('' if zh else ' ').join(bits)
+
+
+def markdown(result,lang="zh"):
+    """Short learner copy. The Skill uses --diagnostics for its full inspection."""
+    doc,r=result['lesson'],result['review']
+    rows=['# Practice tips' if lang=='en' else '# 练习提示','']
+    for t,title,cue in practice_points(doc,r,lang):
+        rows.append(f'- **{stamp(t)}  {title}**  {cue}')
+    note=practice_note(doc,r,lang)
+    if note:rows+=['',note]
     return '\n'.join(rows)+'\n'

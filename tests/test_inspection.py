@@ -70,7 +70,35 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(output['review']['offbeat'],[.2])
         self.assertEqual(output['lesson']['events'][0]['midi'],67)
         self.assertIn('00:00.20',inspection.markdown(output))
-        self.assertIn('可见性未确认',inspection.markdown(output))
+        self.assertIn('手部细节未核实',inspection.markdown(output))
+        self.assertIn('可见性未确认',inspection.diagnostic_markdown(output))
+
+    def test_brief_tips_preserve_material_limits_and_diagnostics(self):
+        notes=[dict(onset=t,technique='pick',vibrato=t in (1.2,4)) for t in (0,1.2,2,2,4)]
+        notes[0]['slide_to']=7
+        checks=dict(fretted=3,targets=4,releases=5,strokes=5)
+        result=dict(lesson=dict(events=notes,checks=checks,bpm=80,duration=5),
+                    review=dict(input='audio_video',coverage=inspection.coverage([
+                        dict(start=0,end=3,visibility='pick'),
+                        dict(start=3,end=5,visibility='both',unresolved=['vibrato'])],5),
+                        missed=[[2,1,3,7]],before=2,noPick=[],changed=[],offbeat=[],
+                        uncertain=[i*.03 for i in range(150)],removed=[],pitchCheck=[]))
+        short=inspection.markdown(result)
+        self.assertEqual(short.count('- **'),3)
+        self.assertIn('00:04.00',short)
+        self.assertIn('推测',short)
+        self.assertIn('未完整呈现',short)
+        self.assertIn('3 弦 7 品',short)
+        self.assertLess(len(short),210)
+        self.assertNotIn('3/4',short)
+        self.assertNotIn('150',short)
+        full=inspection.diagnostic_markdown(result)
+        self.assertIn('3/4',full)
+        self.assertIn('150',full)
+        english=inspection.markdown(result,'en')
+        self.assertIn('Practice tips',english)
+        self.assertIn('string 3, fret 7',english)
+        self.assertIn('incomplete',english)
 
 
 if __name__=='__main__':unittest.main()

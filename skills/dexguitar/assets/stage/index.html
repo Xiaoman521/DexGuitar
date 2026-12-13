@@ -16,7 +16,7 @@
   <div class="brand"><svg viewBox="0 0 38 40" width="34" height="36" aria-hidden="true"><path fill="currentColor" d="M7 4Q19-1 31 4Q41 9 34 22Q30 31 23 37Q19 41 14 36Q8 31 3 20Q-3 8 7 4Z"/><path d="M10 16L24 8M10 22L28 12M14 26L25 20" stroke="#111610" stroke-width="2.7" stroke-linecap="round"/></svg>DexGuitar</div>
   <div class="song"><h1></h1><div>Dual Shadow Hands in MuJoCo</div></div>
   <button id="fxButton" aria-label="Guitar effects" aria-expanded="false" aria-controls="fxRack" title="Edit guitar tone and effects"><span>FX</span><strong id="patchName">Glass Clean</strong><i class="sliders"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h2m4 0h12"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></i></button>
-  <button id="reviewOpen">Review</button>
+  <button id="reviewOpen" aria-haspopup="dialog">Practice tips</button>
   <button id="info" class="mutebtn" title="How this works and keyboard shortcuts"><i data-icon="info"></i><span>About</span></button>
 </header>
 <main>
@@ -108,8 +108,12 @@
   </section>
 </main>
 </div>
-<dialog id="reviewDialog">
-  <div class="dhead"><button id="saveReview">Save report ↓</button><button id="reviewClose" aria-label="Close report">✕</button></div>
+<dialog id="reviewDialog" aria-labelledby="reviewTitle">
+  <div class="dhead">
+    <h2 id="reviewTitle">Practice tips</h2>
+    <button id="saveReview">Save tips ↓</button>
+    <button id="reviewClose" aria-label="Close"><i data-icon="close"></i></button>
+  </div>
   <div id="reviewList"></div>
 </dialog>
 <dialog id="about">

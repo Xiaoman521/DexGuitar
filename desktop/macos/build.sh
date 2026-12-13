@@ -20,7 +20,7 @@ iconutil -c icns "$stage/Main.iconset" -o "$res/DexGuitar.icns"
 tar -C "$res" -xzf out/Runtime-arm64.tar.gz
 cp -R dist "$res/"
 cp LICENSE THIRD_PARTY.md PRIVACY.md "$res/"
-cp core/{service,lesson,planner,inspection}.py "$res/core/"
+cp core/practice.json core/{service,lesson,planner,inspection}.py "$res/core/"
 cp core/engine/{fit,model,bake,replay_data}.py "$res/core/engine/"
 cp -R core/engine/shadow_hand "$res/core/engine/"
 cp tools/{studio,astra}.py "$res/tools/"
@@ -35,8 +35,8 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>DexGuitar.icns</string>
-<key>CFBundleVersion</key><string>120</string>
-<key>CFBundleShortVersionString</key><string>1.2.0</string>
+<key>CFBundleVersion</key><string>121</string>
+<key>CFBundleShortVersionString</key><string>1.2.1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

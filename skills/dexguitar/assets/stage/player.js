@@ -1341,10 +1341,10 @@ presets.forEach((p,i)=>{
   $('pedals').append(box);
 });
 showFx();
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fxRack').hidden&&!$('about').open)setRack(false)});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('reviewDialog').open&&!$('fxRack').hidden&&!$('about').open)setRack(false)});
 press('audioMode',0);muteVideo();video.preservesPitch=true;requestRender();loadPerformance();
 window.addEventListener('keydown',e=>{
-  if($('about').open||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT'||e.target.id==='bpm'||e.target.closest?.('.fxKnob'))return;
+  if($('about').open||$('reviewDialog').open||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT'||e.target.id==='bpm'||e.target.closest?.('.fxKnob'))return;
   switch(e.code){
     case 'Space':if(!e.repeat)play();break;
     case 'ArrowLeft':case 'ArrowRight':
