@@ -42,6 +42,29 @@ test('private Studio imports validate every section and never accept a batch as 
   assert.throws(()=>decodeStudioPacket({...packet,video:'local'}));
 });
 
+test('dense pieces preserve the user selection, nested offsets and cloud grouping',()=>{
+  const part=piece();part.lesson.duration=part.sound.length=15;
+  const p={format:'dexguitar-lesson-v1',result:part,keywords:[]};
+  const packet={format:'dexguitar-sections-v1',totalMs:30000,lengths:[15000,15000],parts:[p,p]};
+  const dense=decodeStudioPacket(packet);
+  assert.equal(dense.song.units,1);
+  assert.equal(dense.lesson.events[part.lesson.events.length].onset,15.1);
+  const song=joinSong([null,dense,piece()],90000);
+  assert.equal(song.song.units,3);
+  assert.deepEqual(song.song.gaps,[1]);
+  assert.deepEqual(song.replay.map(p=>p.start),[0,30,45,60]);
+  const rows=songRecords('a'.repeat(20),song,1);
+  const info=songInfo(rows[1].id);
+  assert.equal(info.units,3);
+  assert.deepEqual(info.ids,[null,...rows.map(r=>r.id)]);
+  const reopened=joinSong([null,...rows.map(r=>JSON.parse(r.value.payload))],info.totalMs,info.lengths);
+  assert.deepEqual(reopened.lesson.events,song.lesson.events);
+  assert.equal(songInfo(rows[0].id.replace(/-1$/,'-0')),null);
+  for(const lengths of [[15000,14999],[15000,15001],['15000',15000],[0,30000],null])
+    assert.throws(()=>decodeStudioPacket({...packet,lengths}));
+  assert.throws(()=>decodeStudioPacket({...packet,totalMs:60000,parts:[p,p,p,p],lengths:[15000,15010,14990,15000]}));
+});
+
 test('a combined lesson aligns TAB, synth, markers, gaps and independent private records',()=>{
   const a=piece(),b=piece();
   const mix=joinSong([a,null,b],90000);

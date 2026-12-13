@@ -74,14 +74,13 @@ Click the **7** on the high E string in the TAB and choose **0.5×**. Hold fret 
 | **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose **Continue in Codex** and attach your video in chat. Keep Studio open, check the returned lesson and choose **Save to private library**. |
 | **macOS · Coming soon** | Desktop downloads are paused. Use the [web studio](https://dexguitar-b75da6e13d.web.app/). |
 
-Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, four simultaneous notes, 180 events and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
+Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, up to four simultaneous notes (six for acoustic with explicit strings) and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
 
 <details>
 <summary><strong>Setup, updates and manual import</strong></summary>
 
 - Get [DexGuitar-Setup.zip](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-Setup.zip) from the [latest release](https://github.com/Xiaoman521/DexGuitar/releases/latest). Extract the whole archive, then follow the [installer guide](desktop/README.md) to check the engine and render the example. Reuse a working installation of the same version.
 - Setup needs Python 3.9+ and pip on macOS or Linux. It installs Python 3.12 and MuJoCo in your user directory. Windows support is experimental.
-- The Mac beta bundles its runtime. Use Apple Silicon and macOS 14 or newer. Sign in with Google, GitHub or email. Google and GitHub open the system browser and return you to the app. Use the same account as on the web to see your private library. Video analysis also needs a local Codex login with Astra access. Use clips up to 250 MiB, preferably H.264 MP4. The app has an ad hoc signature and no Apple notarization. Gatekeeper may block it.
 - Choose **Open lesson** to import the `.dglesson` if several tabs are waiting, another browser opens or your browser blocks local connections.
 
 </details>
@@ -119,9 +118,9 @@ Once a community 3D lesson loads its reference clip, you can also select **Remov
 
 Choose a video up to 5 minutes and 250 MiB. Use **Choose a 3D section** beside the file name for a custom section, a specific number of 30-second sections, or the whole recording. Selecting three sections starting at 15 seconds covers seconds 15 through 105. The last section ends at the end of the file if necessary.
 
-On the web, install or update the DexGuitar skill to version 1.3.4 or later. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
+On the web, install or update the DexGuitar skill to version 1.3.5 or later. Start a new Codex chat, attach the original video and send the section instructions from Studio. Keep the tab open to review and save the combined lesson, or import its `.dglesson` file.
 
-On Mac, Studio previews the time range and maximum number of Astra requests before submission. Each request uses the original audio and supports up to 180 notes. To resume after pausing or an error, keep the file and window open with the same range and guitar type. Removing the file, signing out or closing the app clears unfinished progress.
+Studio fits up to 360 notes per simulation, then automatically splits denser passages between complete attacks, preferring rests. It reuses the transcription and keeps every chord voice. A 408-note phrase still counts as one 30-second selection.
 
 The private library shows one continuous lesson with a single timeline, including in offline HTML exports. Its sections are saved as individual private records. Earlier clients may display them separately. The original video and backing stay in the current session. Community submissions still use a single section of up to 30 seconds.
 

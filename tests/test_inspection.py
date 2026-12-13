@@ -13,6 +13,43 @@ import service
 
 
 class ReviewTests(unittest.TestCase):
+    def test_dense_transcription_stays_in_one_model_request(self):
+        # 68 open acoustic chords in 30 seconds. Every chord must remain intact.
+        times=[round(.09+i*.43,3) for i in range(68)]
+        attacks=[dict(time=t,duration=.34,stroke='down',technique='pick',slide_to=0,
+                      uncertain=True,vibrato=False,grip=[dict(string=s,fret=0,finger=0) for s in range(1,7)])
+                 for t in times]
+        marks=[dict(time=t,x=.4,y=.5) for t in times]
+        raw=dict(title='Open',bpm=140,attacks=attacks,keywords=[],markers=marks,input='audio_video',
+                 coverage=[dict(start=0,end=30,visibility='both')])
+        data=dict(observations=raw,choice='acoustic',duration=30,wave=[.3]*420,onsets=times)
+        from lesson import browser_render
+        def stub(piece,**options):
+            return dict(browser_render(piece),review={})
+        with patch.object(inspection,'audited_render',side_effect=stub) as render:
+            batch=astra.reconstruct(data)
+        self.assertEqual(len(batch['parts']),2)
+        self.assertEqual(sum(batch['lengths']),30000)
+        offset=0;seen=[]
+        for call,ms in zip(render.call_args_list,batch['lengths']):
+            notes=call.args[0]['notes']
+            self.assertLessEqual(len(notes),360)
+            self.assertEqual(len(notes),6*len(call.kwargs['markers']))
+            self.assertEqual([m['time'] for m in call.kwargs['markers']],call.kwargs['onsets'])
+            self.assertEqual(call.kwargs['observations']['coverage'][0]['end'],ms/1000)
+            self.assertEqual(len(call.kwargs['wave']),420)
+            seen.extend((round(n['time']+offset/1000,3),n['string']) for n in notes)
+            offset+=ms
+        self.assertEqual(seen,[(t,s) for t in times for s in range(1,7)])
+
+    def test_many_individual_attacks_and_chord_tones_are_not_truncated(self):
+        from lesson import browser_render
+        for count in (181,194,197,360,361):
+            notes=[dict(time=round(i*.08,3),duration=.07,string=1,fret=0) for i in range(count)]
+            result=browser_render(dict(notes=notes))
+            if count<=360:self.assertEqual(len(result['lesson']['events']),count)
+            else:self.assertEqual(sum(len(p['result']['lesson']['events']) for p in result['parts']),count)
+
     def test_gaps_and_occlusion(self):
         rows=inspection.coverage([dict(start=.2,end=.6,visibility='pick'),
                                   dict(start=.6,end=.8,visibility='neither',estimated=['vibrato'])],1)

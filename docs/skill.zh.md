@@ -54,7 +54,7 @@ python3 "$client" build skills/dexguitar/assets/demo.json --out out/lesson.html
 ## 数据和边界
 
 - 服务仅接收标题、速度、音色、音符和可选的指法提示。宿主处理你主动上传的媒体时适用该宿主的数据规则。
-- 每个请求最多 30 秒、180 个音符、64 KiB，标准调弦，每次最多四个音。暂不支持任意 MP4 直接提交给 HTTP 服务。
+- HTTP 请求上限为 30 秒和 64 KiB。配套技能可读取 512 KiB 以内的 JSON，超过 360 个音符时会在本地自动拆分模拟，保留同一和弦的全部音符。暂不支持任意 MP4 直接提交给 HTTP 服务。
 - 服务返回教学事件和 WAV。客户端根据指号绘制机械手示意，动作属于教学近似。接触统计只对输入乐谱负责。
 - 运行 `python3 -m unittest discover -s tests` 测试客户端，运行 `python3 tools/package_skill.py` 生成 `out/dexguitar.zip` 和 `out/DexGuitar-Setup.zip`。两个包都带有仿真源码、模型及许可证，后者另含安装程序。
 - Three.js r171 的 MIT 授权声明位于 `assets/three.js` 文件头，随网页一同保留。

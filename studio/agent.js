@@ -37,7 +37,8 @@ export function agentDialog({acceptLesson,acceptTags}){
   }
   function decode(p,packet){
     const result=decodeStudioPacket(packet,p.tags);
-    if(p.range?.units>1?(result.song?.parts.length!==p.range.units||result.song.totalMs!==p.range.to-p.range.from):result.song)
+    if(p.range?.units>1?(result.song?.units!==p.range.units||result.song.totalMs!==p.range.to-p.range.from):
+      result.song&&(result.song.units!==1||(p.range&&Math.abs(result.song.totalMs-p.range.to+p.range.from)>80)))
       throw Error('This lesson does not match the selected sections.');
     return result;
   }
@@ -159,7 +160,7 @@ export function agentDialog({acceptLesson,acceptTags}){
       $('agentReturn').textContent=t('Review the suggested keywords before publishing.');
     }else{
       $('agentTitle').textContent=t('Make a video lesson');
-      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with DexGuitar 1.3.4 or later.':'Attach your guitar video in Astra and send this sentence.');
+      $('agentExplain').textContent=t(range?.units>1?'Attach the original video in Codex. Send this request with DexGuitar 1.3.5 or later.':'Attach your guitar video in Astra and send this sentence.');
       $('agentReturn').textContent=t('Open the HTML to practice offline. Keep this tab open to save the lesson privately. Uses your Codex quota.');
     }
     $('taskPreview').textContent=prompt;

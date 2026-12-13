@@ -32,7 +32,9 @@ def validate(body):
     tone=body.get('tone','dry' if instrument=='acoustic' else 'glass')
     check(tone in TONES,'Unknown tone')
     raw=body.get("notes")
-    check(type(raw) is list and 1<=len(raw)<=180,"Supply 1 to 180 notes")
+    # Duration, attack spacing and the number of strings bound a playable
+    # phrase. The simulation budget applies to chunks, not the user's score.
+    check(type(raw) is list and raw,"Supply at least one note")
     notes=[]
     for i,row in enumerate(raw):
         msg=f"note {i+1}"

@@ -8,7 +8,12 @@ test('preserve observed strings and sort by onset without mutating the input',()
   assert.equal(normalize(r).notes[0].fret,8);
   assert.equal(r.notes[0].time,1);
 });
-test('reject media, secrets and oversized scores before saving',()=>{
+test('the score editor accepts dense phrases, keeping all voices',()=>{
+  const notes=Array.from({length:408},(_,i)=>({time:Math.floor(i/6)*.4,duration:.2,string:i%6+1,fret:0}));
+  assert.deepEqual(normalize({instrument:'acoustic',notes}).notes,notes);
+  assert.throws(()=>normalize({notes}));
+});
+test('reject media, secrets and impossible simultaneous voices before saving',()=>{
   const row={time:0,duration:.4,midi:67};
   for(const item of [{notes:[row],video:'clip.mov'},{notes:[{...row,token:'do not store'}]},
     {notes:[{...row,technique:{url:'external'}}]},{notes:[row],bpm:240},{notes:Array(181).fill(row)}])

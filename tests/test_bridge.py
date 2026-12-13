@@ -30,6 +30,14 @@ class StudioReturn(unittest.TestCase):
             batch=studio.combine_packets([first,gap,tail],62391)
             self.assertEqual(batch['format'],'dexguitar-sections-v1')
             self.assertIsNone(batch['parts'][1])
+            studio.validate_sections(batch['parts'],batch['totalMs'])
+            two=Path(home)/'split.dglesson'
+            halves=[json.loads(section('half',15).read_text())]*2
+            two.write_text(json.dumps(dict(format=studio.SECTIONS,totalMs=30000,lengths=[15000]*2,parts=halves)))
+            combined=studio.combine_packets([first,two,tail],62391)
+            self.assertEqual(combined['lengths'],[30000,15000,15000,2391])
+            self.assertEqual(len(combined['parts']),4)
+            with self.assertRaises(ValueError):studio.validate_sections(halves,30000,[15001,15000])
             studio.combine_packets([section('c',29),section('d',1.1)],30100)
             for paths,ms in [([first,tail],60000),([first]*11,330000),([gap,gap],60000),
                              ([first,section('e',30,'acoustic')],60000),([first,gap],30000)]:

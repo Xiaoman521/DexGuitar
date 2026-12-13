@@ -13,6 +13,7 @@ sys.path.insert(0,str(ROOT/'core'))
 sys.path.insert(0,str(ROOT/'tools'))
 from planner import Invalid
 from service import render_studio
+from lesson import render_sections
 import astra
 INSPECT=ROOT/"out"/"inspect"
 
@@ -124,7 +125,7 @@ class Studio(SimpleHTTPRequestHandler):
         try:n=int(self.headers.get('Content-Length','0'))
         except ValueError:n=0
         if media and not 0<n<=astra.MAX_BYTES:return self.reply(413,{'error':'Choose media up to 250 MiB.'})
-        if not media and not 0<n<=65536:return self.reply(413,{'error':'Score must be under 64 KiB.'})
+        if not media and not 0<n<=524288:return self.reply(413,{'error':'Score must be under 512 KiB.'})
         try:
             if not verify(auth[7:],self.server.cfg):return self.reply(401,{'error':'Your session expired. Sign in again.'})
         except Exception:return self.reply(503,{'error':'Account verification unavailable.'})
@@ -164,7 +165,7 @@ class Studio(SimpleHTTPRequestHandler):
                 except Exception:
                     return self.reply(500,{'error':'Video reconstruction failed. Check Codex and the video format.'})
             body=json.loads(self.rfile.read(n).decode('utf8'))
-            self.reply(200,render_studio(body))
+            self.reply(200,render_sections(body,lambda piece,start,stop,duration:render_studio(piece,duration)))
         except Invalid as exc:self.reply(422,{'error':str(exc)})
         except (UnicodeError,json.JSONDecodeError,RecursionError):self.reply(400,{'error':'Invalid score.'})
         except Exception:self.reply(500,{'error':'Render failed. Check the score and try a shorter phrase.'})

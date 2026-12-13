@@ -12,7 +12,7 @@ service cloud.firestore {
         && data.bpm is int && data.bpm >= 35 && data.bpm <= 210
         && data.tone in ['glass','dry','drive','ambient']
         && data.duration is number && data.duration > 0 && data.duration < 31
-        && data.count is int && data.count >= 1 && data.count <= 180
+        && data.count is int && data.count >= 1 && data.count <= 360
         && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 400000;
     }
     match /users/{uid}/lessons/{lessonId} {
@@ -83,7 +83,7 @@ service cloud.firestore {
         && d.created == request.time && d.clip is bool
         && d.bpm is int && d.bpm >= 35 && d.bpm <= 210
         && d.duration is number && d.duration > 0 && d.duration < 31
-        && d.count is int && d.count >= 1 && d.count <= 180;
+        && d.count is int && d.count >= 1 && d.count <= 360;
     }
     function validSubmission(id,d) {
       return signedIn() && d.keys().hasOnly(['uid','state']) && d.uid == request.auth.uid

@@ -1,6 +1,6 @@
 import {videoInput} from './video.js';
 import {lessonBacking} from './lesson-range.js';
-import {decodeStudioPacket,joinSong,songInfo,songRecords} from './song.js';
+import {decodeStudioPacket,joinSong,renderResult,songInfo,songRecords} from './song.js';
 import {webBacking,preparedTrack} from './web-backing.js';
 import {lessonTempo} from './pulse.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
@@ -256,7 +256,7 @@ function paintLibrary(id){
       const meta=created?.toDate().toLocaleDateString(chinese()?'zh-CN':'en',{month:'short',day:'numeric'})||'';
       let label={glass:'Glass clean',dry:'Dry',drive:'Blues drive',ambient:'Ambient'}[tone];
       try{if(JSON.parse(payload)?.lesson?.instrument==='acoustic')label='Acoustic guitar'}catch{}
-      const detail=song?song.ids.length+' '+t('sections')+' · '+(song.totalMs/1000).toFixed(1)+' s':t(count+' notes')+' · '+bpm+' BPM';
+      const detail=song?(song.units||song.ids.length)+' '+t('sections')+' · '+(song.totalMs/1000).toFixed(1)+' s':t(count+' notes')+' · '+bpm+' BPM';
       track.append(el('b',title),el('span',detail+' · '+t(label)),el('span',meta+' · '+(mode==='mujoco'?'MuJoCo':t('Browser'))));
       body.append(el('span','▶','play'),track);
       body.onclick=async()=>{
@@ -269,7 +269,7 @@ function paintLibrary(id){
             if(!row.exists())throw Error('Missing lesson section.');
             return JSON.parse(row.data().payload);
           }));
-          if(validSession(id))await showLesson(joinSong(parts,song.totalMs),song.key,true,id);
+          if(validSession(id))await showLesson(joinSong(parts,song.totalMs,song.lengths),song.key,true,id);
         }
         catch(err){if(validSession(id))notice(message(err),true)}
       };
@@ -412,7 +412,8 @@ click('generate',async()=>{
       instrument:$('scoreInstrument').value,notes});
     $('generate').disabled=true;text('generate','Generating…');
     notice(settings.localEngine?'Fitting both hands and simulating string contacts…':'Loading the Python planner and calculating fingerings…');
-    const data=checkedResult(await perform(score));data.keywords=extraTags;
+    const data=renderResult(await perform(score),!settings.localEngine);data.keywords=extraTags;
+    if(data.song)for(const part of data.song.parts)part.keywords=extraTags;
     if(validSession(id))await showLesson(data,doc(library()).id,false,id);
   }catch(err){if(validSession(id))notice(message(err),true)}
   finally{if(validSession(id)){$('generate').disabled=false;text('generate','Generate & save ↗')}}
@@ -466,7 +467,7 @@ async function receiveLesson(result,file,range){
   if(!session)return;
   const id=epoch;
   try{
-    const data=result?.song?joinSong(result.song.parts,result.song.totalMs):checkedResult(result);
+    const data=result?.song?joinSong(result.song.parts,result.song.totalMs,result.song.lengths):checkedResult(result);
     let backing=movie.backing(file);
     if(file&&data.song&&range){
       backing=await lessonBacking(backing,range);
@@ -592,7 +593,7 @@ const movie=videoInput({
       const result=await r.json();
       if(!r.ok)throw Error(result.error||'Rendering failed.');
       if(!validSession(id))return;
-      const data=multi&&result.empty===true?null:checkedResult(result);
+      const data=multi&&result.empty===true?null:renderResult(result);
       if(multi&&data&&Math.abs(data.lesson.duration-(ranges[i].to-ranges[i].from)/1000)>.08)
         throw Error('Invalid lesson section.');
       job.parts.push(data);

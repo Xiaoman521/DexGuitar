@@ -3,7 +3,7 @@
 const bytes64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function replayTrack(encoded,rig,duration,T){
   if(Array.isArray(encoded)){
-    if(encoded.length<2||encoded.length>10||!(duration>30&&duration<=300))throw Error('Invalid lesson duration');
+    if(encoded.length<2||encoded.length>200||!(duration>0&&duration<=300))throw Error('Invalid lesson duration');
     const n=Math.ceil(duration*100),stride=rig.stride;
     const joined=new Float32Array(n*stride);
     let cursor=0,first=-1;

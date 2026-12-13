@@ -1,10 +1,10 @@
 # Event score v1
 
-Use one JSON object up to 64 KiB. See [an example phrase](../assets/demo.json).
+Use one JSON object up to 512 KiB in Studio (64 KiB for the standalone HTTP client). See [an example phrase](../assets/demo.json).
 
 - Set `instrument` to `acoustic` or `electric` before transcription. Older scores without this field use electric guitar. With no tone specified, acoustic uses the unprocessed soundboard signal and electric uses glass.
 
-- `notes` contains 1–180 events. Optional fields are title (1–80 printable characters), bpm (integer 35–210, default 85) and tone (glass, dry, drive or ambient). Timing is always in seconds. BPM labels the tempo and sets tempo-dependent effects. Scale times and durations together when changing tempo.
+- `notes` contains all supported events for this phrase. Studio splits dense passages locally above 360 notes per simulation. Do not thin chords to fit a count. Optional fields are title (1–80 printable characters), bpm (integer 35–210, default 85) and tone (glass, dry, drive or ambient). Timing is always in seconds. BPM labels the tempo and sets tempo-dependent effects. Scale times and durations together when changing tempo.
 - Each row requires time (0 or later) and duration (0.03–6), ending at or before 30 s. Include either midi (integer 40–86), or string and fret. Additional observations must agree. Standard tuning only. Strings 1 through 6 correspond to open MIDI notes 64, 59, 55, 50, 45, 40. Frets are 0–22.
 - Optional finger is 0 for open or muted and 1–4 for index through little. Omit unknown values. Avoid nulls. Optional stroke is down (default) or up. Optional vibrato is a boolean.
 - Use the same time and stroke for up to four chord notes with at least 0.08 s duration each. An acoustic strum can have five or six notes if each has an explicit, distinct string. Separate attacks by at least 0.06 s. Use pick (default) or mute for all tones of a chord.

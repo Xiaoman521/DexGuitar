@@ -32,8 +32,8 @@ def tags(raw):
 
 
 def make_packet(path,only_tags=False):
-    if path.suffix.lower()!='.json' or path.stat().st_size>65536:
-        raise ValueError('Choose a JSON file up to 64 KiB.')
+    if path.suffix.lower()!='.json' or path.stat().st_size>524288:
+        raise ValueError('Choose a JSON file up to 512 KiB.')
     raw=json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(raw,dict):raise ValueError('Expected an object.')
     keywords=tags(raw.pop('keywords',[]))
@@ -53,26 +53,42 @@ def make_packet(path,only_tags=False):
     body=json.loads(dexguitar.encode_score(raw))
     if not (CORE/'service.py').exists():raise ValueError('Install the DexGuitar Engine first.')
     sys.path.insert(0,str(CORE))
-    from inspection import audited_render
-    result=audited_render(body,observations=observations,duration=duration)
-    if source:result['review']['instrumentSource']=source
+    from inspection import audited_sections
+    result=audited_sections(body,observations=observations,duration=duration,keywords=keywords)
+    if result.get('format')==SECTIONS:return result
     return {'format':'dexguitar-lesson-v1','keywords':keywords,'result':result}
 
 
 SECTIONS='dexguitar-sections-v1'
-MAX_BATCH_BYTES=4_004_096
+MAX_BATCH_BYTES=20_000_000
 
 
-def validate_sections(parts,total_ms):
-    if (type(total_ms) is not int or not 30000<total_ms<=300000 or
-            not isinstance(parts,list) or len(parts)!=(total_ms+29999)//30000):
-        raise ValueError('Choose 2–10 consecutive sections matching the requested duration.')
-    guitar=None
+def unit_lengths(total_ms):
+    if type(total_ms) is not int or not 200<=total_ms<=300000:
+        raise ValueError('Check the selected duration.')
+    lengths=[]
     remaining=total_ms
-    for packet in parts:
+    while remaining:
         # Keep sub-200 ms tails playable, as in studio/lesson-range.js.
         length=29000 if 30000<remaining<30200 else min(remaining,30000)
+        lengths.append(length)
         remaining-=length
+    return lengths
+
+
+def validate_sections(parts,total_ms,lengths=None):
+    units=unit_lengths(total_ms)
+    if lengths is None:lengths=units.copy()
+    if (not isinstance(parts,list) or not isinstance(lengths,list) or
+            not 2<=len(parts)<=200 or len(parts)!=len(lengths)):
+        raise ValueError('Check the number of lesson pieces.')
+    guitar=None
+    left=0
+    for packet,length in zip(parts,lengths):
+        if not left and units:left=units.pop(0)
+        if type(length) is not int or not 30<=length<=left:
+            raise ValueError('Check the selected section boundaries.')
+        left-=length
         if packet is None:continue
         if (not isinstance(packet,dict) or packet.get('format')!='dexguitar-lesson-v1' or
                 set(packet)!={'format','keywords','result'} or
@@ -84,29 +100,40 @@ def validate_sections(parts,total_ms):
         duration=lesson['duration']
         if (result['mode']!='mujoco' or not result['replay'] or
                 type(duration) not in (int,float) or not 0<duration<=30 or abs(duration*1000-length)>80 or
-                result['sound']['length']!=duration or not lesson['events'] or
+                result['sound']['length']!=duration or not 1<=len(lesson['events'])<=360 or
                 len(result['score']['notes'])!=len(lesson['events'])):
             raise ValueError('Check the duration, score and simulation of each section.')
         current=lesson.get('instrument','electric')
         if current not in ('electric','acoustic') or guitar and guitar!=current:
             raise ValueError('Use one guitar type throughout a lesson.')
         guitar=current
+    if left or units:raise ValueError('Incomplete lesson timeline.')
     if not guitar:raise ValueError('At least one section must contain playable guitar.')
 
 
 def combine_packets(paths,total_ms):
-    if not 2<=len(paths)<=10:raise ValueError('Choose 2–10 lesson sections.')
-    parts=[]
-    for path in paths:
+    units=unit_lengths(total_ms)
+    if not 2<=len(paths)==len(units):raise ValueError('Choose 2–10 matching lesson sections.')
+    parts=[];lengths=[]
+    for path,ms in zip(paths,units):
         if str(path)=='-':
             parts.append(None)
-        elif path.suffix.lower()=='.dglesson' and path.stat().st_size<=400000:
+        elif path.suffix.lower()=='.dglesson' and path.stat().st_size<=MAX_BATCH_BYTES:
             packet=json.loads(path.read_bytes())
-            if packet is None:raise ValueError('Use - only for a silent section.')
+            if not isinstance(packet,dict):raise ValueError('Choose an inspected lesson.')
+            if packet.get('format')==SECTIONS:
+                if packet['totalMs']!=ms or set(packet)!={'format','totalMs','parts','lengths'}:
+                    raise ValueError('Dense phrase does not match its selected duration.')
+                validate_sections(packet['parts'],ms,packet['lengths'])
+                parts.extend(packet['parts']);lengths.extend(packet['lengths'])
+                continue
             parts.append(packet)
         else:raise ValueError('Choose short .dglesson files in playback order.')
-    validate_sections(parts,total_ms)
-    return {'format':SECTIONS,'totalMs':total_ms,'parts':parts}
+        lengths.append(ms)
+    validate_sections(parts,total_ms,lengths)
+    out={'format':SECTIONS,'totalMs':total_ms,'parts':parts}
+    if lengths!=units:out['lengths']=lengths
+    return out
 
 
 def html_page(result,video=None,lang='zh'):
@@ -182,8 +209,8 @@ def main():
             raise ValueError('Choose an inspected .dglesson.')
         payload=args.deliver.read_bytes()
         packet=json.loads(payload)
-        if packet.get('format')==SECTIONS and set(packet)=={'format','totalMs','parts'}:
-            validate_sections(packet['parts'],packet['totalMs'])
+        if packet.get('format')==SECTIONS and set(packet)<={'format','totalMs','parts','lengths'}:
+            validate_sections(packet['parts'],packet['totalMs'],packet.get('lengths'))
         elif len(payload)>400000 or packet.get('format')!='dexguitar-lesson-v1' or 'result' not in packet:
             raise ValueError('Invalid Studio lesson.')
     else:
@@ -195,10 +222,19 @@ def main():
             raise ValueError(f'Choose a new {suffix} and report file.')
         packet=make_packet(args.score,args.keywords_only)
         payload=json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
-        if len(payload)>400000:raise ValueError('Split the phrase and retry.')
+        if len(payload)>(MAX_BATCH_BYTES if packet['format']==SECTIONS else 400000):
+            raise ValueError('The exported lesson is too large.')
         if 'result' in packet:
             from inspection import markdown
             write_new(report,markdown(packet['result'],args.language).encode())
+        elif packet['format']==SECTIONS:
+            from inspection import markdown
+            validate_sections(packet['parts'],packet['totalMs'],packet['lengths'])
+            lines=[];offset=0
+            for part,ms in zip(packet['parts'],packet['lengths']):
+                lines.append(f"## +{offset/1000:.3f} s\n\n"+markdown(part['result'],args.language))
+                offset+=ms
+            write_new(report,'\n'.join(lines).encode())
         write_new(out,payload)
     if 'result' in packet:
         result=packet['result']
@@ -207,8 +243,13 @@ def main():
             from inspection import diagnostic_markdown
             print(diagnostic_markdown(result),flush=True)
         if args.html:write_new(args.html,html_page(result,args.embed_reference,args.language))
-    elif packet.get('format')==SECTIONS and args.html:
-        write_new(args.html,html_page(packet,args.embed_reference,args.language))
+    elif packet.get('format')==SECTIONS:
+        if args.diagnostics:
+            sys.path.insert(0,str(CORE))
+            from inspection import diagnostic_markdown
+            for part in packet['parts']:
+                if part:print(diagnostic_markdown(part['result']),flush=True)
+        if args.html:write_new(args.html,html_page(packet,args.embed_reference,args.language))
     if args.pair or args.offer:
         try:
             if args.pair:

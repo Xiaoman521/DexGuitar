@@ -1,9 +1,9 @@
-import {keywords,checkPerformance} from './exchange.js';
+import {keywords,checkPerformance,partNotes} from './exchange.js';
 const fields = new Set(['time','duration','string','fret','midi','finger','stroke','technique','slide_to','vibrato']);
 const tones=['glass','dry','drive','ambient'];
 function check(value,msg) { if (!value) throw new Error(msg); }
 export function normalize(raw) {
-  check(raw && Array.isArray(raw.notes) && raw.notes.length>0 && raw.notes.length<=180,'Provide a score with 1–180 notes.');
+  check(raw && Array.isArray(raw.notes) && raw.notes.length>0,'Provide at least one note.');
   check(Object.keys(raw).every(k=>['notes','title','bpm','tone','instrument'].includes(k)),'Choose a timed score JSON. Remove extra fields and source media.');
   const {title='New lesson',bpm=85,instrument,tone=instrument==='acoustic'?'dry':'glass'}=raw;
   check(instrument===undefined||['electric','acoustic'].includes(instrument),'Unknown guitar type.');
@@ -23,15 +23,22 @@ export function normalize(raw) {
     check(n.midi!==undefined || (n.string!==undefined&&n.fret!==undefined),fail+' Specify a MIDI note or a string and fret.');
     return {...n};
   }).sort((a,b)=>a.time-b.time);
+  let last=-1,grip=0;
+  for(const n of notes){
+    const ms=Math.round(n.time*1000);
+    grip=ms===last?grip+1:1;
+    check(grip<=(instrument==='acoustic'?6:4),'Choose a valid chord.');
+    last=ms;
+  }
   const result={title:title.trim(),tone,bpm,notes};
   if(instrument)result.instrument=instrument;
-  check(new TextEncoder().encode(JSON.stringify(result)).length<=65536,'Maximum score size is 64 KiB.');
+  check(new TextEncoder().encode(JSON.stringify(result)).length<=524288,'Maximum score size is 512 KiB.');
   return result;
 }
 export function checkedResult(data) {
   const sound=data?.sound,lesson=data?.lesson;
   check(['mujoco','browser'].includes(data?.mode) && lesson && sound && Number.isFinite(sound.length) && sound.length>0 && sound.length<31,'Invalid saved lesson.');
-  check(Array.isArray(sound.events) && sound.events.length===lesson.events?.length && sound.events.length<=180,'Invalid performance data.');
+  check(Array.isArray(sound.events) && sound.events.length===lesson.events?.length && sound.events.length<=partNotes,'Invalid performance data.');
   check(Number.isInteger(sound.bpm)&&sound.bpm>=35&&sound.bpm<=210&&Array.isArray(sound.fx?.params)&&sound.fx.params.length===5,'Invalid effect settings.');
   for(const e of sound.events)check(Number.isFinite(e.start)&&e.start>=0&&e.start<=31&&Number.isFinite(e.end)&&e.end<=31&&e.end>=0&&Number.isInteger(e.pitch)&&e.pitch>=40&&e.pitch<=86,'Invalid note.');
   check(lesson.duration===sound.length && typeof lesson.title==='string','Invalid lesson.');

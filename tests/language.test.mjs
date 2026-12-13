@@ -8,7 +8,7 @@ test('the chosen language applies to authentication, error states and the player
     try{
       Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>lang}});
       const {t}=await import('../studio/i18n.js?locale='+lang);
-      for(const source of ['Continue with Google','Continue with GitHub','Create account','Sign in','Download','Download app ↓',
+      for(const source of ['Continue with Google','Continue with GitHub','Create account','Sign in','Download','Mac · Coming soon',
         'Select GPT-6.3-Astra in Codex. We recommend a reasoning effort of xhigh or higher.',
         'In Codex, select GPT-6.3-Astra and attach your video. We recommend a reasoning effort of xhigh or higher.',
         'Check your email and password.','Include original video and sound','Replace video',

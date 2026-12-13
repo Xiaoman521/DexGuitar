@@ -1,7 +1,7 @@
 // The browser never sends an account token, score or video to the loopback listener.
 const fail=()=>{throw new Error('Invalid lesson or keywords.')};
-// Ten separately validated short lessons plus a small private wrapper.
-export const maxLessonBytes=4004096;
+// Chunk budgets apply to rendered pieces, never to a player's selection.
+export const partNotes=360, maxLessonBytes=20000000;
 const ensure=v=>{if(!v)fail()};
 const numeric=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x,min,max)=>Number.isInteger(x)&&numeric(x,min,max);
@@ -67,10 +67,10 @@ export function checkPerformance(data){
     const r=data.review;
     obj(r,['markers','wave','uncertain','missed','noPick','before','input','coverage','changed','offbeat','removed','pitchCheck','instrumentSource']);
     if('instrumentSource' in r)ensure(['manual','visual','estimated','fallback'].includes(r.instrumentSource));
-    if('before' in r)ensure(integer(r.before,0,180));
+    if('before' in r)ensure(integer(r.before,0,partNotes));
     if('input' in r)ensure(['audio_video','frames_features','unknown'].includes(r.input));
     for(const key of ['noPick','changed','offbeat','pitchCheck']){
-      if(key in r)ensure(Array.isArray(r[key])&&r[key].length<=180&&r[key].every(time));
+      if(key in r)ensure(Array.isArray(r[key])&&r[key].length<=partNotes&&r[key].every(time));
     }
     if('removed' in r){
       ensure(Array.isArray(r.removed)&&r.removed.length<=720);
@@ -78,7 +78,7 @@ export function checkPerformance(data){
         ['finger','slide','vibrato','technique'].includes(item[1]));
     }
     if('missed' in r){
-      ensure(Array.isArray(r.missed)&&r.missed.length<=180);
+      ensure(Array.isArray(r.missed)&&r.missed.length<=partNotes);
       for(const issue of r.missed)ensure(Array.isArray(issue)&&issue.length===4&&time(issue[0])&&integer(issue[1],1,4)&&integer(issue[2],1,6)&&integer(issue[3],0,22));
     }
     if('coverage' in r){
@@ -90,8 +90,8 @@ export function checkPerformance(data){
           x=>['pitch','timing','string','fret','finger','stroke','technique','slide','vibrato','mute','missing'].includes(x)));
       }
     }
-    ensure(Array.isArray(r.markers)&&r.markers.length<=180&&Array.isArray(r.wave)&&r.wave.length===420&&
-      r.wave.every(v=>numeric(v,0,1))&&Array.isArray(r.uncertain)&&r.uncertain.length<=180&&r.uncertain.every(time));
+    ensure(Array.isArray(r.markers)&&r.markers.length<=500&&Array.isArray(r.wave)&&r.wave.length===420&&
+      r.wave.every(v=>numeric(v,0,1))&&Array.isArray(r.uncertain)&&r.uncertain.length<=500&&r.uncertain.every(time));
     for(const mark of r.markers){obj(mark,['time','x','y']);ensure(time(mark.time)&&numeric(mark.x,0,1)&&numeric(mark.y,0,1))}
   }
   const {mode,lesson:l,sound:s}=data;
@@ -100,10 +100,10 @@ export function checkPerformance(data){
   if('instrument' in l)ensure(['electric','acoustic'].includes(l.instrument));
   ensure(typeof l.title==='string'&&l.title.trim()&&l.title.length<=80&&numeric(l.duration,.03,30.3));
   ensure(integer(l.bpm,35,210)&&['ambient','drive','dry','glass'].includes(l.tone));
-  ensure(Array.isArray(l.events)&&integer(l.events.length,1,180));
+  ensure(Array.isArray(l.events)&&integer(l.events.length,1,partNotes));
   if(l.checks!=null){
     obj(l.checks,['targets','fretted','strokes','releases']);
-    for(const key of ['targets','fretted','strokes','releases'])ensure(integer(l.checks[key],0,180));
+    for(const key of ['targets','fretted','strokes','releases'])ensure(integer(l.checks[key],0,partNotes));
     ensure(l.checks.fretted<=l.checks.targets&&l.checks.releases<=l.checks.strokes);
   }
   ensure(mode==='mujoco'?!!l.checks:!l.checks);

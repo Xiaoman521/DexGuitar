@@ -33,8 +33,8 @@ def encode_score(body):
         raise ValueError("Only a title, bpm, tone, instrument and notes can be submitted.")
     if body.get("instrument","electric") not in ("acoustic","electric"):
         raise ValueError("Unknown guitar type.")
-    if not isinstance(body.get("notes"),list) or not 1<=len(body["notes"])<=180:
-        raise ValueError("Enter 1–180 notes.")
+    if not isinstance(body.get("notes"),list) or not body["notes"]:
+        raise ValueError("Enter at least one note.")
     if not isinstance(body.get("title",""),str) or len(body.get("title",""))>80:
         raise ValueError("Title must be text up to 80 characters.")
     if body.get("tone","glass") not in ("glass","dry","drive","ambient") or type(body.get("bpm",85)) is not int:

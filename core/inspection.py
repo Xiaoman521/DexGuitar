@@ -103,11 +103,38 @@ def audited_render(score,*,observations=None,duration=None,uncertain=(),markers=
             if tones and not any(abs(notes[0]['midi']-m-o)<=1 for m in tones for o in (0,12,-12,24,-24)):
                 pitch_check.add(t)
     uncertain=set(uncertain)|pitch_check|{t for t,_ in removed}|set(v for v in src.get('uncertain',[]) if type(v) in (int,float) and 0<=v<=length)
-    review.update(before=first,changed=sorted(changed),uncertain=sorted(uncertain|changed|offbeat)[:180],
+    review.update(before=first,changed=sorted(changed),uncertain=sorted(uncertain|changed|offbeat),
                   offbeat=sorted(offbeat),markers=list(markers),wave=list(wave) or [.04]*420,
                   input=src.get('input') if src.get('input') in INPUTS else 'unknown',
                   coverage=windows,removed=[list(x) for x in sorted(set(removed))],pitchCheck=sorted(pitch_check))
     return result
+
+
+def audited_sections(score,*,observations=None,duration=None,keywords=(),**evidence):
+    """Keep every observation on the same clock as its local notes."""
+    from lesson import render_sections
+    src=observations or {}
+    span=duration or 30
+    def render(piece,start,stop,length):
+        obs=src
+        local=evidence
+        if piece is not score:
+            def inside(t):return start<=t<stop
+            def shift(t):return round(t-start,3)
+            obs=dict(src,duration=length,
+                     coverage=[dict(w,start=max(0,shift(w['start'])),end=min(length,shift(w['end'])))
+                               for w in src.get('coverage',[]) if w['start']<stop and w['end']>start],
+                     uncertain=[shift(t) for t in src.get('uncertain',[]) if inside(t)])
+            local={k:[shift(t) for t in evidence.get(k,[]) if inside(t)] for k in ('onsets','uncertain')}
+            for key in ('removed','peaks'):
+                local[key]=[(shift(t),*rest) for t,*rest in evidence.get(key,[]) if inside(t)]
+            local['markers']=[dict(m,time=shift(m['time'])) for m in evidence.get('markers',[]) if inside(m['time'])]
+            wave=evidence.get('wave',[])
+            if wave:local['wave']=[wave[min(len(wave)-1,int((start+(i+.5)*length/420)*len(wave)/span))] for i in range(420)]
+        result=audited_render(piece,observations=obs,duration=length,**local)
+        if src.get('instrumentSource'):result['review']['instrumentSource']=src['instrumentSource']
+        return result
+    return render_sections(score,render,duration,keywords)
 
 
 def stamp(t):

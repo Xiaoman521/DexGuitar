@@ -24,6 +24,11 @@ const example={title:'Smoke test',schema:1,created:serverTimestamp(),mode:'brows
   bpm:85,tone:'glass',duration:.5,payload:'{}'};
 try{
   await setDoc(ref,example);
+  const dense=doc(a.db,prefix+'/'+randomUUID());
+  await setDoc(dense,{...example,count:360});
+  assert.equal((await getDoc(dense)).data().count,360);
+  await deleteDoc(dense);
+  await denied(setDoc(dense,{...example,count:361}));
   assert.equal((await getDoc(ref)).data().title,example.title);
   await denied(setDoc(doc(a.db,prefix+'/'+randomUUID()),{...example,rawVideo:'forbidden'}));
   await denied(setDoc(doc(a.db,prefix+'/'+randomUUID()),{...example,payload:'!'.repeat(400001)}));
