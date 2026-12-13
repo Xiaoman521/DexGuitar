@@ -1,6 +1,7 @@
 import {collection,doc,getDocs,getDoc,query,orderBy,where,limit,startAfter,serverTimestamp,Bytes,
   writeBatch,deleteDoc,setDoc} from 'firebase/firestore/lite';
-import {keywords,normalizeTerm,searchIndex,publicPerformance,checkPerformance,validId} from './exchange.js';
+import {keywords,normalizeTerm,publicPerformance,checkPerformance,validId} from './exchange.js';
+import {indexedTone,postTerms} from './catalog.js';
 
 export const clipLimit=900*1024;
 export const termsVersion='research-v1';
@@ -32,7 +33,7 @@ export function community(db,uid){
     const payload=publicPerformance(data,title);
     requireValid(new TextEncoder().encode(payload).length<=400000);
     const {bpm,duration,events}=data.lesson;
-    const post={title,alias,tags,terms:searchIndex(title,alias,tags),created:serverTimestamp(),bpm,duration,count:events.length,clip:!!form.clip};
+    const post={title,alias,tags,terms:postTerms(title,alias,tags,data.lesson.tone),created:serverTimestamp(),bpm,duration,count:events.length,clip:!!form.clip};
     if(form.clip){
       const {mime,bytes}=form.clip;
       requireValid(['video/webm','video/mp4'].includes(mime)&&bytes.length<=clipLimit);
@@ -55,7 +56,7 @@ export function community(db,uid){
     requireValid(d&&validId(snapshot.id));
     const tags=keywords(d.tags);
     return {id:snapshot.id,title:clean(d.title,80),alias:clean(d.alias,32),tags,
-      bpm:d.bpm,duration:d.duration,count:d.count,clip:d.clip===true};
+      created:d.created?.toMillis()||0,tone:indexedTone(d.terms),bpm:d.bpm,duration:d.duration,count:d.count,clip:d.clip===true};
   }
   async function list(term,cursor){
     const key=normalizeTerm(term).slice(0,80);
@@ -67,6 +68,10 @@ export function community(db,uid){
       try{items.push(metadata(snapshot))}catch{/* One invalid publication cannot hide the rest. */}
     }
     return {items,more:snapshots.size===12?snapshots.docs.at(-1):null};
+  }
+  async function lookup(id){
+    const post=await getDoc(item(id).post);
+    return post.exists()?metadata(post):null;
   }
   async function open(id){
     const ref=item(id);
@@ -83,5 +88,5 @@ export function community(db,uid){
     requireValid(bytes.length<=clipLimit&&['video/mp4','video/webm'].includes(data.mime));
     return {mime:data.mime,bytes};
   }
-  return {status,consent,publish,remove,list,open,clip};
+  return {status,consent,publish,remove,list,lookup,open,clip};
 }

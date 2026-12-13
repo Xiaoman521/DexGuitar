@@ -1,3 +1,4 @@
+import {studyInfo} from '../studio/catalog.js';
 import {stageTemplate} from './performance.mjs';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
@@ -12,9 +13,20 @@ await mkdir('dist/'+runtime,{recursive:true});
 await mkdir('dist/player',{recursive:true});
 await packHand();
 await stageTemplate();
-for (const name of ['index.html','return.html','style.css','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
+for (const name of ['index.html','return.html','pick.svg','mark.svg','chord.webp','showcase.js','manifest.webmanifest'])
   await copyFile('studio/'+name,'dist/'+name);
-await writeFile('dist/style.css',(await readFile('dist/style.css','utf8'))+'\n'+await readFile('studio/video.css','utf8'));
+const css=await Promise.all(['style','video','plaza'].map(file=>readFile('studio/'+file+'.css','utf8')));
+await writeFile('dist/style.css',css.join('\n'));
+const studies=[];
+await mkdir('dist/studies',{recursive:true});
+const studyHash=createHash('sha256');
+for(const slug of ['driftwood','afterglow','copper-wire','open-skies','half-light','sixteenth-street']){
+  const file='studies/'+slug+'.json';
+  const raw=await readFile('studio/'+file,'utf8');
+  studies.push(studyInfo(slug,JSON.parse(raw)));
+  studyHash.update(raw);
+  await writeFile('dist/'+file,raw);
+}
 for (const name of ['pyodide.mjs','pyodide.asm.mjs','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'])
   await copyFile('node_modules/pyodide/'+name,'dist/'+runtime+name);
 const worker=(await readFile('studio/planner-worker.js','utf8')).replaceAll('__PYODIDE__/',runtime);
@@ -23,12 +35,13 @@ for (const name of ['planner.py','lesson.py']) await copyFile('core/'+name,'dist
 for(const name of ['three.js','player.html']) await copyFile('skills/dexguitar/assets/'+name,'dist/player/'+name);
 for(const name of ['LICENSE','THIRD_PARTY.md']) await copyFile(name,'dist/'+name);
 await build({entryPoints:['studio/app.js'],bundle:true,minify:true,target:'es2022',format:'esm',
-    legalComments:'linked',outfile:'dist/app.js'});
+    define:{__DEX_STUDIES__:JSON.stringify(studies)},legalComments:'linked',outfile:'dist/app.js'});
 await build({entryPoints:['studio/audio-worker.js'],bundle:true,minify:true,target:'es2022',
     legalComments:'inline',outfile:'dist/audio-worker.js'});
 // The HTML and its workers must load the same generation of player and score code.
 const hash=createHash('sha256');
-for(const file of ['style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
+hash.update(studyHash.digest());
+for(const file of ['pick.svg','style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
                    'python/planner.py','python/lesson.py','player/player.html','player/performance.html','player/three.js','hand.json'])
   hash.update(await readFile('dist/'+file));
 const revision=hash.digest('hex').slice(0,16);

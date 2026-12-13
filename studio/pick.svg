@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 260" fill="none">
+  <defs>
+    <path id="cut" d="M27 80C22 57 32 39 56 28C97 9 188 9 232 28C253 37 264 56 259 80C248 131 202 196 162 230C150 241 138 241 126 230C85 195 39 131 27 80Z"/>
+    <linearGradient id="edge" x1=".07" y1=".18" x2=".89" y2=".79">
+      <stop stop-color="#eaffbe"/><stop offset=".11" stop-color="#697e53"/><stop offset=".25" stop-color="#f2ffec"/>
+      <stop offset=".37" stop-color="#659b6c"/><stop offset=".59" stop-color="#ecffe4"/><stop offset=".76" stop-color="#365643"/>
+      <stop offset=".89" stop-color="#90bc95"/><stop offset="1" stop-color="#e9ffd7"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".22" x2=".81" y2=".95">
+      <stop stop-color="#ecfff5" stop-opacity=".68"/><stop offset=".12" stop-color="#accdb9" stop-opacity=".45"/>
+      <stop offset=".39" stop-color="#576f63" stop-opacity=".68"/><stop offset=".58" stop-color="#2c584b" stop-opacity=".53"/>
+      <stop offset=".91" stop-color="#baff63" stop-opacity=".45"/><stop offset="1" stop-color="#eeffcd" stop-opacity=".92"/>
+    </linearGradient>
+    <radialGradient id="core" cx=".58" cy=".8" r=".77">
+      <stop offset=".04" stop-color="#0f2520" stop-opacity=".82"/><stop offset=".68" stop-color="#233e38" stop-opacity=".53"/>
+      <stop offset=".93" stop-color="#cdf98f" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity=".65"/>
+    </radialGradient>
+    <radialGradient id="lit"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+    <linearGradient id="b" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="white"/><stop offset=".64" stop-color="#e3ffbc"/><stop offset="1" stop-color="#acf27a"/>
+    </linearGradient>
+    <clipPath id="mask"><use href="#cut"/></clipPath>
+    <g id="signal" stroke-linecap="round" stroke-width="8.5">
+      <path d="M109 104v12m17-27v42m17-63v84m17-63v42m17-27v12"/>
+    </g>
+  </defs>
+  <use href="#cut" transform="translate(-4,8)" fill="#18342c" fill-opacity=".85" stroke="url(#edge)" stroke-width="4"/>
+  <use href="#cut" transform="translate(-2,5)" fill="url(#glass)" stroke="url(#edge)" stroke-width="5" opacity=".83"/>
+  <use href="#cut" fill="url(#core)" stroke="url(#edge)" stroke-width="3"/>
+  <use href="#cut" fill="url(#glass)" stroke="url(#edge)" stroke-width="1.5"/>
+  <g clip-path="url(#mask)">
+    <path d="M12 0H263C197 16 119 118 37 132Z" fill="#e4ffec" opacity=".12"/>
+    <path d="M47 170C120 117 153 44 266 40L258 2C130 37 113 106 40 143Z" fill="url(#lit)" opacity=".09"/>
+    <ellipse cx="218" cy="35" rx="79" ry="31" fill="url(#lit)" opacity=".28"/>
+    <ellipse cx="155" cy="228" rx="83" ry="16" transform="rotate(-49 155 228)" fill="url(#lit)" opacity=".65"/>
+    <use href="#cut" transform="translate(6,5) scale(.96)" stroke="url(#edge)" stroke-width=".9" opacity=".76"/>
+    <use href="#cut" transform="translate(10,8) scale(.93)" stroke="#f4ffe5" stroke-width=".55" opacity=".36"/>
+    <use href="#signal" transform="translate(-1,2)" stroke="#13291a" opacity=".72"/>
+    <use href="#signal" stroke="url(#b)"/>
+  </g>
+  <ellipse cx="79" cy="20.5" rx="56" ry="3" transform="rotate(-13 79 20.5)" fill="url(#lit)"/>
+  <ellipse cx="251" cy="106" rx="36" ry="2.5" transform="rotate(-68 251 106)" fill="url(#lit)"/>
+</svg>

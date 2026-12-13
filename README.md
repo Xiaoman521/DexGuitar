@@ -10,7 +10,7 @@
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
 
-**[打开练习室](https://dexguitar-b75da6e13d.web.app/) · [设计理念](#设计理念) · [试弹示例](#先试试这六秒) · [下载应用](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [使用文档](#开发与文档) · [English](README.en.md)**
+**[打开练习室](https://dexguitar-b75da6e13d.web.app/) · [社区广场](https://dexguitar-b75da6e13d.web.app/#community) · [设计理念](#设计理念) · [试弹示例](#先试试这六秒) · [下载应用](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [使用文档](#开发与文档) · [English](README.en.md)**
 
 </div>
 
@@ -91,6 +91,8 @@ DexGuitar 把这些线索整理成按时间排列的演奏事件，再用 MuJoCo
 
 - 私人曲库同步课程、乐谱和练习信息，原片留在设备上。导出 HTML 时可勾选「包含视频」，收到文件的人可以提取内嵌视频。
 - 在「我的曲库」中打开课程，点「分享」，核对标题、昵称和中英文关键词。可以用「生成关键词」补词或导入 `.dgtags`。仅补词时只发送音乐特征。
+- 登录后进入[社区广场](https://dexguitar-b75da6e13d.web.app/#community)，可以从六段官方示范开始。点作品上的 BPM 设置节拍器，点「练习」打开双手示范。收藏仅保存在当前浏览器或 Mac 客户端。
+- 搜索可查找作品、作者和关键词。筛选和排序作用于已加载的作品，点「加载更多」可扩大范围。旧版发布的作品没有音色索引，在「全部音色」下仍然可见。
 - 社区分享需另行确认，可选附上有权公开的视频片段，最长 30 秒、最大 900 KiB。登录用户可搜索、查看和复制课程。「下架作品」会保留私人课程，已被他人保存的副本仍可使用。研究授权单独选择，默认关闭。
 
 </details>

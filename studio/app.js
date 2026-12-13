@@ -9,7 +9,9 @@ import example from '../skills/dexguitar/assets/demo.json';
 import {checkedResult,normalize,record} from './data.js';
 import {webConfig} from './config.js';
 
-import {decodePacket,keywords,splitTags,suggestedTags,musicSummary,validId} from './exchange.js';
+import {checkPerformance,decodePacket,keywords,splitTags,suggestedTags,musicSummary,validId} from './exchange.js';
+import {visibleTags} from './catalog.js';
+import {createPlaza} from './plaza.js';
 import {community} from './community.js';
 import {agentDialog} from './agent.js';
 import {prepareClip} from './clip.js';
@@ -25,10 +27,18 @@ const hide=(id,value=true)=>$(id).hidden=value;
 const click=(id,fn)=>$(id).addEventListener('click',fn);
 const pages=['welcome','studio','viewer','plaza'];
 let auth,db,settings,session,register=false,notes=[],editing=-1,last=null,loading=false;
-let shared=null,publicMeta=null,privateSaved=false,extraTags=[],gallery=[],pageToken=0,renderTicket=0,libraryRows=[],libraryDirty=true;
+let shared=null,publicMeta=null,privateSaved=false,extraTags=[],pageToken=0,renderTicket=0,libraryRows=[],libraryDirty=true;
 let active=null,html='',saveId=null,plannerWorker,previewWorker,epoch=0;
 const form=$('noteForm');
-function page(id) { pages.forEach(k=>hide(k,k!==id)); window.scrollTo(0,0); }
+function page(id){
+  if(id!=='plaza')plaza.leave();
+  pages.forEach(k=>hide(k,k!==id));window.scrollTo(0,0);
+  hide('mainNav',id!=='plaza'&&id!=='studio');
+  for(const [button,view] of [['returnStudio','studio'],['browse','plaza']]){
+    if(id===view)$(button).setAttribute('aria-current','page');
+    else $(button).removeAttribute('aria-current');
+  }
+}
 function notice(msg='',warn=false) {
   text('notice',msg);hide('notice',!msg);$('notice').classList.toggle('warning',warn);
 }
@@ -202,7 +212,7 @@ async function loadLibrary(append=false){
     last=snapshot.docs.at(-1)||last;libraryDirty=false;
     paintLibrary(id);hide('more',snapshot.size<12);
   }catch(err){if(validSession(id))notice('Library · '+message(err),true)}
-  finally{if(validSession(id))loading=false}
+  finally{if(validSession(id)){loading=false;if($('selectShare').open)paintChoices()}}
 }
 function paintLibrary(id){
     $('lessons').replaceChildren();
@@ -322,7 +332,7 @@ click('generate',async()=>{
 click('retry',()=>saveLesson(active,saveId,epoch));
 function back(edit){
   if(!$('retry').hidden&&!confirm(t('This lesson has not synced. Leave without saving?')))return;
-  if(publicMeta){unroute();clearPlayer();openPlaza();return}
+  if(publicMeta){unroute();clearPlayer();openPlaza(true);return}
   if(edit&&active)loadScore(active.score,active.keywords);
   clearPlayer();notice();page('studio');if(libraryDirty)loadLibrary();
 }
@@ -351,7 +361,7 @@ click('downloadLesson',async()=>{
   if(ticket===renderTicket)download(html.replace('__DG_REFERENCE__',source),'html','text/html');
 });
 // Studio and the local Skill exchange only a bounded, authenticated result.
-let cursor=null,term='',clipAbort=null,excerpt=null,previewURL='',working=false,dialogRev=0;
+let clipAbort=null,excerpt=null,previewURL='',working=false,dialogRev=0;
 const assistant=agentDialog({
   acceptLesson:data=>receiveLesson(data,movie.file()),
   acceptTags:tags=>{
@@ -376,9 +386,13 @@ function resetFeatures(){
   assistant.cancel();movie.reset();localOriginals.clear();
   for(const dlg of ['rights','publish'])$(dlg).close();
   $('publishForm').reset();clearClip();
-  $('publicList').replaceChildren();$('query').value='';gallery=[];cursor=null;term='';
+  plaza.reset(session?.uid);$('selectShare').close();$('shareChoices').replaceChildren();
   $('permalink').value='';$('rightsTitle').textContent='';$('byline').textContent='';
   libraryRows=[];libraryDirty=true;extraTags=[];
+}
+function renderByline(){
+  const tags=publicMeta?visibleTags(publicMeta.tags,chinese()):[];
+  $('byline').textContent=publicMeta?[publicMeta.alias,...tags.map(tag=>'#'+tag)].join('  ·  '):'';
 }
 function showActions(){
   const pub=!!publicMeta;
@@ -388,7 +402,7 @@ function showActions(){
   hide('editLesson');hide('downloadScore');
   hide('copyPublic',!pub);hide('byline',!pub);
   hide('watchClip',!publicMeta?.clip);
-  $('byline').textContent=pub?[publicMeta.alias,...publicMeta.tags.map(tag=>'#'+tag)].join('  ·  '):'';
+  renderByline();
   text('back',pub?'← Community':'← Studio');
 }
 const movie=videoInput({
@@ -411,7 +425,7 @@ click('generateTags',()=>{if(privateSaved&&active)assistant.open(musicSummary(ac
 // Personal consent and community visibility are distinct, reversible decisions.
 function linkFor(id){
   const base=settings.projectId==='dexguitar-b75da6e13d'?'https://dexguitar-b75da6e13d.web.app/':location.origin+location.pathname;
-  return base+'#learn/'+id;
+  return base+(validId(id)?'#learn/':'#study/')+id;
 }
 async function copyLink(){
   if(!saveId)return;
@@ -532,63 +546,80 @@ click('retract',async()=>{
   }catch(e){if(rev===dialogRev){statusError('publishState',e);$('retract').disabled=false}}
 });
 
-// Fetch only searchable metadata while browsing. The selected performance
-// and an optional clip are separate, on-demand reads.
-function tagButton(word){
-  const b=el('button','#'+word,'keyword');b.type='button';b.onclick=()=>search(word);
-  return b;
+// No lesson body or original clip is fetched while browsing.
+const studies=__DEX_STUDIES__;
+const plaza=createPlaza({studies,getFeed:()=>shared,open:readPost,explain:e=>t(message(e))});
+function unroute(){
+  if(/^#(community$|learn\/|study\/)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
 }
-function drawGallery(){
-  const suggestions=chinese()?['滑音','击勾弦','揉弦','和弦','指法']:['Slide','Legato','Vibrato','Chords','Fingering'];
-  $('tagBar').replaceChildren(...suggestions.map(tagButton));
-  $('publicList').replaceChildren();
-  for(const item of gallery){
-    const card=el('article','','publicCard'),button=el('button','','launchLesson');
-    const cover=el('span','','cover'),track=el('span','','track'),tags=el('div','','actions');
-    cover.append(el('span','▶','play'),el('small',(item.clip?t('Video + 3D'):'3D · TAB')+'  /  '+item.bpm+' BPM  /  '+item.duration.toFixed(1)+' s'));
-    track.append(el('b',item.title),el('span',item.alias+'   ·   '+t(item.count+' notes')));
-    button.append(cover,track);button.onclick=()=>readPost(item.id);
-    tags.append(...item.tags.map(tagButton));card.append(button,tags);$('publicList').append(card);
-  }
-  text('resultInfo',gallery.length?'':term?'No matches. Try a different keyword.':'No lessons yet. Open one of your saved lessons and choose Share.');
-  hide('morePosts',!cursor);
+function openPlaza(resume=false){
+  page('plaza');notice();history.replaceState(null,'','#community');plaza.enter(resume);
 }
-async function search(value,append=false){
-  if(!session)return;
-  const rev=++pageToken;
-  if(!append){cursor=null;gallery=[];term=value.trim();$('query').value=term;drawGallery()}
-  hide('morePosts');text('resultInfo','Loading…');
-  try{
-    const result=await shared.list(term,append?cursor:null);
-    if(rev!==pageToken)return;
-    cursor=result.more;gallery.push(...result.items);drawGallery();
-  }catch(e){if(rev===pageToken)statusError('resultInfo',e)}
-}
-function unroute(){if(location.hash.startsWith('#learn/'))history.replaceState(null,'',location.pathname+location.search)}
-function openPlaza(){page('plaza');notice();search(term)}
-async function readPost(id){
+async function readPost(item){
   const rev=++pageToken,account=epoch;
-  notice('Loading…');
+  renderTicket++;notice('Loading…');
   try{
-    const {meta,result}=await shared.open(id);
+    let meta,result;
+    if(item.study){
+      if(!studies.includes(item))throw Error('Unknown study');
+      const response=await fetch('./studies/'+item.id+'.json'+revision);
+      if(!response.ok)throw Error('Study unavailable');
+      meta=item;result=checkPerformance(await response.json());
+    }else ({meta,result}=await shared.open(item.id));
     if(rev!==pageToken||!validSession(account))return;
-    await showLesson(result,id,true,account,meta);
-    if(rev===pageToken&&validSession(account))history.replaceState(null,'','#learn/'+id);
+    await showLesson(result,meta.id,true,account,meta);
+    if(rev===pageToken&&validSession(account)&&publicMeta===meta){
+      plaza.played(meta);
+      history.replaceState(null,'',(meta.study?'#study/':'#learn/')+meta.id);
+    }
   }catch{
-    if(rev===pageToken){unroute();openPlaza();notice('This lesson is unavailable or has been unpublished.',true)}
+    if(rev===pageToken){openPlaza(true);notice('This lesson is unavailable or has been unpublished.',true)}
   }
 }
 function followLink(){
-  const id=location.hash.replace(/^#learn\//,'');
-  if(!session||!validId(id)||!location.hash.startsWith('#learn/'))return false;
-  if(!$('retry').hidden||document.querySelector('dialog[open]'))return false;
-  clearPlayer();page('plaza');readPost(id);return true;
+  if(!session||!$('retry').hidden||document.querySelector('dialog[open]'))return false;
+  if(location.hash==='#community'){pageToken++;clearPlayer();openPlaza();return true}
+  const id=location.hash.slice(7);
+  const item=location.hash.startsWith('#study/')?studies.find(i=>i.id===id):
+    location.hash.startsWith('#learn/')&&validId(id)?{id}:null;
+  if(!item)return false;
+  clearPlayer();page('plaza');readPost(item);return true;
 }
 window.addEventListener('hashchange',followLink);
-click('browse',openPlaza);
-click('returnStudio',()=>{pageToken++;renderTicket++;unroute();page('studio');notice();if(libraryDirty)loadLibrary()});
-click('recent',()=>search(''));click('morePosts',()=>search(term,true));
-$('findForm').onsubmit=e=>{e.preventDefault();search($('query').value)};
+click('browse',()=>{if($('plaza').hidden&&session)openPlaza()});
+function toStudio(){
+  pageToken++;renderTicket++;unroute();page('studio');notice();if(libraryDirty)loadLibrary();
+}
+click('returnStudio',()=>{if($('studio').hidden&&session)toStudio()});
+
+// The chooser uses the signed-in library and opens the existing review and consent dialog.
+function paintChoices(){
+  const list=$('shareChoices'),account=epoch;
+  list.replaceChildren();
+  for(const doc of libraryRows){
+    const {title,bpm,payload}=doc.data(),button=el('button','','shareChoice');
+    button.append(el('span',title),el('span',bpm+' BPM →'));
+    button.onclick=async()=>{
+      if(!validSession(account))return;
+      $('selectShare').close();toStudio();
+      try{
+        await showLesson(checkedResult(JSON.parse(payload)),doc.id,true,account);
+        if(validSession(account)&&saveId===doc.id&&privateSaved)manage('publish');
+      }catch(err){if(validSession(account))notice(message(err),true)}
+    };
+    list.append(button);
+  }
+  if(loading)list.append(el('p',t('Loading…')));
+  else if(!libraryRows.length)list.append(el('p',t('Your first saved lesson will appear here. Choose a guitar video to begin.')));
+  hide('olderChoices',loading||$('more').hidden);
+}
+click('contribute',()=>{
+  plaza.stop();
+  if(libraryDirty)loadLibrary();
+  paintChoices();$('selectShare').showModal();
+});
+click('olderChoices',()=>{loadLibrary(true);paintChoices()});
+click('makeNew',()=>{$('selectShare').close();toStudio();$('chooseMovie').focus()});
 click('watchClip',async()=>{
   if(!publicMeta?.clip)return;
   const id=saveId,ticket=renderTicket;
@@ -612,10 +643,11 @@ $('language').onchange=()=>{
   if(session){
     drawRows();
     if(active){
+      renderByline();
       const lang=chinese()?'zh-CN':'en';
       html=html.replace(/<html lang="[^"]+">/,'<html lang="'+lang+'">');
       $('lesson').contentWindow.postMessage({type:'dexguitar-language',lang},'*');
-    }else if(!$('plaza').hidden)drawGallery();else paintLibrary(epoch);
+    }else if(!$('plaza').hidden)plaza.draw();else paintLibrary(epoch);
   }
 };
 init().catch(err=>notice(message(err),true));

@@ -12,6 +12,9 @@
 <body>
 <header>
   <div class="brand"><img src="./mark.svg" width="33" height="33" alt="">DexGuitar <span>Studio</span></div>
+  <nav id="mainNav" aria-label="Workspace / 工作区" hidden>
+    <button id="returnStudio">Studio</button><button id="browse">Community</button>
+  </nav>
   <div class="right">
     <select id="language" aria-label="Language / 语言"><option value="en">English</option><option value="zh">简体中文</option></select>
     <small id="environment" hidden>Local test</small>
@@ -69,7 +72,7 @@
   </section>
 </section>
 <section id="studio" hidden>
-  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="browse">Community</button><button class="ghost" id="import">Open lesson</button></div></div>
+  <div class="intro"><div><div class="eyebrow"><i></i> <span id="engine"></span></div><h1>Practice studio</h1></div><div class="actions"><button class="ghost" id="import">Open lesson</button></div></div>
   <input type="file" id="upload" accept=".dglesson" hidden>
   <div class="workspace">
     <section class="panel" id="movieInput">
@@ -118,17 +121,90 @@
   </div>
 </section>
 <section id="plaza" hidden>
-  <div class="intro"><div><div class="eyebrow"><i></i> DexGuitar</div><h1>Community</h1></div>
-    <button id="returnStudio" class="ghost">← Studio</button></div>
-  <form id="findForm" class="actions">
-    <input id="query" type="search" maxlength="80" placeholder="Search lessons, creators and keywords" aria-label="Search / 搜索">
-    <button type="submit" class="primary">Search</button><button type="button" class="ghost" id="recent">Latest</button>
-  </form>
-  <div class="actions" id="tagBar"></div>
-  <p id="resultInfo" role="status"></p>
-  <div class="cards" id="publicList"></div>
-  <button id="morePosts" class="ghost" hidden>Load more</button>
+  <div class="discoverHero">
+    <canvas id="waveArt" aria-hidden="true"></canvas>
+    <div class="flutes" aria-hidden="true"></div>
+    <img src="./pick.svg" id="glassPick" alt="">
+    <div class="heroCopy">
+      <h1>Community</h1>
+      <p>Explore guitar phrases with 3D fingering and synced TAB.</p>
+      <button type="button" id="contribute" class="primary"><span data-icon="plus"></span>Share a lesson</button>
+    </div>
+  </div>
+  <div class="finder">
+    <form id="findForm" role="search">
+      <span data-icon="search"></span>
+      <input id="query" type="search" maxlength="80" placeholder="Search lessons, creators and keywords" aria-label="Search / 搜索">
+      <button type="submit">Search</button>
+    </form>
+    <div id="options">
+      <select id="tempoFilter" aria-label="Tempo / 速度">
+        <option value="">All tempos</option><option value="slow">&lt; 80 BPM</option><option value="mid">80 – 110 BPM</option><option value="fast">&gt; 110 BPM</option>
+      </select>
+      <select id="toneFilter" aria-label="Tone / 音色">
+        <option value="">All tones</option><option value="glass">Glass Clean</option><option value="drive">Blues Drive</option><option value="ambient">Ambient</option><option value="dry">Dry</option>
+      </select>
+      <button id="withClip" aria-pressed="false"><span data-icon="video"></span>With video</button>
+    </div>
+    <div class="viewMode">
+      <button id="gridView" aria-pressed="true" data-icon="grid"></button>
+      <button id="listView" aria-pressed="false" data-icon="list"></button>
+    </div>
+  </div>
+  <div class="browseLayout">
+    <div class="feed">
+      <div class="feedBar">
+        <div class="shelves">
+          <button id="allLessons" aria-pressed="true">Explore</button>
+          <button id="bookmarks" aria-pressed="false"><span data-icon="save"></span>Saved</button>
+        </div>
+        <button id="resetFilter" hidden>Clear filters</button>
+        <div class="ordering">
+          <span data-icon="sort"></span>
+          <select id="orderBy" aria-label="Sort / 排序">
+            <option value="recent">Newest</option><option value="slow">Slowest</option><option value="fast">Fastest</option><option value="short">Shortest</option>
+          </select>
+        </div>
+      </div>
+      <div id="resultInfo" role="status" aria-live="polite"></div>
+      <div id="publicList"></div>
+      <div id="noLessons" class="frost" hidden><span data-icon="search"></span><p></p><button class="ghost"></button></div>
+      <button id="morePosts" class="ghost" hidden>Load more</button>
+    </div>
+    <aside id="practiceRail">
+      <section class="frost" id="pulse">
+        <div class="railHeading"><h2><span data-icon="beat"></span>Metronome</h2>
+          <div id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="tempoLine">
+          <button data-icon="minus" id="slower" aria-label="Slower / 减速"></button>
+          <label><input id="meterBpm" inputmode="numeric" type="number" min="35" max="210" value="85" aria-label="BPM"> BPM</label>
+          <button data-icon="plus" id="faster" aria-label="Faster / 加速"></button>
+        </div>
+        <input id="meterSlide" min="35" max="210" value="85" type="range" aria-label="BPM">
+        <div class="beatActions"><button id="tapTempo">Tap tempo</button><button id="startPulse" aria-pressed="false"></button></div>
+        <p id="beatError" role="status" class="warning" hidden>Audio unavailable. Try again.</p>
+      </section>
+      <section class="frost" id="byTag">
+        <div class="railHeading"><h2><span data-icon="hash"></span>Browse by tag</h2></div>
+        <div id="tagBar"></div>
+      </section>
+      <section class="frost" id="lastPlayed" hidden>
+        <div class="railHeading"><h2><span data-icon="history"></span>Recently played</h2></div>
+        <div id="historyList"></div>
+      </section>
+    </aside>
+  </div>
 </section>
+<dialog class="sheet" id="selectShare" aria-labelledby="chooserTitle">
+  <div class="lined"><h2 id="chooserTitle">Share a lesson</h2><button class="text" data-dismiss>Close</button></div>
+  <p>Choose a saved lesson to review before publishing.</p>
+  <div id="shareChoices" class="libList"></div>
+  <div class="actions">
+    <button id="olderChoices" class="ghost" hidden>Show older lessons</button>
+    <button id="makeNew" class="primary">Create from video</button>
+  </div>
+</dialog>
 <section id="viewer" hidden>
   <div class="intro bar"><button id="back" class="ghost">← Studio</button>
     <div id="syncState" role="status"></div><button hidden id="retry" class="text">Retry save</button>

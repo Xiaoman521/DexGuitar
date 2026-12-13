@@ -10,7 +10,7 @@
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-CPU-98e2ce?labelColor=202a26)](core/README.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-b5d7ff?labelColor=202a26)](LICENSE)
 
-**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [Docs](#development) · [简体中文](README.md)**
+**[Open Studio](https://dexguitar-b75da6e13d.web.app/) · [Community](https://dexguitar-b75da6e13d.web.app/#community) · [Our idea](#design-philosophy) · [Try a lesson](#try-six-seconds-of-driftwood) · [Downloads](https://github.com/Xiaoman521/DexGuitar/releases/latest) · [Docs](#development) · [简体中文](README.md)**
 
 </div>
 
@@ -91,6 +91,8 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 - The private library syncs your lesson, score and practice data. Original footage stays out of the library. Selecting **Include video** embeds a recoverable copy in the exported HTML.
 - Open **Share** under **My lessons** to review the title, alias and bilingual keywords. Use **Generate keywords** or import a `.dgtags` file. Only musical details are sent when requesting keywords.
+- Sign in to [Community](https://dexguitar-b75da6e13d.web.app/#community) to try six official studies. Select the BPM to set the metronome or **Practice** to open the 3D player. Bookmarks stay in this browser or Mac app.
+- Search lessons, creators and keywords. Filters and sorting apply to loaded lessons. Use **Load more** to expand the results. Older posts without a preset index remain visible under **All tones**.
 - Publishing requires confirmation. You may add a clip you have permission to share, up to 30 seconds and 900 KiB. Signed-in members can search and copy lessons. **Unpublish** keeps your private lesson and leaves any copies others have made. Research permission is a separate opt-in.
 
 </details>

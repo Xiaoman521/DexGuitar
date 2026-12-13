@@ -71,17 +71,23 @@ try{
   await denied(getDoc(doc(b.db,'clips',id)));
   await denied(deleteDoc(doc(a.db,'community',id)));
   await denied(deleteDoc(doc(a.db,'owners',id)));
-  for(const word of ['练习','摇滚','Guitar','guit','cloud','']){
+  for(const word of ['练习','摇滚','Guitar','guit','cloud','Glass clean','玻璃清音','']){
     assert.ok((await B.list(word)).items.some(x=>x.id===id));
   }
+  const preview=await B.lookup(id);
+  assert.equal(preview.tone,'glass');assert.ok(preview.created>0);
+  assert.equal(preview.clip,false);
+  assert.ok(!('payload' in preview)&&!('uid' in preview));
   const result=await B.open(id);
   assert.equal(result.meta.title,form.title);
   assert.ok(!JSON.stringify(result).includes('Private title')&&!result.result.score);
   await A.remove(id);
+  assert.equal(await B.lookup(id),null);
   assert.deepEqual(await A.status(id),{published:false,granted:true});
   await denied(getDoc(doc(b.db,'performances',id)));
   await A.consent(id,false);
   await A.publish(id,sample,{...form,clip:{mime:'video/webm',bytes:Uint8Array.of(1,2,3)}});
+  assert.equal((await B.lookup(id)).clip,true);
   assert.deepEqual((await B.clip(id)).bytes,Uint8Array.of(1,2,3));
   assert.deepEqual(await A.status(id),{published:true,granted:false});
   await A.consent(id,true);

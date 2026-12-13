@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 import Foundation
 
-final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
+final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     var window:NSWindow!
     var view:WKWebView!
     let worker=Process()
@@ -29,6 +29,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         NSApp.mainMenu=menu
         let cfg=WKWebViewConfiguration()
         cfg.mediaTypesRequiringUserActionForPlayback=[]
+        cfg.userContentController.add(self,name:"dexPreferences")
         view=WKWebView(frame:.zero,configuration:cfg)
         view.uiDelegate=self;view.navigationDelegate=self
         view.underPageBackgroundColor=NSColor(white:0.07,alpha:1)
@@ -74,10 +75,45 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
             guard line.hasPrefix(prefix),let port=Int(line.dropFirst(prefix.count)),
                   let url=URL(string:"http://127.0.0.1:\(port)/") else {return}
             DispatchQueue.main.async{
-                self?.origin=url;self?.view.load(URLRequest(url:url))
+                self?.origin=url
+                self?.restorePreferences(port)
+                self?.view.load(URLRequest(url:url))
             }
             _ = output.fileHandleForReading.readDataToEndOfFile()
         }
+    }
+    // The local Studio port changes at launch. Preserve only display preferences
+    // and per-account public bookmark IDs. Never carry a login across ports.
+    private let prefName="communityPreferences"
+    private func restorePreferences(_ port:Int){
+        let prefs=UserDefaults.standard.dictionary(forKey:prefName) ?? [:]
+        guard let data=try? JSONSerialization.data(withJSONObject:prefs),
+              let json=String(data:data,encoding:.utf8) else{return}
+        let source="""
+        if(location.origin==='http://127.0.0.1:\(port)' && location.pathname==='/'){
+            for(const [key,value] of Object.entries(\(json)))localStorage.setItem(key,value);
+        }
+        """
+        let script=WKUserScript(source:source,injectionTime:.atDocumentStart,forMainFrameOnly:true)
+        view.configuration.userContentController.addUserScript(script)
+    }
+    func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
+        guard message.name=="dexPreferences",message.frameInfo.isMainFrame,
+              let url=message.frameInfo.request.url,let origin=origin,
+              url.scheme==origin.scheme,url.host==origin.host,url.port==origin.port,url.path=="/",
+              let args=message.body as? [String:String],
+              let key=args["key"],let value=args["value"],value.utf8.count<=64000 else{return}
+        switch key {
+        case "dexguitar-language":guard ["en","zh"].contains(value) else{return}
+        case "dexguitar-layout":guard ["grid","list"].contains(value) else{return}
+        default:
+            guard key.range(of:"^dexguitar-saved:[a-zA-Z0-9_-]{1,128}$",options:.regularExpression) != nil,
+                  let ids=try? JSONDecoder().decode([String].self,from:Data(value.utf8)),
+                  ids.allSatisfy({$0.range(of:"^[a-zA-Z0-9-]{1,40}$",options:.regularExpression) != nil}) else{return}
+        }
+        var prefs=UserDefaults.standard.dictionary(forKey:prefName) ?? [:]
+        prefs[key]=value
+        UserDefaults.standard.set(prefs,forKey:prefName)
     }
     func failed(){
         view.loadHTMLString("<body style='background:#101311;color:#eee;font:16px -apple-system;padding:12%'><h1>DexGuitar</h1><p>Could not start Studio. Check your internet connection and reopen the app.</p><p>请检查网络后重新启动练习室。</p></body>",baseURL:nil)

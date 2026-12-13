@@ -1,4 +1,15 @@
 const zh={
+  "Studio":"练习室",
+  "Explore guitar phrases with 3D fingering and synced TAB.":"发现吉他乐句，跟随 3D 指法和同步六线谱练习。",
+  "Share a lesson":"分享作品",
+  "Choose a saved lesson to review before publishing.":"从私人曲库选择作品，确认分享内容后再发布。",
+  "Create from video":"用视频制作",
+  "All tempos":"全部速度","All tones":"全部音色","With video":"含原片",
+  "Glass Clean":"玻璃清音","Blues Drive":"蓝调过载",
+  "Clear filters":"清除筛选","Explore":"全部作品","Saved":"我的收藏",
+  "Newest":"最新发布","Slowest":"速度从慢到快","Fastest":"速度从快到慢","Shortest":"时长从短到长",
+  "Metronome":"节拍器","Tap tempo":"点击测速","Browse by tag":"按标签浏览","Recently played":"最近练习",
+  "Audio unavailable. Try again.":"音频暂时不可用，请重试。",
   "No reliable guitar notes. Fingering and pick direction could not be reconstructed. Try a closer clip with clear guitar audio.":"没有辨认出可靠的吉他音符，无法还原指法和拨弦方向。请尝试指板更清楚、吉他声更突出的片段。",
   "Open lesson": "打开课程",
   "Drop a guitar video here": "拖入一段吉他演奏视频",
@@ -193,4 +204,5 @@ export function switchLanguage(lang){
   for(const [node,k] of originals)if(node.isConnected)node.nodeValue=t(k);
   for(const el of document.querySelectorAll('[data-placeholder]'))el.placeholder=t(el.dataset.placeholder);
   localStorage.setItem('dexguitar-language',language);
+  globalThis.webkit?.messageHandlers?.dexPreferences?.postMessage({key:'dexguitar-language',value:language});
 }

@@ -18,6 +18,8 @@ In the browser, **Continue in Codex** opens a short draft. Your provider process
 
 ### Community sharing
 
+Community bookmarks store public lesson IDs on this device, grouped by account. The browser uses local storage and the Mac app also keeps these preferences across launches. Grid or list view and language are local preferences. Recent practice history resets on sign-out or reload. Opening Saved checks which bookmarked lessons are still available. Removing a bookmark does not affect the shared lesson.
+
 Publishing requires a separate action and confirmation. Signed-in members can search, view and copy the public title, chosen alias, keywords, 3D lesson, TAB, synthesis settings, simulated joint motion, review and optional video. Studio uploads only the compressed video preview you choose, including its sound. Check for faces, voices and identifying details before publishing. Your account ID is stored separately for ownership checks. Your email and private score document are not part of the post.
 
 **Unpublish** removes the community entry, playback data and optional video. Your private lesson stays. **Delete** in your library removes the saved lesson, its community post and any research permission. Copies saved by you or other members are independent. Records persist until removed. Sign out on shared devices.
@@ -45,6 +47,8 @@ Mac 版在你选择视频并确认后，通过本机已登录的 Codex 调用 As
 网页版「在 Codex 中继续」只打开一句话草稿。你主动附上并发送的视频由所选服务按其规则和额度处理。仅补关键词时，草稿只附带速度、时长、音色、品位范围和技法。教程在本机生成。等待中的页面可通过临时本机连接接收带签名的结果，一次性密钥在同源标签页之间传递，不写入对话。确认后才会把教程保存到账号。也可以直接打开离线 HTML 或手动导入结果文件。DexGuitar 不要求提供模型账号凭据。
 
 ### 社区分享
+
+收藏按账号在本机保存公开作品编号。网页使用浏览器的本地存储，Mac 客户端还会在应用偏好中保留这些设置。网格或列表视图和语言也只在本机保存。「最近练习」在退出或刷新时清空。打开「我的收藏」会查询作品是否仍可查看。取消收藏不会下架作品。
 
 公开的互动课程包含仿真轨迹和核对报告。发布前会移除私人指板标记和音量包络。
 
