@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data: blob:; img-src data: blob:; connect-src 'none'">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iLTEgMCA0MCA0MCI+CiAgPGcgdHJhbnNmb3JtPSJyb3RhdGUoLTkgMTkgMjApIj4KICAgIDxwYXRoIGZpbGw9IiNiZWY1NzAiIGQ9Ik03IDRRMTktMSAzMSA0UTQxIDkgMzQgMjJRMzAgMzEgMjMgMzdRMTkgNDEgMTQgMzZROCAzMSAzIDIwUS0zIDggNyA0WiIvPgogICAgPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTExNjEwIiBzdHJva2Utd2lkdGg9IjIuNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNMTAgMTZMMjQgOE0xMCAyMkwyOCAxMk0xNCAyNkwyNSAyMCIvPgogIDwvZz4KPC9zdmc+">
 <title>DexGuitar • Practice room</title>
 <style>
 :root{color-scheme:dark;--bg:#101214;--p:#191c1e;--line:#33373a;--a:#c0f575;--muted:#a2aaac;--ink:#eff2ed}
@@ -11,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system
 main{max-width:1400px;margin:auto;padding:0 clamp(14px,3vw,40px) 32px}
 .flex,header,.group{display:flex;align-items:center;gap:10px}header,.between{justify-content:space-between}
 header{border-bottom:1px solid #292d30;height:65px;font-weight:650;letter-spacing:-.45px;font-size:19px}
-.brand svg{width:30px;height:28px}.brand{gap:8px}
+.brand svg{width:31px;height:31px}.brand{gap:8px}
 .mono,.tag,.fnum,small,time,.grid{font:12px/1.3 "SFMono-Regular",Consolas,monospace;font-variant-numeric:tabular-nums}
 .tag,small{font-size:11px;letter-spacing:1.45px;font-weight:600;text-transform:uppercase;color:var(--muted)}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,36px);letter-spacing:-1.1px;line-height:1.2;font-weight:570;overflow-wrap:anywhere}
@@ -60,7 +61,7 @@ footer{padding:15px 3px;color:#95a09f;font-size:12px}.subtle{color:#95a09f}
 </style></head>
 <body>
 <main>
-<header><div class="brand flex"><svg viewBox="0 0 32 32" stroke="#c0f575" stroke-width="3.3" stroke-linecap="round" fill="none"><path d="M3 14v5m6-11v17m6-22v26m6-21v17m6-12v6"/></svg>DexGuitar</div>
+<header><div class="brand flex"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" aria-hidden="true" viewBox="-1 0 40 40"><g transform="rotate(-9 19 20)"><path fill="#bef570" d="M7 4Q19-1 31 4Q41 9 34 22Q30 31 23 37Q19 41 14 36Q8 31 3 20Q-3 8 7 4Z"/><path fill="none" stroke="#111610" stroke-width="2.7" stroke-linecap="round" d="M10 16L24 8M10 22L28 12M14 26L25 20"/></g></svg>DexGuitar</div>
 <div class="flex"><span class="tag">Offline lesson</span><button type="button" id="lang" class="ghost">中文</button><a id="download" download="DexGuitar.wav">↓ Audio WAV</a></div></header>
 <div class="intro flex between"><div><small class="tag">Practice room</small><h1 id="title"></h1></div>
 <div class="meta mono flex"><span>Standard E</span><span id="tempo"></span><span id="tone"></span></div></div>

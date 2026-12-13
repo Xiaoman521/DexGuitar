@@ -14,7 +14,8 @@ export async function stageTemplate(){
   new Function(code);
   const script=s=>'<script>'+s.replaceAll(/<\/script/gi,'<\\/script')+'</script>';
   const license=(await readFile('core/engine/shadow_hand/LICENSE')).toString('base64');
-  const page=body.replace('<link rel="icon" type="image/svg+xml" href="./pick.svg">','')
+  const icon=(await readFile('studio/mark.svg')).toString('base64');
+  const page=body.replace('../../../../studio/mark.svg','data:image/svg+xml;base64,'+icon)
     .replace('<link rel="stylesheet" href="./studio.css">','<style>'+await read('studio.css')+'</style>')
     .replace('target="_blank" href="./Shadow-Hand-LICENSE.txt"','download="Shadow-Hand-LICENSE.txt" href="data:text/plain;base64,'+license+'"')
     .replace('<script src="./three.js"></script>',()=>script('/*__THREE__*/'))

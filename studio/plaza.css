@@ -23,7 +23,6 @@ header .right #downloadLink{display:inline-flex;align-items:center;gap:6px;min-h
   header:has(nav:not([hidden])) .brand{font-size:15px;gap:4px}
   header:has(nav:not([hidden])) .brand img{width:22px;height:22px}
 }
-header .brand img{border-radius:8px}
 header:has(nav:not([hidden])) .brand span{display:none}
 #mainNav{display:flex;align-items:center;gap:clamp(15px,2.4vw,36px)}
 #mainNav button{position:relative;padding:6px 0;border-radius:3px;color:var(--dim);font-weight:550}
@@ -146,7 +145,7 @@ html[lang^=zh] .heroCopy h1{font-size:clamp(32px,2.8vw,43px);letter-spacing:.02e
 .artist time,.origin{color:#a1aea7;white-space:nowrap;font-size:11px}
 .artist time::before,.origin::before{content:'·';margin-right:7px}
 .avatar{display:grid;place-items:center;background:#435259;color:#ebf4e8;border-radius:50%;width:21px;height:21px;font-size:11px;flex:none;font-weight:600}
-.official{background:#3b4842 url('./mark.svg') center/cover;border-radius:6px;width:18px;height:18px;filter:saturate(.54)}
+.official{background:url('./mark.svg?v=pick') center/contain no-repeat;width:19px;height:19px}
 .tags,#tagBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;min-width:0}
 .tags{margin-top:auto}
 #plaza .keyword,.tagMore{display:block;color:#bccac3;background:#ccdcd80d;border-radius:6px;font-size:12px;padding:4px 8px;max-width:100%;line-height:16px}

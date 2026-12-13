@@ -185,6 +185,8 @@ const zh={
   'Drag to rotate':'拖动旋转','Your workspace':'个人练习室','Welcome back':'欢迎回来','Email':'邮箱',
   'Password':'密码','Enter your password':'输入密码','Show':'显示','Hide':'隐藏','Forgot password?':'忘记密码？',
   'Use at least 10 characters. Your scores and generated lessons will sync to your account. Your private library excludes videos.':'密码至少 10 位。乐谱和课程将同步到个人账号，私人曲库不保存视频。',
+  'Complete sign-in in your browser…':'请在浏览器中完成授权，登录后将自动返回…',
+  'Browser sign-in failed. Please try again.':'浏览器登录未完成，请重试。',
   'Sign in':'登录','Create account':'注册账号','New to DexGuitar?':'第一次使用？','Already registered?':'已有账号？','Signing in…':'正在登录…',
   'Continue with Google':'使用 Google 继续','Continue with GitHub':'使用 GitHub 继续','or use email':'或使用邮箱',
   'Use your email and password in Local Studio. Google and GitHub sign-in are available in the web app.':'本地练习室请用邮箱和密码登录。网页版也可使用 Google 或 GitHub 登录。',

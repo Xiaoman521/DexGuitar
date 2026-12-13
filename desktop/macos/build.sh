@@ -14,7 +14,7 @@ bundle="$stage/install/$name.app"
 app="$bundle/Contents"
 res="$app/Resources"
 mkdir -p "$app/MacOS" "$res/"{tools,core/engine,out} "$stage/Main.iconset"
-swiftc -O -target arm64-apple-macosx14.0 ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift -o "$app/MacOS/$name"
+swiftc -O -target arm64-apple-macosx14.0 ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift desktop/macos/BrowserLogin.swift -o "$app/MacOS/$name"
 swiftc -O -suppress-warnings -target arm64-apple-macosx14.0 desktop/macos/Inspect.swift -o "$res/out/inspect"
 swift desktop/macos/Icon.swift "$stage/Main.iconset"
 iconutil -c icns "$stage/Main.iconset" -o "$res/DexGuitar.icns"
@@ -36,7 +36,7 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>DexGuitar.icns</string>
-<key>CFBundleVersion</key><string>130</string>
+<key>CFBundleVersion</key><string>132</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

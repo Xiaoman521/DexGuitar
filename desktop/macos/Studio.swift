@@ -7,6 +7,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
     var view:WKWebView!
     let worker=Process()
     private let updates=MacUpdates()
+    private let login=BrowserLogin()
     var origin:URL?
     var stopping=false
     private var downloads=[ObjectIdentifier:(URL,URL)]()
@@ -32,6 +33,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         let cfg=WKWebViewConfiguration()
         cfg.mediaTypesRequiringUserActionForPlayback=[]
         cfg.userContentController.add(self,name:"dexPreferences")
+        #if !STUDIO_TEST
+        cfg.userContentController.addScriptMessageHandler(login,contentWorld:.page,name:"dexSignIn")
+        #endif
         view=WKWebView(frame:.zero,configuration:cfg)
         view.uiDelegate=self;view.navigationDelegate=self
         view.underPageBackgroundColor=NSColor(white:0.07,alpha:1)
@@ -41,6 +45,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         window.title="DexGuitar"
         window.appearance=NSAppearance(named:.darkAqua)
         window.minSize=NSSize(width:840,height:620)
+        login.window=window
         window.contentView=view
         window.center();window.setFrameAutosaveName("DexGuitarDesktop")
         window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
@@ -79,6 +84,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
                   let url=URL(string:"http://127.0.0.1:\(port)/") else {return}
             DispatchQueue.main.async{
                 self?.origin=url
+                self?.login.origin=url
                 self?.restorePreferences(port)
                 self?.view.load(URLRequest(url:url))
             }

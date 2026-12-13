@@ -1,1 +1,6 @@
-<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#c0f77a" rx="16"/><path d="M13 29v7m9-15v23m10-32v40m10-32v24m9-16v8" stroke="#172117" stroke-width="5.3" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-1 0 40 40">
+  <g transform="rotate(-9 19 20)">
+    <path fill="#bef570" d="M7 4Q19-1 31 4Q41 9 34 22Q30 31 23 37Q19 41 14 36Q8 31 3 20Q-3 8 7 4Z"/>
+    <path fill="none" stroke="#111610" stroke-width="2.7" stroke-linecap="round" d="M10 16L24 8M10 22L28 12M14 26L25 20"/>
+  </g>
+</svg>

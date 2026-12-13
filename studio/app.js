@@ -3,13 +3,14 @@ import {webBacking,preparedTrack} from './web-backing.js';
 import {lessonTempo} from './pulse.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
 import {initializeApp} from 'firebase/app';
-import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
+import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,signInWithCredential,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
   signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,collection,doc,getDocs,query,orderBy,limit,startAfter,
   serverTimestamp,setDoc} from 'firebase/firestore/lite';
 import example from '../skills/dexguitar/assets/demo.json';
 import {checkedResult,normalize,record} from './data.js';
 import {webConfig} from './config.js';
+import {macSignIn} from './mac-auth.js';
 
 import {checkPerformance,decodePacket,keywords,splitTags,suggestedTags,musicSummary,validId} from './exchange.js';
 import {visibleTags} from './catalog.js';
@@ -29,6 +30,7 @@ const text=(id,value)=>{
 const hide=(id,value=true)=>$(id).hidden=value;
 const click=(id,fn)=>$(id).addEventListener('click',fn);
 const pages=['welcome','studio','viewer','plaza'];
+let macBridge;
 let auth,db,settings,session,register=false,notes=[],editing=-1,last=null,loading=false;
 let shared=null,publicMeta=null,privateSaved=false,extraTags=[],pageToken=0,renderTicket=0,libraryRows=[],libraryDirty=true;
 let active=null,html='',saveId=null,plannerWorker,previewWorker,epoch=0;
@@ -58,6 +60,7 @@ function message(err) {
     'auth/invalid-email':'Enter a valid email.',
     'auth/weak-password':'Choose a stronger password.',
     'auth/operation-not-allowed':'This login method is not enabled on this server.',
+    'auth/mac-sign-in-failed':'Browser sign-in failed. Please try again.',
     'auth/popup-closed-by-user':'Sign-in popup closed.',
     'auth/popup-blocked':'Allow popups to sign in.',
     'auth/account-exists-with-different-credential':'Use the original sign-in method for this email.',
@@ -75,8 +78,12 @@ async function init() {
   settings.webBacking=!settings.backingEngine&&!!(window.WebAssembly&&window.OfflineAudioContext&&window.Worker&&window.crypto?.subtle);
   movie.configure(settings);
   const {apiKey,projectId,appId,authDomain}=settings;
-  hide('socialLogin',!settings.socialLogin);
-  hide('localLogin',settings.socialLogin);
+  if(location.hostname==='127.0.0.1'&&settings.localEngine&&!settings.emulators&&
+      settings.authDomain==='dexguitar-b75da6e13d.firebaseapp.com'){
+    macBridge=window.webkit?.messageHandlers?.dexSignIn;
+  }
+  hide('socialLogin',!settings.socialLogin&&!macBridge);
+  hide('localLogin',settings.socialLogin||!!macBridge);
   const app=initializeApp({apiKey,projectId,appId,authDomain});
   auth=initializeAuth(app,{persistence:browserSessionPersistence});
   auth.languageCode=chinese()?'zh-CN':'en';
@@ -111,14 +118,27 @@ function setRegister(on){
   hide('rules',!on);hide('resetPass',on);authMessage('');
 }
 async function social(name){
-  if(!settings?.socialLogin)return;
-  const provider=name==='google'?new GoogleAuthProvider():new GithubAuthProvider();
-  if(name==='google')provider.setCustomParameters({prompt:'select_account'});
-  authMessage('Signing in…');
+  if(!settings?.socialLogin&&!macBridge)return;
+  authMessage(macBridge?'Complete sign-in in your browser…':'Signing in…');
   $('google').disabled=$('github').disabled=true;
-  try{await signInWithPopup(auth,provider,browserPopupRedirectResolver)}
-  catch(err){authMessage(message(err),true)}
-  finally{$('google').disabled=$('github').disabled=false}
+  if(macBridge)$('authSubmit').disabled=$('switch').disabled=$('resetPass').disabled=true;
+  try{
+    if(macBridge){
+      const {type,token}=await macSignIn(macBridge,name,chinese()?'zh':'en');
+      const credential=name==='github'?GithubAuthProvider.credential(token):
+        type==='id'?GoogleAuthProvider.credential(token):GoogleAuthProvider.credential(null,token);
+      await signInWithCredential(auth,credential);
+    }else{
+      const provider=name==='google'?new GoogleAuthProvider():new GithubAuthProvider();
+      if(name==='google')provider.setCustomParameters({prompt:'select_account'});
+      await signInWithPopup(auth,provider,browserPopupRedirectResolver);
+    }
+  }catch(err){
+    authMessage(macBridge&&!err.code?'Browser sign-in failed. Please try again.':message(err),true);
+  }finally{
+    $('google').disabled=$('github').disabled=false;
+    if(macBridge)$('authSubmit').disabled=$('switch').disabled=$('resetPass').disabled=false;
+  }
 }
 click('google',()=>social('google'));click('github',()=>social('github'));
 click('switch',()=>setRegister(!register));

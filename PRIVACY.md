@@ -4,6 +4,8 @@
 
 Studio uses Firebase Authentication for accounts. Email registration sends your email and password directly to Firebase Authentication. Google and GitHub sign-in share your account identity and email with Firebase. Studio does not request repository access. The app uses a session in this browser tab and stores your language choice locally.
 
+On Mac, Google and GitHub sign-in opens the system authentication browser. A page on the official Firebase domain encrypts the sign-in credential for the initiating app session. The app uses it with Firebase Authentication to sign in. The private key stays in memory for that attempt. The desktop app does not save provider tokens to disk. Your browser may remember your Google or GitHub account.
+
 ### Mac updates
 
 On launch and when you choose **Check for Updates…**, the Mac app requests the latest public DexGuitar release from GitHub. GitHub receives your IP address and standard request headers. The app compares versions locally and stores a skipped version on this Mac. The check sends no account, lesson, video or prompt. Choosing **Update Now** opens the GitHub download in your browser.
@@ -41,6 +43,8 @@ Withdraw through **Research permission** at any time. This removes the permissio
 ## 简体中文
 
 应用通过 Firebase Authentication 管理账号。邮箱密码直接交给身份认证服务。使用 Google 或 GitHub 登录时，相应平台会向 Firebase 提供账号身份资料和邮箱。练习室不会申请代码仓库访问权限。登录会话保留在当前浏览器标签页，语言偏好保存在本机。
+
+Mac 版通过系统浏览器完成 Google 和 GitHub 授权。官方 Firebase 域名下的页面会为本次登录加密凭据，应用收到后通过 Firebase Authentication 登录。解密私钥只在本次操作期间保留在内存中。客户端不会把第三方登录令牌写入磁盘。浏览器可能记住你的 Google 或 GitHub 账号。
 
 ### Mac 更新
 

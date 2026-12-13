@@ -12,6 +12,8 @@ if [ "$(uname -s)" = Darwin ]; then
     trap 'rm -rf "$testdir"' EXIT
     swiftc desktop/macos/Updates.swift tests/MacUpdates.swift -o "$testdir/check-updates"
     "$testdir/check-updates"
+    swiftc desktop/macos/BrowserLogin.swift tests/MacLogin.swift -o "$testdir/check-login"
+    "$testdir/check-login"
   )
 fi
 core/.venv/bin/python -m unittest discover -s tests -v

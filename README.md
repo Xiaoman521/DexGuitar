@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>DexGuitar</h1>
+<h1><img src="studio/mark.svg" width="34" height="34" alt=""> DexGuitar</h1>
 
 <p><strong>我们一直在教灵巧手演奏乐器。如果反过来，让灵巧手教我们呢？🤔</strong></p>
 
@@ -81,7 +81,7 @@ DexGuitar 把这些线索整理成按时间排列的演奏事件，再用 MuJoCo
 
 - 初次安装或更新时，从 [GitHub 最新正式版](https://github.com/Xiaoman521/DexGuitar/releases/latest) 下载 [DexGuitar-Setup.zip](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-Setup.zip)，完整解压。按[安装说明](desktop/README.md)运行安装程序、检查引擎并用自带示例验证导出。版本相同且检查通过时可直接复用。
 - 安装程序需要 Python 3.9 以上和 pip，会在用户目录配置 Python 3.12 和 MuJoCo。支持 macOS、Linux，Windows 为实验性支持。
-- Mac 应用内置运行环境，适用于 Apple Silicon 和 macOS 14 及以上。使用邮箱密码登录练习室，另需本机 Codex 已登录且可用 Astra。选择不超过 250 MiB 的视频，推荐 H.264 MP4。应用使用本地签名，尚未通过 Apple 公证，系统可能拦截。
+- Mac 应用内置运行环境，适用于 Apple Silicon 和 macOS 14 及以上。可用 Google、GitHub 或邮箱密码登录。选择 Google 或 GitHub 后，在系统浏览器完成授权，应用会自动登录。请使用和网页版相同的账号访问私人曲库。视频分析另需本机 Codex 已登录且可用 Astra。选择不超过 250 MiB 的视频，推荐 H.264 MP4。应用使用本地签名，尚未通过 Apple 公证，系统可能拦截。
 - **Mac 更新**　v1.2.3 及更早版本请先[手动下载新版](https://dexguitar-b75da6e13d.web.app/download/?lang=zh)。从 v1.2.4 起，应用会在启动时检查 GitHub 最新正式版。选择「立即更新」会在浏览器中下载 DMG。退出应用后，打开 DMG 并将新版拖入「应用程序」替换旧版。「稍后提醒」会在下次启动时再问，「跳过此版本」只忽略这一版。随时可在菜单栏选择「DexGuitar → 检查更新…」。
 - 如果多个标签页同时等待、默认浏览器不同或本机连接被拦截，在网页点「打开课程」导入 `.dglesson`。
 
