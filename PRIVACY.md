@@ -16,7 +16,11 @@ On launch and when you choose **Check for Updates…**, the Mac app requests the
 
 **Guitar detection.** Selecting a lesson video in automatic mode may download a verified classifier from Apple to `~/Library/Caches/DexGuitar`. The Mac app checks frames locally and removes the temporary copy. The model download sends no media. You can select a guitar type manually. The choice and how it was determined may be stored in the lesson. Submitting a clip to Astra requires a separate confirmation.
 
-**Local backing tracks.** When you choose guitar separation, signed-in Studio processes the media on your device. The browser downloads the separation model and runtime from the Studio site and can cache them on this device. It checks the model before use. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. Studio keeps the separated backing and guitar in memory for this session. The browser only embeds each track in an offline lesson when you choose its checkbox. Included audio can be extracted. The guitar stem contains your playing, and both stems together can reconstruct the original mix. Neither stem goes to the private library or the Codex handoff. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
+**Backing tracks.** Selecting a video starts guitar separation automatically on your device. The browser downloads the separation model and runtime from the Studio site and can cache them on this device. It checks the model before use. The Mac app downloads its model from Hugging Face to `~/.cache/demucs-mlx` by default and removes temporary media and output files after processing. Neither download sends your recording. Choosing a recording for practice alone does not upload audio.
+
+When you confirm a private lesson in Web Studio, the compressed backing for that lesson syncs automatically to your Cloud Firestore library, together with the tempo, beat offset and click settings. A backing can contain voices, other sounds and residual guitar. **Add backing** on an older lesson uploads the selected backing WAV or just the backing from an offline lesson. Opening a synced lesson retrieves it. Deleting the lesson removes its private backing. The private backing is excluded from community submissions, research samples and the Codex handoff. The original video and isolated guitar stay out of the private library.
+
+Offline HTML exports include the backing by default. You can uncheck **Include backing**. The guitar stem requires a separate selection. Included audio can be extracted. The guitar stem contains your playing, and both stems together can reconstruct the original mix. Generating a lesson with Astra and sharing the original clip are separate actions. Some official demos include a prepared backing stored with the community lesson.
 
 Generating or importing a lesson saves the title, timed score, fingering, techniques, suggested keywords, playback and synthesis controls, tempo, tone, creation time, rendering mode, simulated joint motion, contact counts and a review of uncertain passages. Desktop lessons may include estimated fret markers and a coarse loudness envelope. This data is stored to Cloud Firestore under your account. The private library excludes original recordings, passwords and agent conversations. The player's reference video stays on your device.
 
@@ -62,7 +66,11 @@ Mac 应用启动或你选择「检查更新…」时，会向 GitHub 查询 DexG
 
 **琴型识别。** 在自动识别模式下选择课程视频时，Mac 版可能从 Apple 下载并校验模型，缓存于 `~/Library/Caches/DexGuitar`。客户端在本机检查画面，随后删除临时副本。下载模型时不会发送视频。你也可以手动选择琴型。选用的琴型及其判断方式可能随课程保存。提交视频给 Astra 仍需单独确认。
 
-**本地伴奏。** 登录练习室并选择去吉他后，所选音视频在本机处理。浏览器从练习室本站下载分离模型和运行库，可在本机缓存这些文件。每次使用前会校验模型。Mac 客户端从 Hugging Face 下载模型，默认缓存到 `~/.cache/demucs-mlx`，处理结束后清理临时媒体和输出文件。下载模型时不会发送录音。自己分离的伴奏和吉他仅在本次会话中保留。下载离线 HTML 时，浏览器只嵌入你分别勾选的音轨。音频可被提取，吉他独轨包含你的演奏，两轨一起可还原原声合奏。两轨都不会传给 Codex 或存入私人曲库。调用 Astra 生成课程和分享原片需另行操作。部分官方示范附有预制伴奏，随社区课程一起存储。
+**伴奏。** 选择视频后，练习室会自动在本机提取伴奏。浏览器从练习室本站下载分离模型和运行库，可在本机缓存这些文件。每次使用前会校验模型。Mac 客户端从 Hugging Face 下载模型，默认缓存到 `~/.cache/demucs-mlx`，处理结束后清理临时媒体和输出文件。下载模型时不会发送录音。只选文件进行练习不会上传音频。
+
+在网页端确认保存私人教程后，所选范围的伴奏会压缩并自动同步到本人账号的 Cloud Firestore 曲库，同时保存速度、拍点偏移和节拍器设置。伴奏可能保留人声、环境声及部分吉他声。旧教程可通过「补传伴奏」上传所选伴奏 WAV 或离线教程 HTML 中的伴奏。再次打开课程时会自动加载，删除私人教程会同时移除云端伴奏。私人伴奏不随社区投稿公开，也不进入研究样本或交给 Codex。私人曲库不保存原片和吉他独轨。
+
+离线 HTML 默认勾选「包含伴奏」，可取消。吉他独轨需单独勾选。音频可被提取，吉他独轨包含你的演奏，两轨一起可还原原声合奏。调用 Astra 生成课程和分享原片需另行操作。部分官方示范附有预制伴奏，随社区课程一起存储。
 
 生成或导入仿真课程时，练习室会将标题、带时间的乐谱、指法、技法、建议关键词、音色、速度、生成时间、运行模式、声音合成参数、仿真关节轨迹、接触统计和核对报告（桌面版可能还包含指板估计点位与粗略音量包络）存入本人账号下的 Cloud Firestore。私人曲库不保存原始录音、视频、密码或 Agent 对话。播放器里的本地参考视频留在设备上。
 

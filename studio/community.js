@@ -1,3 +1,4 @@
+import {removeBacking} from './cloud-backing.js';
 import {meteredWrite,releaseQuota} from './quota.js';
 import {collection,doc,getDocs,getDoc,query,orderBy,where,limit,startAfter,serverTimestamp,Bytes,
   deleteDoc,setDoc,runTransaction} from 'firebase/firestore/lite';
@@ -88,6 +89,7 @@ export function community(db,uid){
       const binding=await tx.get(ref.owner);
       const state=binding.data()?.state??(binding.exists()?'approved':'private');
       if(expected&&state!==expected)throw Error('Status changed. Reopen sharing to see the latest decision.');
+      if(removePrivate)await removeBacking(tx,db,uid,ref.lesson);
       if(binding.exists()){
         if(state!=='rejected'){
           const listing=state==='pending'?ref.pending:ref.post;

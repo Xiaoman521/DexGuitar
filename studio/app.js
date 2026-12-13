@@ -1,7 +1,8 @@
 import {saveRows,releaseQuota} from './quota.js';
 import {videoInput} from './video.js';
 import {lessonBacking} from './lesson-range.js';
-import {decodeStudioPacket,joinSong,renderResult,songInfo,songRecords} from './song.js';
+import {compressBacking,storeBacking,restoreBacking,removeBacking,readSavedBacking} from './cloud-backing.js';
+import {backingRow,decodeStudioPacket,joinSong,renderResult,songInfo,songRecords} from './song.js';
 import {webBacking,preparedTracks} from './web-backing.js';
 import {lessonTempo} from './pulse.js';
 import {t,chinese,prepareLanguage,switchLanguage} from './i18n.js';
@@ -9,7 +10,7 @@ import {initializeApp} from 'firebase/app';
 import {GoogleAuthProvider,GithubAuthProvider,browserPopupRedirectResolver,signInWithPopup,signInWithCredential,initializeAuth,browserSessionPersistence,onAuthStateChanged,connectAuthEmulator,
   signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,collection,doc,getDocs,query,orderBy,limit,startAfter,
-  serverTimestamp,getDoc,writeBatch} from 'firebase/firestore/lite';
+  serverTimestamp,getDoc,runTransaction} from 'firebase/firestore/lite';
 import example from '../skills/dexguitar/assets/demo.json';
 import {checkedResult,normalize,record} from './data.js';
 import {webConfig} from './config.js';
@@ -295,12 +296,14 @@ function paintLibrary(id){
         if(!validSession(id)||!confirm(chinese()?'永久删除「'+title+'」并同时下架作品、撤回研究授权？':'Delete “'+title+'”, unpublish it and withdraw any research permission?'))return;
         try{
           if(song){
-            const sharedUid=session.uid,batch=writeBatch(db);
-            for(const key of song.ids)if(key)batch.delete(doc(library(),key));
-            await batch.commit();
+            const sharedUid=session.uid,shelf=library();
+            await runTransaction(db,async tx=>{
+              await removeBacking(tx,db,sharedUid,doc(shelf,song.ids.find(Boolean)));
+              for(const key of song.ids)if(key)tx.delete(doc(shelf,key));
+            });
             await releaseQuota(db,sharedUid,song.ids.filter(Boolean));
           }else await shared.remove(d.id,true);
-          if(validSession(id)){localOriginals.delete(song?.key||d.id);notice('Lesson removed.');libraryDirty=true;await loadLibrary()}
+          if(validSession(id)){localOriginals.delete(song?.key||d.id);cloudTracks.delete(song?.key||d.id);notice('Lesson removed.');libraryDirty=true;await loadLibrary()}
         }
         catch(err){if(validSession(id))notice(message(err),true)}
       };
@@ -354,16 +357,18 @@ async function buildPage(result,showcase){
 const localOriginals=new Map(),localBacking=new WeakMap(),localRanges=new WeakMap();
 const videoOffset=file=>(localRanges.get(file)?.from||0)/1000;
 const waitingTracks=new WeakMap();
-let viewerFile=null,viewerTask=null,viewerReady=false;
+const cloudTracks=new Map();
+let viewerFile=null,viewerTask=null,viewerReady=false,viewerTrack=null;
+const currentBacking=()=>localBacking.get(viewerFile)||viewerTrack;
 function setViewerFile(clip,backing){
-  viewerTask?.abort();viewerTask=null;viewerReady=false;
+  viewerTask?.abort();viewerTask=null;viewerReady=false;viewerTrack=null;
   viewerFile=clip?new File([clip.bytes],clip.mime==='video/mp4'?'clip.mp4':'clip.webm',{type:clip.mime}):
     publicMeta?null:localOriginals.get(saveId);
   if(viewerFile&&backing)localBacking.set(viewerFile,backing);
   backingActions();
 }
 function backingActions(){
-  const current=localBacking.get(viewerFile),waiting=waitingTracks.has(viewerFile);
+  const current=currentBacking(),waiting=waitingTracks.has(viewerFile)||$('trackSync').dataset.state==='loading';
   const available=active?.replay&&viewerFile&&(settings.webBacking?!current?.guitar:settings.backingEngine&&!current);
   text('viewerBacking',waiting?'Preparing backing…':current?'Extract guitar stem':'Remove guitar & practice');
   hide('viewerBacking',!available);
@@ -375,8 +380,9 @@ function backingActions(){
 $('embedBacking').onchange=backingActions;
 function sendReference(){
   const file=viewerFile;
-  if(!file||!viewerReady)return;
-  const backing=localBacking.get(file);
+  if(!viewerReady)return;
+  const backing=currentBacking();
+  if(!file){if(backing)sendBacking(backing);return}
   $('lesson').contentWindow.postMessage({type:'dg-video',file,offset:videoOffset(file),backing,selectBand:!!backing?.selected},'*');
 }
 window.addEventListener('message',e=>{
@@ -404,12 +410,107 @@ async function linkBacking(file,source,range,id){
 }
 // If the iframe has not started, dg-ready will carry both stems instead.
 function sendBacking(backing){
-  if(viewerReady)$('lesson').contentWindow.postMessage({type:'dg-backing',backing},'*');
+  if(viewerReady)$('lesson').contentWindow.postMessage({type:'dg-backing',standalone:!viewerFile,backing},'*');
 }
 function clearPlayer(){
-  viewerTask?.abort();viewerTask=null;viewerFile=null;viewerReady=false;
+  viewerTask?.abort();viewerTask=null;viewerFile=null;viewerReady=false;viewerTrack=null;
   renderTicket++;$('lesson').removeAttribute('srcdoc');active=null;html='';saveId=null;privateSaved=false;publicMeta=null;
 }
+// Keep saves independent of the currently displayed lesson. Only the
+// originating account and lesson may receive a late result or a retry.
+const syncBusy=()=>Array.from(cloudTracks.values()).some(job=>job.state==='saving');
+function trackStatus(state){
+  const label={empty:'Select the matching backing WAV or offline lesson HTML.',saving:'Syncing backing…',synced:'Backing synced',loading:'Loading backing…',
+    failed:'Backing not synced',full:'Backing not synced. Cloud space is full (64 MiB).',
+    unavailable:'Could not load backing',invalid:'Choose a backing WAV or lesson HTML of the same duration.'}[state];
+  $('trackSync').dataset.state=state;
+  text('trackSync',label||'');hide('trackSync',!label);
+  const retry=['failed','full','unavailable'].includes(state);
+  $('trackSync').classList.toggle('warning',retry||state==='invalid');
+  hide('trackRetry',!retry);
+  hide('addBacking',state!=='empty'&&state!=='invalid');
+}
+async function syncPrivate(key,data,id,imported=null,retry=false){
+  if(!validSession(id))return;
+  const prior=cloudTracks.get(key),file=localOriginals.get(key);
+  const display=state=>{
+    if(validSession(id)&&key===saveId&&!publicMeta){trackStatus(state);backingActions()}
+  };
+  if(prior&&!retry){display(prior.state);return}
+  const source=imported||localBacking.get(file)||waitingTracks.get(file);
+  const done=()=>{if(recovery.lesson===key)recovery.discard()};
+  if(!source||!data.replay){
+    if(data.replay&&!file)display('empty');
+    done();return;
+  }
+  const job={state:'saving',imported},uid=session.uid;
+  const current=()=>validSession(id)&&cloudTracks.get(key)===job;
+  cloudTracks.set(key,job);display(job.state);
+  try{
+    const track=await Promise.resolve(source).catch(()=>null);
+    if(!current())return;
+    if(!track){cloudTracks.delete(key);display('');done();return}
+    const encoded=await compressBacking(track,data.lesson.duration,data.lesson.bpm);
+    if(!current())return;
+    await storeBacking(db,uid,backingRow(key,data),encoded);
+    if(!current())return;
+    libraryDirty=true;job.state='synced';job.imported=null;
+    done();
+  }catch(err){
+    if(!current())return;
+    job.state=err.full?'full':'failed';
+  }
+  display(job.state);
+}
+async function loadPrivate(){
+  const ticket=renderTicket,key=saveId,duration=active.lesson.duration;
+  const current=()=>ticket===renderTicket&&key===saveId&&privateSaved&&!publicMeta;
+  const job=cloudTracks.get(key);
+  if(job?.imported){
+    viewerTrack=job.imported;trackStatus(job.state);backingActions();sendBacking(viewerTrack);return;
+  }
+  trackStatus('loading');backingActions();
+  try{
+    const anchor=backingRow(key,active),row=doc(library(),anchor);
+    const cached=libraryRows.find(d=>d.id===anchor);
+    const manifest=cached?.get('backing')||(await getDoc(row)).get('backing');
+    if(!current())return;
+    if(!manifest){
+      trackStatus(viewerFile?'':'empty');
+      if(recovery.lesson===key)recovery.discard();
+      return;
+    }
+    const track=await restoreBacking(row,manifest,duration);
+    if(!current())return;
+    viewerTrack=track;
+    if(viewerFile)localBacking.set(viewerFile,track);
+    trackStatus('synced');sendBacking(track);
+    if(recovery.lesson===key)recovery.discard();
+  }catch{
+    if(current())trackStatus('unavailable');
+  }finally{if(current())backingActions()}
+}
+click('trackRetry',()=>{
+  if(!privateSaved||publicMeta)return;
+  if($('trackSync').dataset.state==='unavailable')loadPrivate();
+  else syncPrivate(saveId,active,epoch,cloudTracks.get(saveId)?.imported,true);
+});
+click('addBacking',()=>$('privateBacking').click());
+$('privateBacking').onchange=async e=>{
+  const file=e.target.files[0],ticket=renderTicket;
+  e.target.value='';
+  if(!file||!privateSaved||publicMeta||viewerFile||currentBacking())return;
+  trackStatus('loading');backingActions();
+  try{
+    const track=await readSavedBacking(file,active.lesson.duration,active.lesson.bpm);
+    if(ticket!==renderTicket)return;
+    viewerTrack=track;sendBacking(track);
+    syncPrivate(saveId,active,epoch,track);
+  }catch{
+    if(ticket===renderTicket){trackStatus('invalid');backingActions()}
+  }
+};
+
 async function saveLesson(data,key,id){
   if(!validSession(id))return;
   hide('retry');text('syncState','Saving…');
@@ -418,7 +519,7 @@ async function saveLesson(data,key,id){
     await saveRows(db,session.uid,key,rows);
     if(validSession(id)){
       libraryDirty=true;
-      if(recovery.lesson===key)recovery.discard();
+      syncPrivate(key,data,id);
     }
     if(!validSession(id)||key!==saveId)return;
     privateSaved=true;showActions();
@@ -448,6 +549,7 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   $('embedBacking').checked=true;
   showActions();
   const backing=stems&&reference?{...stems,selected:true,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
+  trackStatus('');
   setViewerFile(reference,backing);
   const source=reference&&!data.replay?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
   $('lesson').srcdoc=html.replace('__DG_REFERENCE__',source);
@@ -465,7 +567,11 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
     if(reference&&!backing)autoViewerBacking();
     return;
   }
-  if(saved)text('syncState',settings.emulators?'Emulated library':'Cloud library');
+  if(saved){
+    text('syncState',settings.emulators?'Emulated library':'Cloud library');
+    if(viewerFile&&(currentBacking()||waitingTracks.has(viewerFile)))syncPrivate(key,data,id);
+    else if(data.replay)loadPrivate();
+  }
   else await saveLesson(data,key,id);
 }
 click('generate',async()=>{
@@ -507,7 +613,7 @@ function mediaURL(blob,type){
 click('downloadLesson',async()=>{
   if(!active||publicMeta)return;
   const ref=localOriginals.get(saveId),ticket=renderTicket;
-  const track=localBacking.get(ref),includeBand=$('embedBacking').checked,includeGuitar=$('embedGuitar').checked;
+  const track=currentBacking(),includeBand=$('embedBacking').checked,includeGuitar=$('embedGuitar').checked;
   $('downloadLesson').disabled=true;
   try{
     const source=ref&&!localRanges.has(ref)&&$('embedMovie').checked?
@@ -574,13 +680,12 @@ async function receiveLesson(result,file,range){
       const recordId=data.song?songRecords(key,data,serverTimestamp())[0].id:key;
       saved=(await getDoc(doc(library(),recordId))).exists();
     }
-    if(saved&&validSession(id)&&recovery.lesson===key)recovery.discard();
     await showLesson(data,key,saved,id);
   }catch(err){if(validSession(id))notice(message(err),true)}
 }
 function resetFeatures(){
   pageToken++;dialogRev++;hide('retry');
-  assistant.cancel();movie.reset();localOriginals.clear();
+  assistant.cancel();movie.reset();localOriginals.clear();cloudTracks.clear();
   for(const dlg of ['rights','publish'])$(dlg).close();
   working=false;$('publishForm').reset();media.reset();
   moderation.reset();plaza.reset(session?.uid);$('selectShare').close();$('shareChoices').replaceChildren();
@@ -634,6 +739,7 @@ async function extractInViewer(){
     backing.recording=replace&&guitar?'guitar':'backing';
     backing.selected=backing.recording==='backing';
     localBacking.set(file,backing);
+    if(privateSaved&&!publicMeta)syncPrivate(saveId,active,epoch);
     if(replace)sendReference();
     else sendBacking(backing);
     notice(warning==='quiet'?'Very little accompaniment detected. A solo guitar may leave only the click.':
@@ -992,11 +1098,11 @@ click('watchClip',async()=>{
 
 prepareLanguage();
 watchUpdates({build,$,text,busy:()=>movie.processing()||assistant.busy()||working||accountPanel.busy()||
-  recovery.saving||recovery.inProgress||!!viewerTask||!$('retry').hidden||
+  syncBusy()||recovery.saving||recovery.inProgress||!!viewerTask||!$('retry').hidden||
   !!document.querySelector('dialog[open]')||!!session&&$('generate').disabled,
   local:()=>recovery.active||!!active||localOriginals.size>0});
 window.addEventListener('beforeunload',event=>{
-  if(recovery.saving||recovery.inProgress||movie.processing()||viewerTask||!$('retry').hidden){
+  if(syncBusy()||recovery.saving||recovery.inProgress||movie.processing()||viewerTask||!$('retry').hidden){
     event.preventDefault();event.returnValue=true;
   }
 });

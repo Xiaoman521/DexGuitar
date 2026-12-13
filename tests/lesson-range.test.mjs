@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {lessonBacking,lessonRange,spanLabel,sections} from '../studio/lesson-range.js';
-import {decodeStudioPacket,joinSong,songRecords,songInfo} from '../studio/song.js';
+import {backingRow,decodeStudioPacket,joinSong,songRecords,songInfo} from '../studio/song.js';
 import {readFileSync} from 'node:fs';
 import {wav} from '../studio/wav.js';
 
@@ -54,6 +54,7 @@ test('dense pieces preserve the user selection, nested offsets and cloud groupin
   assert.deepEqual(song.song.gaps,[1]);
   assert.deepEqual(song.replay.map(p=>p.start),[0,30,45,60]);
   const rows=songRecords('a'.repeat(20),song,1);
+  assert.equal(backingRow('a'.repeat(20),song),rows[0].id);
   const info=songInfo(rows[1].id);
   assert.equal(info.units,3);
   assert.deepEqual(info.ids,[null,...rows.map(r=>r.id)]);
@@ -77,6 +78,8 @@ test('a combined lesson aligns TAB, synth, markers, gaps and independent private
   assert.equal(mix.replay[1].encoded,null);
   assert.deepEqual(mix.song.gaps,[2]);
   const rows=songRecords('a'.repeat(20),mix,1);
+  assert.equal(backingRow('a'.repeat(20),mix),rows[0].id);
+  assert.equal(backingRow('single',a),'single');
   assert.equal(rows.length,2);
   const meta=songInfo(rows[1].id);
   assert.deepEqual(meta.ids,[rows[0].id,null,rows[1].id]);

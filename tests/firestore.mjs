@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto';
+import {storeBacking,removeBacking} from '../studio/cloud-backing.js';
+import {runTransaction,setLogLevel} from 'firebase/firestore/lite';
 import {saveRows} from '../studio/quota.js';
 // Targets the two local emulators only. Never runs against a live project.
 import assert from 'node:assert/strict';
@@ -7,6 +10,12 @@ import {initializeAuth, connectAuthEmulator, createUserWithEmailAndPassword, del
 import {getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, deleteDoc,
   getDocs, collection, query, where, limit, serverTimestamp, writeBatch, Bytes} from 'firebase/firestore/lite';
 
+function encoded(duration){
+  const samples=duration*48000,skip=312,size=Math.ceil((samples+skip)/960)*240;
+  const bytes=new Uint8Array(size),hash=createHash('sha256').update(bytes).digest('hex');
+  return {bytes,manifest:{hash,size,samples,skip,codec:'opus-v1',bpm:85,manual:true,click:true,level:.6,offset:-15}};
+}
+
 function setup(){
   const app=initializeApp({projectId:'demo-dexguitar',appId:'1:123:web:test',apiKey:'demo-key'},randomUUID());
   const auth=initializeAuth(app);
@@ -15,6 +24,7 @@ function setup(){
   connectFirestoreEmulator(db,'127.0.0.1',8787);
   return {auth,db};
 }
+setLogLevel('silent'); // Permission failures can otherwise dump whole audio buffers.
 const a=setup(),b=setup(),visitor=setup();
 const denied=p=>assert.rejects(p,err=>err.code==='permission-denied');
 const signup=async c=>(await createUserWithEmailAndPassword(c.auth,randomUUID()+'@example.com',randomUUID())).user;
@@ -42,8 +52,51 @@ try{
     await denied(deleteDoc(doc(other.db,path)));
   }
   console.log('PASS: owner access, account isolation, unauthenticated requests, document constraints');
+  const audio=doc(a.db,'users',owner.uid,'limits','audio');
+  const segment=doc(ref,'backing','0');
+  const {bytes,manifest}=encoded(.5);
+  await denied(setDoc(segment,{audio:Bytes.fromUint8Array(bytes)}));
+  await denied(setDoc(audio,{bytes:0,at:serverTimestamp(),id:ref.id}));
+  for(const type of ['missing','truncated','extra','modified','overcharge']){
+    const batch=writeBatch(a.db);
+    batch.update(ref,{backing:{...manifest,at:serverTimestamp()},...(type==='modified'?{title:'overwrite'}:{})});
+    batch.set(audio,{id:ref.id,at:serverTimestamp(),bytes:manifest.size+(type==='overcharge'?1:0)});
+    if(type!=='missing')batch.set(segment,{audio:Bytes.fromUint8Array(type==='truncated'?bytes.slice(1):bytes)});
+    if(type==='extra')batch.set(doc(ref,'backing','1'),{audio:Bytes.fromUint8Array(bytes)});
+    await denied(batch.commit());
+  }
+  await storeBacking(a.db,owner.uid,ref.id,{bytes,manifest});
+  await storeBacking(a.db,owner.uid,ref.id,{bytes,manifest});
+  assert.equal((await getDoc(audio)).get('bytes'),manifest.size);
+  assert.equal((await getDoc(ref)).get('backing.hash'),manifest.hash);
+  assert.equal((await getDoc(segment)).get('audio').toUint8Array().length,bytes.length);
+  for(const other of [b,visitor]){
+    await denied(getDoc(doc(other.db,segment.path)));
+    await denied(getDoc(doc(other.db,audio.path)));
+    await denied(deleteDoc(doc(other.db,segment.path)));
+  }
+  await denied(getDocs(collection(ref,'backing')));
+  await denied(deleteDoc(ref));
+  await denied(deleteDoc(segment));
+  await denied(setDoc(segment,{audio:Bytes.fromUint8Array(bytes)}));
+  // A full timeline is kept only on the first non-empty section.
+  const key=doc(collection(a.db,prefix)).id;
+  const song=doc(a.db,prefix+'/song1-'+key+'-300000-0111111111-1');
+  await saveRows(a.db,owner.uid,key,[{id:song.id,value:example}]);
+  const long=encoded(300);
+  await storeBacking(a.db,owner.uid,song.id,long);
+  assert.equal((await getDoc(audio)).get('bytes'),manifest.size+long.bytes.length);
+  assert.equal((await getDoc(doc(song,'backing','3'))).get('audio').toUint8Array().length,long.bytes.length-3*912000);
+  for(const row of [song,ref]){
+    await runTransaction(a.db,async tx=>{
+      await removeBacking(tx,a.db,owner.uid,row);tx.delete(row);
+    });
+    assert.equal((await getDoc(doc(row,'backing','0'))).exists(),false);
+  }
+  assert.equal((await getDoc(audio)).get('bytes'),0);
+  assert.equal((await getDoc(doc(song,'backing','3'))).exists(),false);
+  console.log('PASS: atomic private backing, exact chunk sizes, owner-only playback, no double charge, four-part cleanup');
 }finally{
-  await deleteDoc(ref);
   await deleteUser(owner);
   await deleteUser(guest);
 }
@@ -83,7 +136,10 @@ try{
   await denied(A.consent(id,true));
   await saveRows(a.db,uidA,id,[{id,value:example}]);
   assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
+  await storeBacking(a.db,uidA,id,encoded(.5));
+  const audioRef=doc(privateRef,'backing','0');
   await A.consent(id,true);
+  await denied(read(doc(mod.db,audioRef.path)));
   await denied(read(doc(b.db,'users',uidA,'grants',id)));
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);
   await denied(deleteDoc(privateRef));
@@ -123,6 +179,7 @@ try{
   await denied(read(doc(b.db,'performances',id)));
   assert.equal((await R.preview(first)).meta.title,form.title);
   await A.remove(id,false,'pending',original.version);
+  assert.ok((await read(audioRef)).exists());
   assert.equal(await mine(),undefined);
   assert.equal((await A.status(id)).granted,true);
   assert.equal((await A.status(id)).state,'private');
@@ -221,7 +278,9 @@ try{
   assert.deepEqual((await B.clip(id)).bytes,Uint8Array.of(1,2,3));
   assert.deepEqual(await A.status(id),{state:'approved',reason:'',granted:false});
   await A.consent(id,true);
+  assert.ok((await read(audioRef)).exists());
   await A.remove(id,true);
+  assert.equal((await read(audioRef)).exists(),false);
   assert.equal((await read(privateRef)).exists(),false);
   assert.deepEqual(await A.status(id),{state:'private',reason:'',granted:false});
   assert.equal((await read(doc(b.db,'community',id))).exists(),false);
@@ -260,6 +319,7 @@ try{
     small:snapshot.small.filter(id=>id!==rows[0].id)}));
   const legacyIDs=Array.from({length:64},single);
   await patchQuota('wide',{arrayValue:{values:legacyIDs.map(stringValue=>({stringValue}))}});
+  await assert.rejects(storeBacking(a.db,uidA,rows[0].id,encoded(.5)),err=>err.full===true);
   const attempt=single();
   await denied(setDoc(quotaRef,{...snapshot,wide:legacyIDs,kind:'small',action:'add',root:attempt,
     small:[...snapshot.small,attempt],saves:3,time:serverTimestamp()}));

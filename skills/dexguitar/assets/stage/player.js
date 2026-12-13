@@ -1423,10 +1423,11 @@ function loadPerformance(){
   window.addEventListener('message',e=>{
     if(parent===window||e.source!==parent)return;
     if(e.data?.type==='dg-backing'){
-      // Late audio belongs only to the paired video. Do not reload the movie
-      // or override a track the player has already selected.
+      // A private cloud backing can also arrive without a movie. Never
+      // attach it to a different recording chosen manually in this iframe.
       const backing=e.data.backing;
-      if(!paired||band.src||!(backing?.blob instanceof Blob))return;
+      const standalone=e.data.standalone===true&&!video.src&&!backing?.guitar;
+      if((!paired&&!standalone)||band.src||!(backing?.blob instanceof Blob))return;
       setBacking(backing);
       if(!recordingTouched)selectRecording(band);
       return;

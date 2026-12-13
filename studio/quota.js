@@ -7,6 +7,11 @@ const empty={small:[],large:[],wide:[],post:[],saves:0,posts:0};
 const ledger=(db,uid)=>doc(db,'users',uid,'limits','usage');
 const used=q=>Object.entries(units).reduce((sum,[k,bytes])=>sum+q[k].length*bytes,0);
 
+export async function checkAudioCapacity(tx,db,uid,bytes){
+  const q=(await tx.get(ledger(db,uid))).data()??empty;
+  if(used(q)+bytes>capacity)throw Object.assign(Error('Cloud space is full (64 MiB).'),{full:true});
+}
+
 async function release(db,uid,kind,id){
   const ref=ledger(db,uid);
   await runTransaction(db,async tx=>{
@@ -58,7 +63,8 @@ export async function meteredWrite(db,uid,root,kind,ids,write){
     const posts=(today?q.posts:0)+(kind==='post'?1:0);
     if(saves>30)throw Error('Daily cloud save limit reached (30).');
     if(posts>5)throw Error('Daily submission limit reached (5).');
-    if(used(q)+ids.length*units[kind]>capacity)throw Object.assign(
+    const audioBytes=(await tx.get(doc(db,'users',uid,'limits','audio'))).get('bytes')??0;
+    if(used(q)+audioBytes+ids.length*units[kind]>capacity)throw Object.assign(
       Error('Cloud space is full (64 MiB).'),{full:true});
 
     tx.set(ref,{small:q.small,large:q.large,wide:q.wide,post:q.post,[kind]:[...q[kind],...ids],

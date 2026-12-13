@@ -20,6 +20,9 @@ await mkdir('dist/runtime/'+separatorRuntime,{recursive:true});
 for(const file of ['ort.webgpu.min.js','ort-wasm-simd-threaded.asyncify.mjs','ort-wasm-simd-threaded.asyncify.wasm'])
   await copyFile('node_modules/onnxruntime-web/dist/'+file,'dist/runtime/'+separatorRuntime+'/'+file);
 await copyFile('tools/licenses/audio.txt','dist/separation/LICENSE');
+await copyFile('tools/licenses/opus.txt','dist/codec-LICENSE.txt');
+await build({entryPoints:['studio/codec-worker.js'],bundle:true,minify:true,target:'es2022',
+  format:'esm',define:{process:'undefined'},external:['node:module'],legalComments:'inline',outfile:'dist/codec-worker.js'});
 // Keep weights separate from the source distribution. Cache the pinned public
 // artifact for repeat builds and verify it before adding it to the site.
 const graph='.state/'+filename;
@@ -80,8 +83,9 @@ await build({entryPoints:['studio/audio-worker.js'],bundle:true,minify:true,targ
 // The HTML and its workers must load the same generation of player and score code.
 const hash=createHash('sha256');
 hash.update(studyHash.digest());
+hash.update(await readFile('dist/codec-worker.js'));
 hash.update(await readFile('dist/separation/backing-worker.js'));
-for(const file of ['mark.svg','pick.svg','harmonics.svg','style.css','app.js','showcase.js','audio-worker.js','planner-worker.js',
+for(const file of ['mark.svg','pick.svg','harmonics.svg','style.css','app.js','showcase.js','audio-worker.js','codec-worker.js','planner-worker.js',
                    'python/planner.py','python/lesson.py','player/player.html','player/performance.html','player/three.js','hand.json'])
   hash.update(await readFile('dist/'+file));
 const revision=hash.digest('hex').slice(0,16);

@@ -15,6 +15,7 @@
   "dependencies": {
     "fft.js": "4.0.4",
     "firebase": "13.5.0",
+    "libopus-wasm": "0.5.1",
     "onnxruntime-web": "1.31.1",
     "pyodide": "314.0.8"
   },

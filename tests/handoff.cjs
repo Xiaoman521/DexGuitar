@@ -80,8 +80,9 @@ const studio=async(...args)=>{
     },{language:lang,dropReply:multi});
     await page.goto(root);
     await page.click('#switch');
-    await page.fill('#email',randomUUID()+'@example.com');
-    await page.fill('#password',randomUUID());
+    const email=randomUUID()+'@example.com',password=randomUUID();
+    await page.fill('#email',email);
+    await page.fill('#password',password);
     await page.click('#authSubmit');
     await page.waitForSelector('#movieZone');
     assert.ok(await page.isDisabled('#videoStart'));
@@ -163,8 +164,8 @@ const studio=async(...args)=>{
     await page.click('#acceptResult');
     await page.waitForSelector('#viewer');
     await page.waitForFunction(()=>/模拟器|emulator/i.test(document.querySelector('#syncState').textContent));
-    assert.equal(commits,1);
-    if(reload)assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
+    assert.ok(commits>=1);
+    if(reload&&!backing)assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
     if(build){
       assert.ok(assets.some(asset=>asset.endsWith('/performance.html')));
       assert.ok(assets.every(asset=>asset.startsWith('/versions/'+build+'/player/')));
@@ -183,8 +184,10 @@ const studio=async(...args)=>{
         assert.ok(await page.isDisabled('#downloadLesson'));
         gate.resolve();
         await frame.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached',timeout:900000});
-        assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
       }
+      await page.waitForSelector('#trackSync[data-state="synced"]',{timeout:90000});
+      assert.equal(commits,2);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('dg-studio-resume')),null);
       assert.equal(workers,1);
       assert.ok(await page.isHidden('#viewerBacking'));
       const bytes=44+44100*4*(multi?60:6);
@@ -248,13 +251,90 @@ const studio=async(...args)=>{
         await practice.click('#synthMode');
       }
       await practice.close();
+      // A second context has no session storage, media, or model cache.
+      const fresh=await browser.newPage({viewport:{width:1250,height:920}});
+      fresh.on('pageerror',err=>errors.push(err.message));
+      const separation=[];
+      fresh.on('request',r=>{if(r.url().includes('/separation/'))separation.push(r.url())});
+      await fresh.goto(root);
+      await fresh.fill('#email',email);await fresh.fill('#password',password);await fresh.click('#authSubmit');
+      await fresh.click('#lessons .open');
+      await fresh.waitForSelector('#trackSync[data-state="synced"]');
+      assert.ok(await fresh.isHidden('#clipExport')&&await fresh.isHidden('#guitarExport'));
+      assert.ok(await fresh.isChecked('#embedBacking'));
+      const restored=fresh.frameLocator('#lesson');
+      await restored.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached'});
+      assert.equal(await restored.locator('#recording').inputValue(),'backing');
+      for(const name of ['mix','guitar'])assert.ok(await restored.locator('#recording option[value="'+name+'"]').evaluate(o=>o.disabled));
+      await restored.locator('#play').click();
+      const state=await restored.locator('body').evaluate(async()=>{
+        for(let i=0;i<100&&!(band.currentTime>.1);i++)await new Promise(r=>setTimeout(r,50));
+        return {duration:band.duration,playing:!band.paused&&!band.muted&&band.currentTime>.1,grid};
+      });
+      assert.equal(state.playing,true);
+      assert.ok(Math.abs(state.duration-(multi?60:6))<.01);
+      assert.equal(state.grid.offset,track.offset);
+      if(!late)assert.equal(state.grid.bpm,91);
+      assert.deepEqual(separation,[]);
+      if(late){
+        // A lesson imported without a movie is equivalent to an older saved
+        // lesson. Lose the acknowledgement *after* the audio write commits.
+        fresh.on('dialog',d=>d.accept());
+        await fresh.click('#back');
+        await fresh.setInputFiles('#upload',work+'/p1.dglesson');
+        await fresh.waitForSelector('#addBacking');
+        await fresh.setInputFiles('#privateBacking',work+'/plain.html');
+        await fresh.waitForSelector('#trackSync[data-state="invalid"]');
+        let lost=0,downloads=0;
+        await fresh.route('**/*:commit*',async route=>{
+          const request=route.request();
+          if(request.postData()?.includes('/backing/0')){
+            lost++;
+            if(lost===1){
+              await route.fulfill({status:403,json:{error:{code:403,status:'PERMISSION_DENIED',message:'Simulated failure'}}});
+              return;
+            }
+            if(lost===2){
+              assert.ok((await route.fetch()).ok());
+              await route.abort('failed');return;
+            }
+          }
+          await route.continue();
+        });
+        await fresh.setInputFiles('#privateBacking',work+'/stems.html');
+        await fresh.waitForSelector('#trackSync[data-state="failed"]');
+        assert.equal(lost,1);
+        await fresh.click('#trackRetry');
+        await fresh.waitForSelector('#trackSync[data-state="synced"]');
+        assert.equal(lost,2);
+        await fresh.click('#back');
+        await fresh.waitForFunction(()=>document.querySelectorAll('#lessons .open').length===2);
+        await fresh.route('**/*:batchGet*',async route=>{
+          if(!downloads&&route.request().postData()?.includes('/backing/0')){
+            downloads++;await route.abort('failed');return;
+          }
+          await route.continue();
+        });
+        await fresh.locator('#lessons .open').first().click();
+        await fresh.waitForSelector('#trackSync[data-state="unavailable"]');
+        await fresh.click('#trackRetry');
+        await fresh.waitForSelector('#trackSync[data-state="synced"]');
+        await restored.locator('#recording option[value="backing"]:enabled').waitFor({state:'attached'});
+        assert.ok(await restored.locator('#recording option[value="guitar"]').evaluate(o=>o.disabled));
+        await fresh.click('#back');
+        await fresh.locator('#lessons .trash').first().click();
+        await fresh.waitForFunction(()=>document.querySelectorAll('#lessons .open').length===1);
+        console.log('PASS: older lesson, interrupted upload and download, retry and deletion');
+      }
+      await fresh.close();
+      console.log('PASS: new session restores and plays only private backing, with beat grid',state);
     }
     steps??=await page.evaluate(()=>steps);
     assert.ok(steps.some(s=>/[1-9]\d?%/.test(s)));
     assert.deepEqual(errors,[]);
     console.log({work,steps,commits,reference});
   }catch(err){
-    console.error({work,errors,ui:await page.locator('#authStatus,#movieStatus,#backingStatus,#agentTitle,#jobLabel,#agentState,#notice,#syncState').allTextContents()});
+    console.error({work,errors,ui:await page.locator('#authStatus,#movieStatus,#backingStatus,#agentTitle,#jobLabel,#agentState,#notice,#syncState,#trackSync').allTextContents()});
     await page.screenshot({path:work+'/error.png'});
     throw err;
   }finally{await browser.close()}

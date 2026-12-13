@@ -86,7 +86,9 @@ export function agentDialog({acceptLesson,acceptTags,recovery}){
     $('requestDetails').open=true;
     p.result=result;
     $('agentTitle').textContent=t(p.tags?'Keywords ready':'Lesson ready');
-    $('agentExplain').textContent=t(p.tags?'Check these suggestions before using them.':'Check the lesson before saving it to your private library.');
+    $('agentExplain').textContent=t(p.tags?'Check these suggestions before using them.':p.source?.hasBacking?
+      'Save the lesson and its backing to your private library. The original video and isolated guitar stay on this device.':
+      'Check the lesson before saving it to your private library.');
     $('taskPreview').textContent=p.tags?result.join(' · '):result.lesson.title+' · '+result.lesson.duration.toFixed(1)+' s';
     $('agentModel').hidden=true;
     $('agentActions').hidden=true;
@@ -108,7 +110,7 @@ export function agentDialog({acceptLesson,acceptTags,recovery}){
     $('agentExplain').textContent=waiting?t('Keep this tab open. If the browser asks, allow local network access on this computer.'):'';
     if(!waiting){
       $('agentReturn').textContent=p.source.hasBacking?
-        t('The backing will load into your lesson automatically.'):
+        t('The backing will be saved with your private lesson.'):
         t('Keep this tab open for progress and the finished lesson. Uses your Codex quota. Only a lesson you confirm is saved privately.');
     }
     const error=['expired','invalid','failed','unreadable'].includes(stage);
