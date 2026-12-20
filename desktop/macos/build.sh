@@ -73,9 +73,19 @@ bundle="$stage/install/$name.app"
 app="$bundle/Contents"
 res="$app/Resources"
 entitlements="desktop/macos/entitlements.plist"
+macos_sdk="${DG_MACOS_SDK:-}"
+if [ -z "$macos_sdk" ]; then
+  if [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" ]; then
+    macos_sdk="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  else
+    macos_sdk="$(xcrun --show-sdk-path)"
+  fi
+fi
+sdk_version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["Version"])' "$macos_sdk/SDKSettings.json" 2>/dev/null || xcrun --sdk "$macos_sdk" --show-sdk-version)"
+echo "Compiling ($arch) with SDK: $macos_sdk (version $sdk_version)"
 mkdir -p "$app/MacOS" "$res/"{tools,core/engine,out} "$stage/Main.iconset"
-swiftc -O -target "${arch}-apple-macosx14.0" ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift desktop/macos/BrowserLogin.swift -o "$app/MacOS/$name"
-swiftc -O -suppress-warnings -target "${arch}-apple-macosx14.0" desktop/macos/Inspect.swift -o "$res/out/inspect"
+SDKROOT="$macos_sdk" swiftc -O -sdk "$macos_sdk" -target "${arch}-apple-macosx14.0" -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk_version" ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift desktop/macos/BrowserLogin.swift -o "$app/MacOS/$name"
+SDKROOT="$macos_sdk" swiftc -O -suppress-warnings -sdk "$macos_sdk" -target "${arch}-apple-macosx14.0" -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk_version" desktop/macos/Inspect.swift -o "$res/out/inspect"
 swift desktop/macos/Icon.swift "$stage/Main.iconset"
 iconutil -c icns "$stage/Main.iconset" -o "$res/DexGuitar.icns"
 tar -C "$res" -xzf "$runtime_tar"
@@ -101,6 +111,7 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>UIDesignRequiresCompatibility</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 EOF

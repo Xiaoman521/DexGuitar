@@ -17,6 +17,7 @@ internal sealed class StudioForm : Form
     private static readonly Regex SavedKeyPattern = new(@"^dexguitar-saved:[a-zA-Z0-9_-]{1,128}$", RegexOptions.Compiled);
     private static readonly Regex SavedIdPattern = new(@"^[a-zA-Z0-9-]{1,40}$", RegexOptions.Compiled);
 
+    private readonly Panel _webViewHost;
     private readonly WebView2 _webView;
     private readonly ToolStripMenuItem _appMenu;
     private readonly ToolStripMenuItem _aboutItem;
@@ -46,6 +47,7 @@ internal sealed class StudioForm : Form
         _prefs = LoadPreferences();
 
         Text = "DexGuitar";
+        AutoScaleMode = AutoScaleMode.Dpi;
         BackColor = Color.FromArgb(16, 19, 17);
         ForeColor = Color.FromArgb(243, 246, 244);
         MinimumSize = new Size(840, 620);
@@ -83,15 +85,35 @@ internal sealed class StudioForm : Form
         _webView = new WebView2
         {
             Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
             DefaultBackgroundColor = Color.FromArgb(16, 19, 17)
         };
+        _webViewHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = Color.FromArgb(16, 19, 17)
+        };
+        _webViewHost.Controls.Add(_webView);
 
-        Controls.Add(_webView);
+        Controls.Add(_webViewHost);
         Controls.Add(menuStrip);
         RefreshMenuLabels();
 
         Load += async (_, _) => await InitializeAsync();
+        DpiChanged += (_, _) => SyncWebViewLayout();
+        SizeChanged += (_, _) => SyncWebViewLayout();
+        ResizeEnd += (_, _) => SyncWebViewLayout();
         FormClosing += (_, _) => Shutdown();
+    }
+
+    private void SyncWebViewLayout()
+    {
+        if (IsDisposed) return;
+        PerformLayout();
+        _webViewHost.PerformLayout();
+        _webView.Invalidate();
     }
 
     protected override void OnHandleCreated(EventArgs e)

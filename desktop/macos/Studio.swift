@@ -2,8 +2,9 @@ import AppKit
 import WebKit
 import Foundation
 
-final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+final class Studio: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     var window:NSWindow!
+    var container:NSView!
     var view:WKWebView!
     let worker=Process()
     private let updates=MacUpdates()
@@ -36,23 +37,60 @@ final class Studio: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         #if !STUDIO_TEST
         cfg.userContentController.addScriptMessageHandler(login,contentWorld:.page,name:"dexSignIn")
         #endif
-        view=WKWebView(frame:.zero,configuration:cfg)
-        view.uiDelegate=self;view.navigationDelegate=self
-        view.underPageBackgroundColor=NSColor(white:0.07,alpha:1)
         let size=NSScreen.main?.visibleFrame.size ?? NSSize(width:1400,height:910)
         let frame=NSRect(x:0,y:0,width:min(1520,size.width-36),height:min(960,size.height-55))
         window=NSWindow(contentRect:frame,styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
         window.title="DexGuitar"
         window.appearance=NSAppearance(named:.darkAqua)
+        window.titlebarAppearsTransparent=false
         window.minSize=NSSize(width:840,height:620)
+        window.delegate=self
         login.window=window
-        window.contentView=view
         window.center();window.setFrameAutosaveName("DexGuitarDesktop")
+        let host=NSView(frame:window.contentLayoutRect)
+        host.autoresizingMask=[.width,.height]
+        window.contentView=host
+        container=host
+        view=WKWebView(frame:host.bounds,configuration:cfg)
+        view.uiDelegate=self;view.navigationDelegate=self
+        view.underPageBackgroundColor=NSColor(white:0.07,alpha:1)
+        view.translatesAutoresizingMaskIntoConstraints=false
+        view.additionalSafeAreaInsets=NSEdgeInsets()
+        if #available(macOS 26.0, *) {
+            view.obscuredContentInsets=NSEdgeInsets()
+        }
+        host.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo:host.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo:host.trailingAnchor),
+            view.topAnchor.constraint(equalTo:host.topAnchor),
+            view.bottomAnchor.constraint(equalTo:host.bottomAnchor)
+        ])
         window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+        syncWebViewLayout()
         view.loadHTMLString("<body style='background:#101311;color:#bef878;font:600 24px -apple-system;display:grid;place-items:center'>DexGuitar　·　Starting Studio…</body>",baseURL:nil)
         start()
         updates.start(in:window)
     }
+
+    private func syncWebViewLayout(){
+        guard let host=container, let webView=view else{return}
+        webView.additionalSafeAreaInsets=NSEdgeInsets()
+        if #available(macOS 26.0, *) {
+            webView.obscuredContentInsets=NSEdgeInsets()
+        }
+        host.needsLayout=true
+        host.layoutSubtreeIfNeeded()
+        webView.needsLayout=true
+        webView.layoutSubtreeIfNeeded()
+    }
+    func windowDidResize(_ notification:Notification){ syncWebViewLayout() }
+    func windowDidEndLiveResize(_ notification:Notification){ syncWebViewLayout() }
+    func windowDidEnterFullScreen(_ notification:Notification){ syncWebViewLayout() }
+    func windowDidExitFullScreen(_ notification:Notification){ syncWebViewLayout() }
+    func windowDidChangeBackingProperties(_ notification:Notification){ syncWebViewLayout() }
+    func windowDidChangeScreen(_ notification:Notification){ syncWebViewLayout() }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){ syncWebViewLayout() }
 
     func start(){
         guard let resources=Bundle.main.resourceURL else{return}
