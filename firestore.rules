@@ -285,6 +285,13 @@ service cloud.firestore {
         && request.resource.data.payload.size() <= 400000;
       allow delete: if retracts(id) || decided(id,'rejected');
     }
+    // Operator-provisioned blocks. No client writes or collection listing.
+    // Removing the official listing also revokes access to every block.
+    match /performances/{id}/assets/{part} {
+      allow get: if signedIn() && get(live(id)).data.official == true
+        && get(live(id)).data.clip == true
+        && part.matches('(packet|video|backing|guitar)-[0-9]{1,2}');
+    }
     match /clips/{id} {
       allow get: if signedIn() && ((exists(live(id)) && get(live(id)).data.clip == true)
         || (reviewer() && get(pending(id)).data.clip == true));

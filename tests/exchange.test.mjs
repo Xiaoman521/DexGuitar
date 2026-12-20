@@ -24,8 +24,8 @@ test('setup and lesson requests match the separate one-line README examples',()=
   for(const zh of [true,false]){
     const lesson=instruction('',zh),setup=installRequest(zh);
     const examples=read(zh?'README.md':'README.en.md').split('```text\n').slice(1,3).map(x=>x.split('\n```')[0]);
-    assert.deepEqual(examples,[setup,lesson]);
-    if(zh)for(const example of examples)assert.ok(read('README.zh-CN.md').includes(example));
+    assert.deepEqual(examples,[setup]);
+    if(zh)assert.ok(read('README.zh-CN.md').includes(setup));
     assert.match(setup,/https:\/\/github.com\/Xiaoman521\/DexGuitar/);
     assert.ok(skill.includes(lesson));
     assert.doesNotMatch(lesson,/\$|--|task ID|script|Studio|\n|https?:/i);

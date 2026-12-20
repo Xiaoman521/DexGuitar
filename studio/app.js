@@ -592,7 +592,7 @@ async function saveLesson(data,key,id){
     notice('Save failed. '+message(err)+' Export your lesson before leaving.',true);
   }
 }
-async function showLesson(data,key,saved,id,meta=null,track=null){
+async function showLesson(data,key,saved,id,meta=null,track=null,clip=null){
   if(!validSession(id))return;
   notice('Building the player…');
   const ticket=++renderTicket;
@@ -600,7 +600,7 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   // For member posts, fetching the video remains a separate gesture.
   const [result,reference,stems]=await Promise.all([
     buildPage(data,meta?.showcase),
-    meta?.official&&meta.clip?shared.clip(key).catch(()=>null):null,
+    meta?.official&&meta.clip?(clip??shared.clip(key).catch(()=>null)):null,
     track?preparedTracks(track,data.lesson.duration):null
   ]);
   if(!validSession(id)||ticket!==renderTicket)return;
@@ -610,7 +610,10 @@ async function showLesson(data,key,saved,id,meta=null,track=null){
   $('embedMovie').checked=$('embedGuitar').checked=false;
   $('embedBacking').checked=true;
   showActions();
-  const backing=stems&&reference?{...stems,selected:true,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,click:true}:null;
+  const backing=stems&&reference?{
+    ...stems,selected:true,bpm:data.lesson.bpm,offset:track.offsetMs/1000,level:.6,
+    ...(clip?{recording:'mix',manual:true,click:false}:{click:true})
+  }:null;
   trackStatus('');
   setViewerFile(reference,backing);
   const source=reference&&!data.replay?'data:'+reference.mime+';base64,'+base64(reference.bytes):'';
@@ -1062,15 +1065,18 @@ async function readPost(item){
   const rev=++pageToken,account=epoch;
   renderTicket++;notice('Loading…');
   try{
-    let meta,result,backing;
+    let meta,result,backing,reference;
     if(item.study){
       if(!studies.includes(item))throw Error('Unknown study');
       const response=await fetch(new URL('./studies/'+item.id+'.json'+revision,import.meta.url));
       if(!response.ok)throw Error('Study unavailable');
       meta=item;result=checkPerformance(await response.json());
-    }else ({meta,result,backing}=await shared.open(item.id));
+    }else ({meta,result,backing,reference}=await shared.open(item.id,percent=>{
+      if(rev!==pageToken||!validSession(account))throw Error('Navigation changed.');
+      notice(t('Loading…')+' '+percent+'%');
+    }));
     if(rev!==pageToken||!validSession(account))return;
-    await showLesson(result,meta.id,true,account,meta,backing);
+    await showLesson(result,meta.id,true,account,meta,backing,reference);
     if(rev===pageToken&&validSession(account)&&publicMeta===meta){
       plaza.played(meta);
       history.replaceState(null,'',(meta.study?'#study/':'#learn/')+meta.id);

@@ -1,3 +1,4 @@
+import {readOfficial} from './official.js';
 import {removeBacking} from './cloud-backing.js';
 import {meteredWrite,releaseQuota} from './quota.js';
 import {collection,doc,getDocs,getDoc,query,orderBy,where,limit,startAfter,serverTimestamp,Bytes,
@@ -154,9 +155,20 @@ export function community(db,uid){
     const post=await getDoc(item(id).post);
     return post.exists()?metadata(post):null;
   }
-  async function open(id){
+  async function open(id,progress){
     const ref=item(id);
     const [post,body]=await Promise.all([getDoc(ref.post),getDoc(ref.body)]);
+    const bundle=body.get('bundle');
+    if(bundle){
+      const meta=metadata(post);
+      const {result,reference,backing}=await readOfficial(meta,bundle,async key=>{
+        const bytes=(await getDoc(doc(ref.body,'assets',key))).get('media');
+        requireValid(bytes instanceof Bytes);
+        return bytes.toUint8Array();
+      },progress);
+      meta.showcase=readShowcase(body.get('showcase'),result.lesson.duration);
+      return {meta,result,reference,backing};
+    }
     return decode(post,body);
   }
   function decode(post,body){

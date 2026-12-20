@@ -175,6 +175,30 @@ await b.auth.currentUser.reload();await b.auth.currentUser.getIdToken(true);
 assert.equal(await B.canReview(),false);
 const id=doc(collection(a.db,'community')).id;
 const privateRef=doc(a.db,'users',uidA,'lessons',id);
+{
+  const key=doc(collection(b.db,'community')).id;
+  const root=role.split('/reviewers/')[0];
+  const block='performances/'+key+'/assets/video-0',ref=doc(b.db,block);
+  await admin(root+'/'+block,{fields:{media:{bytesValue:'AQI='}}},'PATCH');
+  const listing=async (official,clip)=>admin(root+'/community/'+key,
+    {fields:{official:{booleanValue:official},clip:{booleanValue:clip}}},'PATCH');
+  await denied(getDoc(ref));
+  await listing(false,true);await denied(getDoc(ref));
+  await listing(true,false);await denied(getDoc(ref));
+  await listing(true,true);
+  assert.deepEqual((await getDoc(ref)).get('media').toUint8Array(),Uint8Array.of(1,2));
+  await denied(getDoc(doc(visitor.db,block)));
+  await denied(getDocs(ref.parent));
+  await denied(getDoc(doc(ref.parent,'unknown-0')));
+  await denied(setDoc(ref,{media:Bytes.fromUint8Array(Uint8Array.of(5))}));
+  await denied(setDoc(doc(ref.parent,'video-1'),{media:Bytes.fromUint8Array(Uint8Array.of(5))}));
+  await denied(deleteDoc(ref));
+  await admin(root+'/community/'+key,undefined,'DELETE');
+  await denied(getDoc(ref));
+  await admin(root+'/'+block,undefined,'DELETE');
+  console.log('PASS: long official recordings require a published video and an authenticated reader');
+}
+
 const sample={
   mode:'browser',score:{title:'personal'},keywords:['民谣'],
   lesson:{title:'Private title',duration:1,tone:'glass',bpm:85,checks:null,events:[

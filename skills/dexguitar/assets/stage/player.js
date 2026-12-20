@@ -935,17 +935,16 @@ function pitchLine(e){
   if(e.muted)return 'String '+e.s+' · Mute · Release pressure';
   return pitchName(e.pitch)+' · String '+e.s+' · '+(e.f?'Fret '+e.f+' · '+digits[e.d]:'Open')+(e.rightHand?' · '+toolName(e):e.tech?' · '+e.tech:'')+(e.uncertain?' (estimated)':'');
 }
-for(const [i,name] of ['e','B','G','D','A','E'].entries()){
-  const y=(i+.5)/6*100;
-  $('strings').insertAdjacentHTML('beforeend','<span style="top:'+y+'%" title="String '+(i+1)+'">'+name+'</span>');
-  rail.insertAdjacentHTML('beforeend','<div class="line" style="top:'+y+'%"></div>');
-}
-const joins=document.createElementNS('http://www.w3.org/2000/svg','svg');
-rail.append(joins);
+// Guitar Pro style TAB. One SVG behind the fret buttons draws the staff, clef,
+// barlines, rhythm and technique marks. The buttons stay focusable and clickable.
+for(const [i,name] of ['e','B','G','D','A','E'].entries())
+  $('strings').insertAdjacentHTML('beforeend','<span title="String '+(i+1)+'">'+name+'</span>');
+const ink=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ink.setAttribute('aria-hidden','true');
+rail.append(ink);
 const notes=events.map(e=>{
   const el=document.createElement('button');
   el.className='note'+(e.uncertain?' guess':'');
-  el.style.top=(e.s-.5)/6*100+'%';
   el.title=clock(e.t)+' '+pitchLine(e);
   el.setAttribute('aria-label',el.title);el.textContent=e.muted?'×':e.f;
   el.onclick=ev=>{ev.stopPropagation();pause();seek(e.t+.012);selected=e;paint(time)};
@@ -959,47 +958,202 @@ const bars=segments.map((s,i)=>{
   btn.title=s.guide;
   btn.onclick=()=>{if(loop>=0)loop=i;seek(s.start+.001);};
   $('phrases').append(btn);
-  const bar=document.createElement('div');
-  bar.className='bar';rail.append(bar);
-  return {bar,btn};
+  return {btn};
 });
+const notation=tabNotation(events,sourceTempo,duration);
+$('freeChip').hidden=!notation.free;
+const previousOnString=events.map((e,i)=>events.slice(0,i).findLast(v=>v.s===e.s));
+// Pick direction is only meaningful once the lesson records an upstroke.
+const pickStrokes=events.some(e=>e.stroke==='up'&&e.tech==='Pick'&&e.motion!=='strum');
 let px=180,offset=0,scoreWidth=0;
-const sx=t=>18+(t-origin)*px;
+const PAD=66,sx=t=>PAD+(t-origin)*px;
+const num=v=>(+v).toFixed(1);
+const txt=(x,y,text,cls,anchor='middle',extra='')=>'<text x="'+num(x)+'" y="'+num(y)+'" class="'+cls+'" text-anchor="'+anchor+'"'+extra+'>'+text+'</text>';
+const line=(x1,y1,x2,y2,cls)=>'<line class="'+cls+'" x1="'+num(x1)+'" y1="'+num(y1)+'" x2="'+num(x2)+'" y2="'+num(y2)+'"/>';
+const arrow=(x,y,up)=>'<path class="arrow" d="M'+num(x)+' '+num(y)+' l-3 '+(up?5.5:-5.5)+' h6 Z"/>';
+function wavy(a,b,y){
+  if(b-a<9)return '';
+  const n=Math.max(2,Math.round((b-a)/3.6)),w=(b-a)/n;
+  let d='M'+num(a)+' '+num(y);
+  for(let k=0;k<n;k++)d+=' Q'+num(a+(k+.5)*w)+' '+num(y+(k%2?2.6:-2.6))+' '+num(a+(k+1)*w)+' '+num(y);
+  return '<path class="vib" d="'+d+'"/>';
+}
+function restGlyph(it,x,mid,sp){
+  const u=clamp(sp*.8,8,14);
+  let g;
+  if(it.base==='w'||it.base==='h'){
+    // A whole rest hangs below the centre line, a half rest sits on it.
+    g='<rect class="rest" x="'+num(x-u*.45)+'" y="'+num(it.base==='w'?mid:mid-u*.36)+'" width="'+num(u*.9)+'" height="'+num(u*.36)+'"/>'+
+      line(x-u*.7,mid,x+u*.7,mid,'restline');
+  }else if(it.base==='q'){
+    g='<path class="restq" d="M'+num(x-u*.2)+' '+num(mid-u)+' l'+num(u*.42)+' '+num(u*.6)+' l'+num(-u*.44)+' '+num(u*.42)+' l'+num(u*.44)+' '+num(u*.5)+
+      ' q'+num(-u*.62)+' '+num(-u*.22)+' '+num(-u*.2)+' '+num(u*.55)+'"/>';
+  }else{
+    const flags=it.base==='16'?2:1,y0=mid-u*.6;
+    g=line(x+u*.32,y0,x-u*.12-(flags-1)*u*.12,mid+u*.75,'restline');
+    for(let k=0;k<flags;k++){
+      const cx=x-u*.2-k*u*.12,cy=y0+k*u*.55+u*.12;
+      g+='<circle class="rest" cx="'+num(cx)+'" cy="'+num(cy)+'" r="'+num(u*.16)+'"/>'+
+        '<path class="restline" d="M'+num(cx)+' '+num(cy+u*.12)+' Q'+num(x+u*.05-k*u*.12)+' '+num(cy+u*.26)+' '+num(x+u*.3-k*u*.12)+' '+num(cy-u*.12)+'"/>';
+    }
+  }
+  if(it.dot)g+='<circle class="rest" cx="'+num(x+u*.75)+'" cy="'+num(mid-u*.25)+'" r="1.4"/>';
+  return '<g><title>Rest</title>'+g+'</g>';
+}
 function layoutScore(){
   const width=$('score').clientWidth,h=$('score').clientHeight;
-  px=Math.max(356,(width-36)/duration);
-  scoreWidth=duration*px+36;
+  px=Math.max(356,(width-PAD-24)/duration);
+  const finalBar=notation.bars.at(-1);
+  scoreWidth=Math.max(duration*px+PAD+24,finalBar?sx(finalBar.time)+14:0);
   rail.style.width=scoreWidth+'px';
-  joins.setAttribute('width',scoreWidth);joins.setAttribute('height',h);
-  let lines='';
-  bars.forEach(({bar},i)=>{bar.style.left=sx(segments[i].start)+'px'});
-  events.forEach((e,i)=>{
-    let x=sx(e.t);
-    notes[i].style.left=x+'px';
-    let p=events.slice(0,i).reverse().find(v=>v.s===e.s);
-    const y=(e.s-.5)/6*h;
-    if(e.vibrato){
-      let path='';
-      const start=Math.max(e.vibrato[0][0],e.t+13/px),stop=e.vibrato.at(-1)[0];
-      for(let n=0;n<=68;n++){
-        const t=start+(stop-start)*n/68;
-        path+=(n?'L':'M')+sx(t).toFixed(1)+' '+(y-.23*valueAt(e.vibrato,t)).toFixed(1)+' ';
-      }
-      lines+='<path d="'+path+'" fill="none" stroke="#bddf84" stroke-width="1.8"><title>Vibrato</title></path>';
+  ink.setAttribute('width',scoreWidth);ink.setAttribute('height',h);
+  // Bands from top: tempo and sections, techniques, staff, rhythm. Freestyle
+  // playing has no rhythm, so the staff takes that band.
+  const free=notation.free,roomy=h>=158,rhythm=!free&&h>=96;
+  const top=roomy?44:25,below=rhythm?(roomy?36:24):free?10:6;
+  const sp=clamp((h-top-below)/5,9,20),font=clamp(sp-2.5,10,14);
+  const lineY=s=>top+(s-1)*sp,bottom=lineY(6),mid=(top+bottom)/2,techY=top-9;
+  const half=f=>(String(f).length*font*.6+4)/2;
+  $('tabs').style.setProperty('--tab-font',font+'px');
+  $('strings').querySelectorAll('span').forEach((el,i)=>{el.style.top=lineY(i+1)+'px'});
+  let svg='';
+  for(let s=1;s<=6;s++)svg+=line(4,lineY(s),scoreWidth,lineY(s),'staff');
+  svg+=line(4,top,4,bottom,'barline');
+  const clef=Math.min(15,sp*1.05),sig=Math.min(30,sp*1.85);
+  ['T','A','B'].forEach((c,k)=>{svg+=txt(20,mid+(k-1)*sp*1.42+clef*.36,c,'clef','middle',' font-size="'+num(clef)+'"')});
+  if(free){
+    // No bars or time signature: spacing follows the audio.
+    svg+='<g class="freestyle"><title>Freestyle · no fixed bars or beat, spacing follows the audio</title>'+
+      txt(4,roomy?19:top-8,'Freestyle','freeLabel','start')+'</g>';
+  }else svg+=txt(45,mid-1,'4','timesig','middle',' font-size="'+num(sig)+'"')+txt(45,mid+sig*.7+1,'4','timesig','middle',' font-size="'+num(sig)+'"');
+  if(roomy){
+    if(!free)svg+='<g class="tempo"><title>Tempo</title><ellipse cx="10" cy="16" rx="3.4" ry="2.5" transform="rotate(-22 10 16)"/>'+line(13,15.4,13,4,'tempoStem')+'</g>'+
+      txt(18,19,'= '+sourceTempo,'tempoText','start');
+    segments.forEach((s,i)=>{
+      const x=Math.max(PAD-6,sx(s.start)),label=String(i+1);
+      svg+='<g class="section"><title>'+s.title+'</title><rect x="'+num(x)+'" y="6" width="'+num(label.length*6.6+7)+'" height="14" rx="3"/>'+
+        txt(x+label.length*3.3+3.5,16.5,label,'sectionNo')+txt(x+label.length*6.6+12,16.5,s.title,'sectionName','start')+'</g>';
+    });
+  }
+  // Barlines sit just before the downbeat so they never cover its number.
+  const gap=clamp(px*notation.beat/8,6,13);
+  notation.bars.forEach((b,k)=>{
+    if(!k)return;
+    const x=sx(b.time)-gap;
+    if(k===notation.bars.length-1){
+      svg+=line(x-5,top,x-5,bottom,'barline')+line(x,top,x,bottom,'barline final');
+      return;
     }
-    if(!p)return;
-    if(/Slide in|Slide up|Slide down/.test(e.tech)&&p.f!==e.f){
-      const direction=e.f>p.f?1:-1;
+    svg+=line(x,top,x,bottom,'barline')+txt(x+3,top-3,b.index,'barNo','start');
+  });
+  const marked=new Set();
+  events.forEach((e,i)=>{
+    const x=sx(e.t),y=lineY(e.s),w=half(e.muted?'×':e.f),p=previousOnString[i];
+    notes[i].style.left=x+'px';notes[i].style.top=y+'px';
+    let vibFrom=x+w;
+    if(e.bend){
+      // Bend: a curved arrow up to the amount. Release: back down to the
+      // fret in brackets. A pre-bend rises straight from the note.
+      const c=e.bend,peak=Math.max(...c.map(v=>v[1])),up=c.findIndex(v=>v[1]>=peak-1),held=c.findLastIndex(v=>v[1]>=peak-1);
+      const pre=c[0][1]>=peak-1,release=c.at(-1)[1]<peak/2,yTop=techY-2,tag='Bend '+bendLabel(e.bendAmount);
+      let g,xp;
+      if(pre){xp=x;g=line(x,y-font*.66,x,yTop+5,'bend')}
+      else{xp=Math.max(sx(c[up][0]),x+w+12);g='<path class="bend" d="M'+num(x+w)+' '+num(y-1)+' Q'+num(xp)+' '+num(y-1)+' '+num(xp)+' '+num(yTop+5)+'"/>'}
+      g+=arrow(xp,yTop,true)+txt(xp,yTop-3,bendLabel(e.bendAmount),'bendLabel');
+      if(release){
+        const xr=Math.max(sx(c[held+1]?.[0]??c.at(-1)[0]),xp+16),yr=y-font*.66;
+        g+='<path class="bend" d="M'+num(xp)+' '+num(yTop+2)+' Q'+num(xr)+' '+num(yTop+2)+' '+num(xr)+' '+num(yr-5)+'"/>'+arrow(xr,yr,false)+
+          '<rect class="knock" x="'+num(xr-half('('+e.f+')'))+'" y="'+num(y-font*.6)+'" width="'+num(half('('+e.f+')')*2)+'" height="'+num(font*1.2)+'"/>'+
+          txt(xr,y+font*.36,'('+e.f+')','tied');
+      }
+      svg+='<g><title>'+tag+(pre?' · Pre-bend':'')+(release?' · Release':'')+'</title>'+g+'</g>';
+      vibFrom=xp+9;
+    }
+    if(e.vibrato)svg+=wavy(Math.max(sx(e.vibrato[0][0]),vibFrom),sx(e.vibrato.at(-1)[0]),techY);
+    if(e.slide&&!/Slide in/.test(e.tech)){
+      // A slide inside one picked note lands on a fret without a new attack.
+      const [at,to]=e.slide.at(-1),dir=to>e.f?1:-1,xl=Math.max(sx(at),x+w+half(to)+14),hl=half(to);
+      svg+='<g><title>'+e.f+' → '+to+' · Slide</title>'+line(x+w+1,y+dir*3.5,xl-hl-1,y-dir*3.5,'slideline')+
+        '<rect class="knock" x="'+num(xl-hl)+'" y="'+num(y-font*.6)+'" width="'+num(hl*2)+'" height="'+num(font*1.2)+'"/>'+
+        txt(xl,y+font*.36,to,'landing')+txt((x+xl)/2,y-sp*.42-3,'sl.','tech')+'</g>';
+    }
+    if(p&&/Slide in/.test(e.tech)&&p.f!==e.f){
+      const dir=e.f>p.f?1:-1,pw=half(p.f),from=sx(p.t)+pw+1;
       // Leave the held portion level. A descending slide follows the last vibrato cycle.
-      const start=Math.max(sx(p.t)+12,sx(e.slide?.[0][0]??p.t));
-      const end=x-12;
-      if(!p.vibrato&&start>sx(p.t)+15)lines+='<path d="M'+(sx(p.t)+12)+' '+y+' H'+start+'" fill="none" stroke="#b3c980" stroke-width="1.3"/>';
-      lines+='<path d="M'+start+' '+(y+5*direction)+' L'+end+' '+(y-5*direction)+'" fill="none" stroke="#c8ea90" stroke-linecap="round" stroke-width="2"><title>'+p.f+' → '+e.f+' · '+(direction>0?'Slide up':'Slide down')+'</title></path>';
-    }else if(/Hammer-on|Pull-off/.test(e.tech)){
-      lines+='<path d="M'+(sx(p.t)+7)+' '+(y-5)+' Q'+(sx(p.t)+x)/2+' '+(y-16)+' '+(x-7)+' '+(y-5)+'" fill="none" stroke="#a9afa6"/>';
+      const start=Math.max(from,sx(e.slide?.[0][0]??p.t)),end=x-w-1;
+      if(!p.vibrato&&start>from+3)svg+=line(from,y,start,y,'hold');
+      svg+='<g><title>'+p.f+' → '+e.f+' · '+(dir>0?'Slide up':'Slide down')+'</title>'+line(start,y+dir*3.5,end,y-dir*3.5,'slideline')+
+        txt((start+end)/2,y-sp*.42-3,'sl.','tech')+'</g>';
+    }else if(p&&/Hammer-on|Pull-off/.test(e.tech)){
+      const a=sx(p.t)+3,b=x-3,lift=y-font*.62,label=e.tech==='Hammer-on'?'H':'P';
+      svg+='<g><title>'+e.tech+'</title><path class="slur" d="M'+num(a)+' '+num(lift)+' Q'+num((a+b)/2)+' '+num(lift-9)+' '+num(b)+' '+num(lift)+'"/>'+
+        txt((a+b)/2,lift-6.5,label,'tech')+'</g>';
+    }
+    if(e.pluck&&e.pluck!=='pick'&&!e.muted&&e.motion!=='strum')svg+=txt(x+w+.5,y+font*.72,e.pluck,'finger','start');
+    if(!marked.has(e.t)){
+      marked.add(e.t);
+      const chord=byOnset.get(e.t)||[e];
+      if(e.motion==='roll'&&chord.length>1){
+        const lo=Math.min(...chord.map(v=>v.s)),hi=Math.max(...chord.map(v=>v.s)),xr=x-Math.max(...chord.map(v=>half(v.f)))-5;
+        let d='M'+num(xr)+' '+num(lineY(lo)-4);
+        for(let yy=lineY(lo)-4,k=0;yy<lineY(hi)+4;yy+=3.6,k++)d+=' Q'+num(xr+(k%2?2.2:-2.2))+' '+num(yy+1.8)+' '+num(xr)+' '+num(yy+3.6);
+        svg+='<path class="vib" d="'+d+'"><title>Roll</title></path>';
+      }
+      if(e.stroke&&(e.motion==='strum'||pickStrokes&&e.tech==='Pick'&&e.motion!=='roll')){
+        // Downstroke ⊓ and upstroke V, as in printed music.
+        // A pre-bend arrow rises from the note, so the mark steps aside.
+        const sy=techY,x=sx(e.t)-(chord.some(v=>v.bend&&v.bend[0][1]>0)?9:0);
+        svg+='<path class="stroke" d="'+(e.stroke==='up'?'M'+num(x-3.2)+' '+num(sy-7)+' L'+num(x)+' '+num(sy)+' L'+num(x+3.2)+' '+num(sy-7):
+          'M'+num(x-3.6)+' '+num(sy)+' V'+num(sy-6)+' H'+num(x+3.6)+' V'+num(sy))+'"><title>'+(e.stroke==='up'?'Upstroke':'Downstroke')+'</title></path>';
+      }
     }
   });
-  joins.innerHTML=lines;
+  for(const it of notation.items){
+    if(it.kind!=='tie'||!it.barline)continue;
+    // A note held across a barline continues in brackets. Ties inside a bar
+    // only show in the rhythm. Bends and slides already show where they land.
+    for(const n of it.notes){
+      if(n.end<it.time-.03||n.bend||n.slide)continue;
+      const f=n.muted?'×':n.slide&&it.time>=n.slide.at(-1)[0]?n.slide.at(-1)[1]:n.f,x=sx(it.time),y=lineY(n.s),label='('+f+')';
+      svg+='<rect class="knock" x="'+num(x-half(label))+'" y="'+num(y-font*.6)+'" width="'+num(half(label)*2)+'" height="'+num(font*1.2)+'"/>'+txt(x,y+font*.36,label,'tied');
+    }
+  }
+  if(rhythm){
+    const stemTop=bottom+4,stemEnd=h-(roomy?13:notation.tuplets.length?9:4),beam=2.6;
+    const xs=it=>sx(it.time);
+    for(const it of notation.items){
+      const x=xs(it);
+      if(it.kind==='rest'){svg+=restGlyph(it,x,mid,sp);continue}
+      if(it.base==='w')continue;
+      const end=it.base==='h'?(stemTop+stemEnd)/2:stemEnd;
+      svg+=line(x,stemTop,x,end,'stem');
+      if(it.dot)svg+='<circle class="beam" cx="'+num(x+3.6)+'" cy="'+num(end-2)+'" r="1.35"/>';
+      if(it.beams&&!it.group)for(let k=0;k<it.beams;k++)
+        svg+='<path class="flag" d="M'+num(x)+' '+num(stemEnd-k*4.4)+' q1.5 -1.2 5.5 -6"/>';
+    }
+    const seen=new Set();
+    for(const it of notation.items){
+      const g=it.group;
+      if(!g||seen.has(g))continue;
+      seen.add(g);
+      const a=xs(g[0]),b=xs(g.at(-1));
+      svg+='<rect class="beam" x="'+num(a-.55)+'" y="'+num(stemEnd-beam)+'" width="'+num(b-a+1.1)+'" height="'+beam+'"/>';
+      g.forEach((v,k)=>{
+        if(v.beams<2)return;
+        const x=xs(v),next=g[k+1],prev=g[k-1],y2=stemEnd-beam-3.4;
+        let x2=null;
+        if(next?.beams===2)x2=xs(next);
+        else if(prev?.beams!==2)x2=next?x+Math.min(7,(xs(next)-x)/2):x-Math.min(7,(x-xs(prev))/2);
+        if(x2!==null)svg+='<rect class="beam" x="'+num(Math.min(x,x2)-.55)+'" y="'+num(y2)+'" width="'+num(Math.abs(x2-x)+1.1)+'" height="'+beam+'"/>';
+      });
+    }
+    for(const tup of notation.tuplets){
+      const a=xs(tup.items[0]),b=xs(tup.items.at(-1)),y=stemEnd+3.5;
+      svg+='<g class="tuplet"><title>Triplet</title>'+(roomy&&b-a>8?'<path d="M'+num(a)+' '+num(y-2)+' V'+num(y)+' H'+num(b)+' V'+num(y-2)+'"/>':'')+
+        txt((a+b)/2,y+(roomy?9:5),'3','tupletNo')+'</g>';
+    }
+  }
+  ink.innerHTML=svg;
   scoreAt(time);
 }
 function scoreAt(t){
@@ -1027,7 +1181,7 @@ function scoreAt(t){
 }
 $('score').onclick=e=>{
   const x=e.clientX-$('score').getBoundingClientRect().left+offset;
-  seek(origin+(x-18)/px);
+  seek(origin+clamp((x-PAD)/px,0,duration));
 };
 new ResizeObserver(layoutScore).observe($('score'));
 function paintWave(t){

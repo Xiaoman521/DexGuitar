@@ -27,7 +27,7 @@ async function decode(file,limit){
 // An official backing is compressed to keep the community document small.
 // Decode it once to the same PCM format used by local practice.
 async function preparedTrack(bytes,duration){
-  const channels=await decode(new Blob([bytes],{type:'audio/mpeg'}),30);
+  const channels=await decode(new Blob([bytes],{type:'audio/mpeg'}),duration);
   if(Math.abs(channels[0].length/rate-duration)>.08)throw Error('Invalid backing duration');
   return new Blob([wav(rate,...channels)],{type:'audio/wav'});
 }
