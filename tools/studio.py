@@ -15,7 +15,10 @@ from planner import Invalid
 from service import render_studio
 from lesson import render_sections
 import astra
-INSPECT=ROOT/"out"/"inspect"
+if sys.platform=='win32':
+    INSPECT=ROOT/"inspect.exe" if (ROOT/"inspect.exe").is_file() else ROOT/"out"/"inspect.exe"
+else:
+    INSPECT=ROOT/"out"/"inspect"
 
 gate=threading.BoundedSemaphore(1)
 preview_gate=threading.BoundedSemaphore(1)

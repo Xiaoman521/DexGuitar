@@ -73,7 +73,7 @@ Click the **7** on the high E string in the TAB and choose **0.5×**. Hold fret 
 | --- | --- |
 | **Astra chat** | Send the request prepared by Web Studio. Keep the HTML for offline practice and the `.dglesson` for importing later. |
 | **[Web Studio](https://dexguitar-b75da6e13d.web.app/)** | Sign in with Google, GitHub or email. Choose the video once, then **Continue in Codex**. Send the draft on the same computer and allow local network access if prompted. Keep Studio open for progress, review the returned lesson and choose **Save to private library**. |
-| **[macOS Desktop](https://dexguitar-b75da6e13d.web.app/download/?lang=en)** | Apple Silicon (macOS 14+), signed and notarized with Apple Developer ID and a bundled runtime. Drop a clip into the app to separate audio locally and build 3D lessons. |
+| **[Desktop App (macOS / Windows)](https://dexguitar-b75da6e13d.web.app/download/?lang=en)** | macOS (Apple Silicon & Intel, both signed and notarized with Apple Developer ID) and Windows 10/11 64-bit with a bundled runtime. Drop a clip into the app to separate audio locally and build 3D lessons. |
 
 Keep the fretboard and both hands visible and the guitar audible. Use standard tuning, up to 22 frets, up to four simultaneous notes (six for acoustic chords or explicit strums with known strings) and 30 seconds per phrase. Check suggested fingering against the recording. Simulated contacts only show whether the virtual hands reached their targets.
 
@@ -82,7 +82,7 @@ Keep the fretboard and both hands visible and the guitar audible. Use standard t
 
 - Get [DexGuitar-Setup.zip](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-Setup.zip) from the [latest release](https://github.com/Xiaoman521/DexGuitar/releases/latest). Extract the whole archive, then follow the [installer guide](desktop/README.md) to check the engine and render the example. Reuse a working installation of the same version.
 - Setup needs Python 3.9+ and pip on macOS or Linux. It installs Python 3.12 and MuJoCo in your user directory. Windows support is experimental.
-- **macOS app and updates**　Built for Apple Silicon and macOS 14 or newer with a bundled Python 3.12, MuJoCo and MLX runtime, signed and notarized with Apple Developer ID. Sign in with Google, GitHub (via the system browser) or email using the same account as Web Studio. DexGuitar checks for new stable GitHub releases at launch, or via **DexGuitar → Check for Updates…**.
+- **Desktop apps and updates**　macOS ships signed and notarized Apple Silicon (with local MLX separation) and Intel (with built-in ONNX separation) DMGs for macOS 14+. Windows ships a 64-bit per-user installer bundling Python 3.12, MuJoCo, FFmpeg and WebView2. Sign in with Google, GitHub (via the system browser) or email using the same account as Web Studio. Desktop builds check for new stable GitHub releases at launch, or via **DexGuitar → Check for Updates…**.
 - Choose **Open lesson** to import the `.dglesson` if several tabs are waiting, another browser opens or your browser blocks local connections.
 
 </details>

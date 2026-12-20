@@ -56,19 +56,25 @@
         <span data-zh="下载 .dmg">Download .dmg</span>
       </a>
     </article>
-    <article>
+    <article class="available">
       <div class="platform">
         <svg class="icon" aria-hidden="true"><use href="#apple"/></svg>
-        <div><h2>macOS</h2><p>Intel</p></div>
+        <div><h2>macOS</h2><p>Intel · macOS 14+</p></div>
       </div>
-      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+      <a class="action" href="https://github.com/Xiaoman521/DexGuitar/releases/download/v__VERSION__/DexGuitar-macOS-x86_64.dmg" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span data-zh="下载 .dmg">Download .dmg</span>
+      </a>
     </article>
-    <article>
+    <article class="available">
       <div class="platform">
         <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h12v12H3zM17 3h12v12H17zM3 17h12v12H3zM17 17h12v12H17z"/></svg>
-        <div><h2>Windows</h2><p data-zh="桌面应用">Desktop app</p></div>
+        <div><h2>Windows</h2><p data-zh="64 位 · Windows 10/11">64-bit · Windows 10/11</p></div>
       </div>
-      <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
+      <a class="action" href="https://github.com/Xiaoman521/DexGuitar/releases/download/v__VERSION__/DexGuitar-Windows-x64-Setup.exe" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span data-zh="下载 .exe">Download .exe</span>
+      </a>
     </article>
     <article>
       <div class="platform">
@@ -94,7 +100,7 @@
       <span class="action"><svg aria-hidden="true"><use href="#clock"/></svg>Coming soon</span>
     </article>
   </section>
-  <p class="note" data-zh="Apple Silicon 桌面版已完成 Apple Developer ID 签名与公证，内置运行环境，下载后拖入「应用程序」即可使用。">The Apple Silicon desktop app is signed and notarized with Apple Developer ID with a bundled runtime. Open the DMG and drag DexGuitar into Applications.</p>
+  <p class="note" data-zh="macOS（Apple Silicon 与 Intel）桌面版已完成 Apple Developer ID 签名与公证；Windows 64 位安装包内置 Python 与 MuJoCo 运行环境，首次安装如遇 SmartScreen 提示可点「更多信息 → 仍要运行」。">Both Apple Silicon and Intel macOS apps are signed and notarized with Apple Developer ID. The Windows 64-bit installer bundles Python and MuJoCo; if Windows SmartScreen prompts on first run, choose More info → Run anyway.</p>
   <p class="web"><span data-zh="其他平台也可以直接在浏览器中练习。">You can also practice in your browser.</span> <a href="/" data-zh="打开网页版 →">Open web app →</a></p>
 </main>
 <script>

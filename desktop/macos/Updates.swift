@@ -9,7 +9,11 @@ struct MacRelease: Decodable {
     private let draft, prerelease: Bool
     private let assets: [Asset]
     private let body: String?
+    #if arch(x86_64)
+    private static let dmg = "DexGuitar-macOS-x86_64.dmg"
+    #else
     private static let dmg = "DexGuitar-macOS-arm64.dmg"
+    #endif
     private static let endpoint = URL(string: "https://api.github.com/repos/Xiaoman521/DexGuitar/releases/latest")!
 
     static func latest() async throws -> MacRelease {

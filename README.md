@@ -73,7 +73,7 @@ DexGuitar 把这些线索整理成按时间排列的演奏事件，再用 MuJoCo
 | --- | --- |
 | **Astra 对话** | 在本机发送网页准备的请求。保留 HTML 离线练习，保存 `.dglesson` 以便日后导入。 |
 | **[网页练习室](https://dexguitar-b75da6e13d.web.app/)** | 登录，选择视频和范围，点「在 Codex 中继续」。在本机 Codex 点「发送」，如有提示请允许访问本地网络。保留原标签页查看进度，收到教程后确认「存入私人曲库」。 |
-| **[macOS 桌面版](https://dexguitar-b75da6e13d.web.app/download/?lang=zh)** | Apple Silicon（macOS 14+），已完成 Apple Developer ID 签名与公证，内置运行环境。把视频拖进应用即可在本地分轨并生成 3D 课程。 |
+| **[桌面客户端（macOS / Windows）](https://dexguitar-b75da6e13d.web.app/download/?lang=zh)** | 支持 macOS（Apple Silicon / Intel，均已完成 Apple Developer ID 签名与公证）及 Windows 10/11 64 位，内置运行环境，把视频拖进应用即可在本地分轨并生成 3D 课程。 |
 
 拍摄时尽量让指板和双手都在画面里，保留吉他原声。每个乐句最长 30 秒，支持标准调弦、22 品、最多四音同时起奏，标明弦号的木吉他和弦和两种琴的扫弦可弹六根弦。仿真展示的是可练习的指法，实际指法请对照原片核实。
 
@@ -82,7 +82,7 @@ DexGuitar 把这些线索整理成按时间排列的演奏事件，再用 MuJoCo
 
 - 初次安装或更新时，从 [GitHub 最新正式版](https://github.com/Xiaoman521/DexGuitar/releases/latest) 下载 [DexGuitar-Setup.zip](https://github.com/Xiaoman521/DexGuitar/releases/latest/download/DexGuitar-Setup.zip)，完整解压。按[安装说明](desktop/README.md)运行安装程序、检查引擎并用自带示例验证导出。版本相同且检查通过时可直接复用。
 - 安装程序需要 Python 3.9 以上和 pip，会在用户目录配置 Python 3.12 和 MuJoCo。支持 macOS、Linux，Windows 为实验性支持。
-- **macOS 桌面版与自动更新**　适用于 Apple Silicon 及 macOS 14 以上，内置 Python 3.12、MuJoCo 与 MLX 分轨环境，已完成 Apple Developer ID 签名与公证。支持 Google、GitHub（调用系统浏览器登录）或邮箱登录，与网页端共用私人曲库。应用启动时会自动检查 GitHub 最新正式版，也可在菜单栏选择「DexGuitar → 检查更新…」。
+- **桌面版与自动更新**　macOS 提供 Apple Silicon（含本地 MLX 分轨）和 Intel（内置 ONNX 分轨）两个版本，均已完成 Apple Developer ID 签名与公证；Windows 提供 64 位安装包（内置 Python 3.12、MuJoCo、FFmpeg 与 WebView2，无需管理员权限）。各平台均支持 Google、GitHub（调用系统浏览器登录）或邮箱登录，与网页端共用私人曲库，并在启动时自动检查 GitHub 最新正式版。
 - 如果多个标签页同时等待、默认浏览器不同或本机连接被拦截，在网页点「打开课程」导入 `.dglesson`。
 
 </details>

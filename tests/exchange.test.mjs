@@ -18,7 +18,7 @@ test('keywords from a Studio task reach the bilingual search index',()=>{
 });
 
 test('setup and lesson requests match the separate one-line README examples',()=>{
-  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r\n','\n');
   const skill=read('skills/dexguitar/SKILL.md').split('---')[1];
   assert.equal(instruction('',true),'请用DexGuitar，给我这段视频的教程');
   for(const zh of [true,false]){

@@ -1,21 +1,37 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-if [[ "$(uname -m)" != arm64 ]]; then echo 'Build on Apple Silicon.'; exit 1; fi
 
+arch="arm64"
 test_mode=0
 adhoc_mode=0
 notarize_mode=0
-for arg in "$@"; do
-  case "$arg" in
-    --test) test_mode=1; adhoc_mode=1 ;;
-    --adhoc) adhoc_mode=1 ;;
-    --notarize) notarize_mode=1 ;;
-    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --arch) arch="$2"; shift 2 ;;
+    --arch=*) arch="${1#*=}"; shift ;;
+    --test) test_mode=1; adhoc_mode=1; shift ;;
+    --adhoc) adhoc_mode=1; shift ;;
+    --notarize) notarize_mode=1; shift ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
 
-if [ ! -f out/Runtime-arm64-mlx.tar.gz ]; then desktop/macos/runtime.sh; fi
+case "$arch" in
+  arm64|x86_64) ;;
+  *) echo "Unsupported architecture: $arch (expected arm64 or x86_64)" >&2; exit 2 ;;
+esac
+
+if [ "$arch" = "arm64" ]; then
+  runtime_tar="out/Runtime-arm64-mlx.tar.gz"
+  app_out="out/DexGuitar.app"
+else
+  runtime_tar="out/Runtime-x86_64.tar.gz"
+  app_out="out/DexGuitar-x86_64.app"
+fi
+dmg_out="out/DexGuitar-macOS-${arch}.dmg"
+
+if [ ! -f "$runtime_tar" ]; then desktop/macos/runtime.sh --arch "$arch"; fi
 npm run build
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -24,7 +40,11 @@ version="$(node -p 'require("./package.json").version')"
 build_number="$(node -p 'const [a=0,b=0,c=0]=require("./package.json").version.split(".").map(Number); a*10000+b*100+c')"
 name=DexGuitar
 options=()
-if [ "$test_mode" -eq 1 ]; then name=DexGuitarTest; options=(-D STUDIO_TEST); fi
+if [ "$test_mode" -eq 1 ]; then
+  name=DexGuitarTest
+  app_out="out/DexGuitarTest.app"
+  options=(-D STUDIO_TEST)
+fi
 
 sign_identity="${DG_SIGN_IDENTITY:-}"
 if [ "$adhoc_mode" -eq 0 ] && [ -z "$sign_identity" ]; then
@@ -54,11 +74,11 @@ app="$bundle/Contents"
 res="$app/Resources"
 entitlements="desktop/macos/entitlements.plist"
 mkdir -p "$app/MacOS" "$res/"{tools,core/engine,out} "$stage/Main.iconset"
-swiftc -O -target arm64-apple-macosx14.0 ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift desktop/macos/BrowserLogin.swift -o "$app/MacOS/$name"
-swiftc -O -suppress-warnings -target arm64-apple-macosx14.0 desktop/macos/Inspect.swift -o "$res/out/inspect"
+swiftc -O -target "${arch}-apple-macosx14.0" ${options[@]+"${options[@]}"} desktop/macos/Studio.swift desktop/macos/Updates.swift desktop/macos/BrowserLogin.swift -o "$app/MacOS/$name"
+swiftc -O -suppress-warnings -target "${arch}-apple-macosx14.0" desktop/macos/Inspect.swift -o "$res/out/inspect"
 swift desktop/macos/Icon.swift "$stage/Main.iconset"
 iconutil -c icns "$stage/Main.iconset" -o "$res/DexGuitar.icns"
-tar -C "$res" -xzf out/Runtime-arm64-mlx.tar.gz
+tar -C "$res" -xzf "$runtime_tar"
 cp -R dist "$res/"
 cp LICENSE THIRD_PARTY.md PRIVACY.md "$res/"
 cp core/practice.json core/{service,lesson,planner,inspection,backing}.py "$res/core/"
@@ -87,7 +107,7 @@ EOF
 plutil -lint "$app/Info.plist"
 
 if [ -n "$sign_identity" ]; then
-  echo "Signing with: $sign_identity"
+  echo "Signing ($arch) with: $sign_identity"
   # Sign all embedded Mach-O libraries and helper executables inside-out with Hardened Runtime.
   python3 - "$res" <<'PY' | while IFS= read -r -d '' bin; do
 import os, sys
@@ -129,26 +149,26 @@ fi
 
 if [ "$name" = DexGuitar ]; then
   ln -s /Applications "$stage/install/Applications"
-  hdiutil create -quiet -ov -fs HFS+ -format UDZO -volname DexGuitar -srcfolder "$stage/install" out/DexGuitar-macOS-arm64.dmg
-  hdiutil verify out/DexGuitar-macOS-arm64.dmg | tail -1
+  hdiutil create -quiet -ov -fs HFS+ -format UDZO -volname DexGuitar -srcfolder "$stage/install" "$dmg_out"
+  hdiutil verify "$dmg_out" | tail -1
   if [ -n "$sign_identity" ]; then
-    codesign --force --timestamp --sign "$sign_identity" out/DexGuitar-macOS-arm64.dmg
-    codesign --verify --verbose=2 out/DexGuitar-macOS-arm64.dmg
+    codesign --force --timestamp --sign "$sign_identity" "$dmg_out"
+    codesign --verify --verbose=2 "$dmg_out"
   fi
 fi
 
-rm -rf "out/$name.app"
-mv "$bundle" "out/$name.app"
+rm -rf "$app_out"
+mv "$bundle" "$app_out"
 
 if [ "$name" = DexGuitar ] && [ -n "$sign_identity" ] && [ -n "$notary_profile" ]; then
-  echo "Submitting out/DexGuitar-macOS-arm64.dmg for Apple notarization (profile: $notary_profile)..."
-  xcrun notarytool submit out/DexGuitar-macOS-arm64.dmg --keychain-profile "$notary_profile" --wait
-  xcrun stapler staple out/DexGuitar-macOS-arm64.dmg
-  xcrun stapler validate out/DexGuitar-macOS-arm64.dmg
-  xcrun stapler staple "out/$name.app"
-  xcrun stapler validate "out/$name.app"
-  spctl --assess --type open --context context:primary-signature --verbose=2 out/DexGuitar-macOS-arm64.dmg
-  spctl --assess --type execute --verbose=2 "out/$name.app"
+  echo "Submitting $dmg_out for Apple notarization (profile: $notary_profile)..."
+  xcrun notarytool submit "$dmg_out" --keychain-profile "$notary_profile" --wait
+  xcrun stapler staple "$dmg_out"
+  xcrun stapler validate "$dmg_out"
+  xcrun stapler staple "$app_out"
+  xcrun stapler validate "$app_out"
+  spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg_out"
+  spctl --assess --type execute --verbose=2 "$app_out"
 fi
 
-echo "Built out/$name.app"
+echo "Built $app_out ($arch)"
